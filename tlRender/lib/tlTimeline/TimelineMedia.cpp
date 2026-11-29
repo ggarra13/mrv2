@@ -3,6 +3,7 @@
 // All rights reserved.
 
 #include <tlTimeline/TimelinePrivate.h>
+#include <tlTimeline/TimelineWait.h>
 
 #include <tlTimeline/MemoryReference.h>
 #include <tlTimeline/Util.h>
@@ -169,7 +170,7 @@ namespace tl
             }
             else if (auto read = _getVideoRead(mediaReference, optionsMerged))
             {
-                ioInfo = read->getInfo().get();
+                ioInfo = waitFor(read->getInfo());
             }
             else
             {

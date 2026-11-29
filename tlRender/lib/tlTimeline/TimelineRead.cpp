@@ -3,6 +3,7 @@
 // All rights reserved.
 
 #include <tlTimeline/TimelinePrivate.h>
+#include <tlTimeline/TimelineWait.h>
 
 #include <tlTimeline/MemoryReference.h>
 #include <tlTimeline/Util.h>
@@ -168,6 +169,13 @@ namespace tl
                     cache.add(key, out);
                 }
             }
+#if defined(__EMSCRIPTEN__)
+            // Not joined here, under the lock, when this is the main thread.
+            if (!evicted.empty() && emscripten_is_main_browser_thread())
+            {
+                releaseReaders(evicted);
+            }
+#endif // __EMSCRIPTEN__
             return out;
         }
 
@@ -212,7 +220,7 @@ namespace tl
             }
             if (auto videoRead = _getVideoRead(mediaReference, ioOptions))
             {
-                out = videoRead->getInfo().get();
+                out = waitFor(videoRead->getInfo());
                 return true;
             }
             return false;
@@ -226,7 +234,7 @@ namespace tl
             // Audio is never a sequence of stateless files.
             if (auto audioRead = _getAudioRead(mediaReference, ioOptions))
             {
-                out = audioRead->getInfo().get();
+                out = waitFor(audioRead->getInfo());
                 return true;
             }
             return false;
@@ -263,12 +271,12 @@ namespace tl
             io::Info videoInfo;
             if (videoFuture.valid())
             {
-                videoInfo = videoFuture.get();
+                videoInfo = waitFor(videoFuture);
             }
             io::Info audioInfo;
             if (audioFuture.valid())
             {
-                audioInfo = audioFuture.get();
+                audioInfo = waitFor(audioFuture);
             }
             out = io::merge(videoInfo, audioInfo);
             return true;
@@ -380,7 +388,7 @@ namespace tl
             const auto timeRangeOpt = p.getTrimmedRangeInParent(clip);
             if ((seq || read) && timeRangeOpt.has_value())
             {
-                const io::Info& ioInfo = seq ? seq->getInfo() : read->getInfo().get();
+                const io::Info& ioInfo = seq ? seq->getInfo() : waitFor(read->getInfo());
                 if (!ioInfo.videoTime.has_value())
                 {
                     // No video in the media, so there is no frame to read and no
@@ -426,7 +434,7 @@ namespace tl
             const auto timeRangeOpt = p.getTrimmedRangeInParent(clip);
             if (read && timeRangeOpt.has_value())
             {
-                const io::Info& ioInfo = read->getInfo().get();
+                const io::Info& ioInfo = waitFor(read->getInfo());
                 OTIO_NS::TimeRange trimmedRange = clip->trimmed_range();
                 if (p.options.compat &&
                     ioInfo.audioTime.has_value() &&

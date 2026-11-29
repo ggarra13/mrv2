@@ -31,6 +31,7 @@ set(HEADERS
     TimeUnits.h
     Timeline.h
     TimelineOptions.h
+    TimelineWait.h
     Transition.h
     Util.h
     UtilInline.h

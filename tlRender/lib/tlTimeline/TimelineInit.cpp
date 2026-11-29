@@ -2,6 +2,7 @@
 // Copyright Contributors to the tlRender project.
 
 #include <tlTimeline/TimelinePrivate.h>
+#include <tlTimeline/TimelineWait.h>
 
 #include <cstring>
 #include <filesystem>
@@ -28,6 +29,7 @@
 #include <opentimelineio/transition.h>
 
 #if defined(__EMSCRIPTEN__)
+#include <emscripten.h>
 #include <emscripten/fetch.h>
 #endif // __EMSCRIPTEN__
 
@@ -36,8 +38,11 @@
 #endif // __APPLE__
 
 #include <algorithm>
+#include <chrono>
 #include <fstream>
+#include <future>
 #include <iterator>
+#include <thread>
 
 namespace tl
 {
@@ -180,6 +185,7 @@ namespace tl
                 }
                 return out;
             }
+
         }  // namespace
 
         void Timeline::_init(
@@ -294,12 +300,12 @@ namespace tl
                 io::Info videoInfo;
                 if (videoFuture.valid())
                 {
-                    videoInfo = videoFuture.get();
+                    videoInfo = waitFor(videoFuture);
                 }
                 io::Info audioInfo;
                 if (audioFuture.valid())
                 {
-                    audioInfo = audioFuture.get();
+                    audioInfo = waitFor(audioFuture);
                 }
                 info = io::merge(videoInfo, audioInfo);
 
@@ -323,6 +329,10 @@ namespace tl
                         error :
                         (audioRead ? audioRead->getError() : std::string());
                 }
+
+                // Temporary, and done with: release them off the main thread.
+                releaseReader(videoRead);
+                releaseReader(audioRead);
             }
             if (infoValid)
             {
@@ -446,9 +456,11 @@ namespace tl
                 // Read the separate audio if provided.
                 if (!audioPath.isEmpty())
                 {
-                    if (auto audioRead = ioSystem->audioRead(audioPath, options.ioOptions))
+                    auto audioRead = ioSystem->audioRead(audioPath, options.ioOptions);
+                    if (audioRead)
                     {
-                        const auto audioInfo = audioRead->getInfo().get();
+                        auto audioInfoFuture = audioRead->getInfo();
+                        const auto audioInfo = waitFor(audioInfoFuture);
 
                         // Whether it read anything, rather than whether there
                         // was a reader to ask -- the same distinction the merge
@@ -476,6 +488,7 @@ namespace tl
                             audioTrack->append_child(audioClip);
                         }
                     }
+                    releaseReader(audioRead);
                 }
                 else if (info.audio.isValid())
                 {
@@ -577,17 +590,25 @@ namespace tl
                     {
                         // There is no file system on the web: the timeline is
                         // fetched -- a relative path resolves against the
-                        // page -- and parsed from memory. The fetch can be
-                        // synchronous because opening runs off the main
-                        // thread.
+                        // page -- and parsed from memory. On the main thread a
+                        // synchronous fetch is not allowed, so it is polled,
+                        // yielding to the browser between polls (Asyncify); on
+                        // any other thread it is synchronous.
                         emscripten_fetch_attr_t attr;
                         emscripten_fetch_attr_init(&attr);
                         strcpy(attr.requestMethod, "GET");
-                        attr.attributes =
-                            EMSCRIPTEN_FETCH_LOAD_TO_MEMORY |
-                            EMSCRIPTEN_FETCH_SYNCHRONOUS;
+                        attr.attributes = EMSCRIPTEN_FETCH_LOAD_TO_MEMORY;
+                        const bool onMain = emscripten_is_main_browser_thread();
+                        if (!onMain)
+                        {
+                            attr.attributes |= EMSCRIPTEN_FETCH_SYNCHRONOUS;
+                        }
                         emscripten_fetch_t* fetch = emscripten_fetch(
                             &attr, fileName.c_str());
+                        while (onMain && fetch && fetch->readyState != 4)
+                        {
+                            emscripten_sleep(1);
+                        }
                         std::string json;
                         if (fetch)
                         {

@@ -3,6 +3,7 @@
 // All rights reserved.
 
 #include <tlTimeline/TimelinePrivate.h>
+#include <tlTimeline/TimelineWait.h>
 
 #include <tlTimeline/MemoryReference.h>
 #include <tlTimeline/Util.h>
@@ -64,6 +65,10 @@ namespace tl
             }
 
             _stopThreads();
+
+            // The readers still in the caches would otherwise be destroyed with
+            // the private data, on this thread, joining theirs.
+            closeReaders();
 
             --objectCount;
         }
@@ -435,7 +440,7 @@ namespace tl
                 {
                     if (auto read = _getVideoRead(i.second, p.options.ioOptions))
                     {
-                        const io::Info& info = read->getInfo().get();
+                        const io::Info& info = waitFor(read->getInfo());
                         if (!info.video.empty())
                         {
                             const math::Size2i size(
@@ -581,15 +586,26 @@ namespace tl
             // they must be rebuilt against the new tree, not reused.
             p.videoInfoClip = nullptr;
             p.videoInfoByReference.clear();
+            std::vector<std::shared_ptr<io::IVideoRead> > oldVideoReads;
+            std::vector<std::shared_ptr<io::IAudioRead> > oldAudioReads;
             {
                 // Guarded because readMedia()/readMediaAudio() can be
                 // reading these caches from another thread regardless of
                 // whether the request thread is running; see readCacheMutex.
+                //
+                // The readers are taken out and let go of after the lock: a
+                // reader's destructor joins its thread (which the browser's
+                // main thread may not do), and that thread can be waiting on
+                // this same lock.
                 std::unique_lock<std::mutex> lock(p.readCacheMutex);
+                oldVideoReads = p.videoReadCache.getValues();
+                oldAudioReads = p.audioReadCache.getValues();
                 p.videoReadCache.clear();
                 p.audioReadCache.clear();
                 p.seqCache.clear();
             }
+            releaseReaders(oldVideoReads);
+            releaseReaders(oldAudioReads);
             p.maxVideoSize = math::Size2i();
             p.canvasSize = math::Size2i();
             p.canvasOffset = math::Vector2f();
@@ -700,11 +716,36 @@ namespace tl
                 p.thread.running = false;
             }
             p.thread.cv.notify_one();
-            if (p.thread.thread.joinable())
+
+            const auto join = [this]
+                {
+                    TLRENDER_P();
+                    if (p.thread.thread.joinable())
+                    {
+                        p.thread.thread.join();
+                    }
+                    p.stopReadPool();
+                };
+#if defined(__EMSCRIPTEN__)
+            if (emscripten_is_main_browser_thread())
             {
-                p.thread.thread.join();
+                // The browser's main thread may not join, so a helper thread
+                // does it and the main thread waits for the helper without
+                // blocking (waitFor() yields to the browser while it does).
+                // Waited for, so this object outlives everything the threads
+                // being joined still use.
+                std::promise<void> done;
+                std::future<void> finished = done.get_future();
+                std::thread([join, done = std::move(done)]() mutable
+                            {
+                                join();
+                                done.set_value();
+                            }).detach();
+                waitFor(finished);
+                return;
             }
-            p.stopReadPool();
+#endif // __EMSCRIPTEN__
+            join();
         }
 
     } // namespace timeline

@@ -682,6 +682,8 @@ namespace mrv
             }
 
             int width = 2 / _p->viewZoom;
+            if (width < 2)
+                width = 2;
 
             math::Box2i box;
             int X, Y;
@@ -704,11 +706,11 @@ namespace mrv
 
             _drawRectangleOutline(label, mvp, box, color);
 
-            const uint16_t fontSize = 8 * pixels_per_unit();
+            const uint16_t fontSize = 12 * width;
             const image::FontInfo fontInfo(kFontFamily, fontSize);
             const auto& glyphs = _p->fontSystem->getGlyphs(label, fontInfo);
 
-            math::Vector2i pos(box.min.x, (box.max.y - 2 * width));
+            math::Vector2i pos(box.max.x, (box.min.y - 2 * width));
             std::vector<timeline::TextInfo> textInfos;
             vk.render->appendText(textInfos, glyphs, pos);
 

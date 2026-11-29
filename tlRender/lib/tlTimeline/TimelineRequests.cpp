@@ -2,6 +2,7 @@
 // Copyright Contributors to the tlRender project.
 
 #include <tlTimeline/TimelinePrivate.h>
+#include <tlTimeline/TimelineWait.h>
 
 #include <filesystem>
 #include <iterator>
@@ -465,6 +466,9 @@ namespace tl
                 p.videoReadCache.clear();
                 p.audioReadCache.clear();
             }
+            // Their destructors join threads: not on the browser's main thread.
+            releaseReaders(video);
+            releaseReaders(audio);
         }
 
         float Timeline::_transitionValue(double frame, double in, double out) const
