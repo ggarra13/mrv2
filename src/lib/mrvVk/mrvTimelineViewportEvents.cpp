@@ -107,8 +107,7 @@ namespace mrv
             const float pen_size = _getPenSize();
 
 #if FLTK_HAVE_PEN_SUPPORT
-            if (actionMode == ActionMode::kDraw &&
-                Fl::Pen::event_state(Fl::Pen::State::ERASER_DOWN))
+            if (actionMode == ActionMode::kDraw && p.eraserActive)
             {
                 auto pathShape = dynamic_cast< VKPathShape* >(s.get());
                 if (pathShape)
@@ -447,8 +446,7 @@ namespace mrv
 
             ActionMode actionMode = p.actionMode;
 #if FLTK_HAVE_PEN_SUPPORT
-            if (actionMode == ActionMode::kDraw &&
-                Fl::Pen::event_state(Fl::Pen::State::ERASER_DOWN))
+            if (actionMode == ActionMode::kDraw && p.eraserActive)
             {
                 // The stylus touched down with its eraser tip while the
                 // Draw tool was active -- start erasing right away

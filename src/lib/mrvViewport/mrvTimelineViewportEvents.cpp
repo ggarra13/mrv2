@@ -1257,11 +1257,17 @@ namespace mrv
                 return 1;
             case Fl::Pen::TOUCH:
 #if FLTK_HAVE_PEN_SUPPORT
+            {
                 // Pen tip or eraser just touched the surface.
                 if (Fl::event_state(FL_CTRL) ||
                     Fl::Pen::event_state(Fl::Pen::State::BUTTON0))
                     return _popupRMBMenu();
                 p.pressure = Fl::Pen::event_pressure();
+                const bool eraserTip =
+                    Fl::Pen::event_state(Fl::Pen::State::ERASER_DOWN);
+                if (Fl::Pen::event_state(Fl::Pen::State::TIP_DOWN))
+                    p.sawPenTip = true; // a real pen tip exists
+                p.eraserActive = eraserTip && p.sawPenTip;    // see note below
 #else
                 p.pressure = 1.F;
 #endif
@@ -1269,7 +1275,7 @@ namespace mrv
                 ret = _handlePushLeftMouseButton();
                 _updatePixelBar();
                 return ret;
-                /* fall through */
+            }
             case Fl::Pen::DRAW:
             {
                 float oldPressure = p.pressure;
@@ -1339,6 +1345,8 @@ namespace mrv
                 break;
             case FL_PUSH:
             {
+                p.eraserActive = false;
+
 #ifdef VULKAN_BACKEND
                 if (p.multilineText)
                 {
@@ -1523,6 +1531,8 @@ namespace mrv
             case Fl::Pen::LIFT:
             case FL_RELEASE:
             {
+                p.eraserActive = false;
+
                 if (p.actionMode == ActionMode::kPolygon ||
                     p.actionMode == ActionMode::kFilledPolygon)
                     return 1;

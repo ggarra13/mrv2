@@ -704,7 +704,8 @@ namespace mrv
 
             _drawRectangleOutline(label, mvp, box, color);
 
-            const image::FontInfo fontInfo(kFontFamily, 12 * width);
+            const uint16_t fontSize = 8 * pixels_per_unit();
+            const image::FontInfo fontInfo(kFontFamily, fontSize);
             const auto& glyphs = _p->fontSystem->getGlyphs(label, fontInfo);
 
             math::Vector2i pos(box.min.x, (box.max.y - 2 * width));

@@ -294,6 +294,8 @@ namespace mrv
             bool tonemap = true;
 
             //! Tablet information.
+            bool eraserActive = false;
+            bool sawPenTip = false;
             float pressure = 0.F;
             math::Vector2f lastPenPosition;
         };
