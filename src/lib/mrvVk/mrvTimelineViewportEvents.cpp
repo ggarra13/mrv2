@@ -106,56 +106,6 @@ namespace mrv
             ActionMode actionMode = p.actionMode;
             const float pen_size = _getPenSize();
 
-#if FLTK_HAVE_PEN_SUPPORT
-            if (actionMode == ActionMode::kDraw &&
-                Fl::Pen::event_state(Fl::Pen::State::ERASER_DOWN))
-            {
-                auto pathShape = dynamic_cast< VKPathShape* >(s.get());
-                if (pathShape)
-                {
-                    // The eraser tip just touched down mid-stroke: stop
-                    // extending the draw path here and start a brand new
-                    // freehand erase path from this same point onward.
-                    // (Mirrors the freehand-erase branch of
-                    // _handlePushLeftMouseButtonShapes().)
-                    uint8_t r, g, b;
-                    SettingsObject* settings = p.ui->app->settings();
-                    uint32_t fltk_color = p.ui->uiPenColor->color();
-                    Fl::get_color((Fl_Color)fltk_color, r, g, b);
-                    float alpha = p.ui->uiPenOpacity->value();
-                    const image::Color4f color(
-                        r / 255.F, g / 255.F, b / 255.F, alpha);
-                    bool softBrush = settings->getValue<bool>(kSoftBrush);
-
-                    auto eraseShape =
-                        std::make_shared< VKErasePathShape >();
-                    eraseShape->drawing = false;
-                    eraseShape->rectangle = false;
-                    eraseShape->pen_size = pen_size;
-                    eraseShape->color = color;
-                    eraseShape->soft = softBrush;
-                    eraseShape->pts.push_back(pnt);
-
-                    float pressure = kPressure * p.pressure;
-                    if (pressure <= 0.F)
-                        pressure = 1.F;
-                    eraseShape->pts.back().pressure = pressure;
-
-                    annotation->push_back(eraseShape);
-                    _createAnnotationShape(false); // erasing is never a laser
-
-                    redrawWindows();
-                    return 1;
-                }
-
-                // We already switched earlier in this same stroke (the
-                // last shape is already a VKErasePathShape) -- just keep
-                // extending it via the kErase case below.
-                actionMode = ActionMode::kErase;
-                _updateActionMode(actionMode);
-            }
-#endif
-
             switch (actionMode)
             {
             case ActionMode::kRectangle:
@@ -446,18 +396,6 @@ namespace mrv
             draw::Point pnt(_getRasterf());
 
             ActionMode actionMode = p.actionMode;
-#if FLTK_HAVE_PEN_SUPPORT
-            if (actionMode == ActionMode::kDraw &&
-                Fl::Pen::event_state(Fl::Pen::State::ERASER_DOWN))
-            {
-                // The stylus touched down with its eraser tip while the
-                // Draw tool was active -- start erasing right away
-                // instead of drawing. Reuses the freehand-erase branch
-                // of the kErase case below.
-                actionMode = ActionMode::kErase;
-                _updateActionMode(actionMode);
-            }
-#endif
 
             const float pen_size = _getPenSize();
 
