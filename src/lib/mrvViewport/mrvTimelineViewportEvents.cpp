@@ -1144,9 +1144,11 @@ namespace mrv
                 switch(event)
                 {
                 case FL_ENTER:
-                case FL_LEAVE:
                 case FL_FOCUS:
+
+                case FL_LEAVE:
                 case FL_UNFOCUS:
+                    set_cursor(FL_CURSOR_ARROW);
                     return 1;
                 case FL_MOVE:
                 {

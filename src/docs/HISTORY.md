@@ -24,6 +24,7 @@ Fixes
 -----
 
 - Core:  URL movie was streaming without audio.
+- Core/Wayland:  Fixed problems with mouse pointer on GNOME 51.
 
 
 v1.8.6
