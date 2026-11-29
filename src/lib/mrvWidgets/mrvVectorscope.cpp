@@ -19,7 +19,6 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 #include "mrvWidgets/mrvVectorscope.h"
-
 #include "mrvWidgets/mrViewer.h"
 
 #include "mrvCore/mrvBackend.h"
@@ -146,7 +145,7 @@ namespace mrv
     Vectorscope::~Vectorscope()
     {
         TLRENDER_P();
-        
+
         free(p.image);
     }
 
@@ -206,7 +205,7 @@ namespace mrv
     {
         TLRENDER_P();
         fl_rectf(x(), y(), w(), h(), 0, 0, 0);
-        
+
         fl_antialias(0);
 
         draw_grid();
@@ -216,7 +215,7 @@ namespace mrv
             draw_pixels();
             fl_pop_clip();
         }
-        
+
         fl_antialias(1);
     }
 
@@ -289,7 +288,7 @@ namespace mrv
         // the 100 % target boxes.  SDR methods leave color unchanged.
         image::Color4f chromaInput = color;
         bool hdrSDRConverted = false;   // set when PQ->BT.709 is done in-place
-        
+
 #ifdef VULKAN_BACKEND
         if (p.ui->uiPixelWindow->uiPixelValue->value() != PixelValue::kOriginal)
         {
@@ -301,7 +300,7 @@ namespace mrv
                 chromaInput.r = color::inverse_st2084_eotf(chromaInput.r);
                 chromaInput.g = color::inverse_st2084_eotf(chromaInput.g);
                 chromaInput.b = color::inverse_st2084_eotf(chromaInput.b);
-                
+
                 if (p.method == VectorscopeMethod::Rec2020)
                 {
                     const float inv = 1.f / p.referenceWhiteLinear;
@@ -340,7 +339,7 @@ namespace mrv
 
                     // ── Step 4: BT.709 OETF – YCbCr matrix is defined for R'G'B', not linear ─
                     auto oetf709 = [](float L) -> float
-                    {                        
+                    {
                         return (L < 0.018053968510807f)
                             ? 4.5f * L
                             : 1.0993f * std::pow(L, 0.45f) - 0.0993f;
@@ -434,7 +433,7 @@ namespace mrv
             hdrSDRConverted = true;
         }
 #endif
-        
+
         const image::Color4f ycbcr = toYCbCr(chromaInput, p.method);
 
         const float cbNorm = ycbcr.g / p.chromaNorm;   // [−1 … +1]
@@ -448,7 +447,7 @@ namespace mrv
         // These clamps are needed to avoid FLTK going crazy when drawing.
         offX = math::clamp(offX, -p.diameter, p.diameter);
         offY = math::clamp(offY, -p.diameter, p.diameter);
-        
+
         const int posX = cx + offX;
         const int posY = cy + offY;  // Y↑
 
@@ -459,12 +458,12 @@ namespace mrv
             // Use the already-scaled chromaInput (where 203 nits = 1.0).
             // Apply a 2.2 gamma correction so the dots look vibrant on an SDR
             // UI.
-            // We use a simple power function instead of Reinhard to keep 
+            // We use a simple power function instead of Reinhard to keep
             // reference white at full brightness.
             dr = std::pow(std::max(0.f, chromaInput.r), 1.f / 2.2f);
             dg = std::pow(std::max(0.f, chromaInput.g), 1.f / 2.2f);
             db = std::pow(std::max(0.f, chromaInput.b), 1.f / 2.2f);
-            
+
             // Clamp for the 8-bit blit, but highlights (> 203 nits) will
             // correctly bloom toward white.
             dr = std::min(dr, 1.0f);
@@ -511,7 +510,7 @@ namespace mrv
     {
         TLRENDER_P();
 
-        
+
         if (!p.box.isValid())
             return;
 
@@ -532,7 +531,7 @@ namespace mrv
         {
             for (uint32_t X = 0; X < W; X += stepX)
             {
-#ifdef VULKAN_BACKEND
+#if defined(VULKAN_BACKEND) || defined(WEBGPU_BACKEND)
                 const size_t offset =
                     (X + Y * W) * channelCount * byteCount;
                 rgba = color::fromVoidPtr(p.image + offset, p.pixelType);

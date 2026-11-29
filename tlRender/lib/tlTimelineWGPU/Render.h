@@ -109,6 +109,22 @@ namespace tl
             //! pass state.
             void endPass();
 
+
+            struct ExternalTarget
+            {
+                WGPUTextureFormat colorFormat = WGPUTextureFormat_Undefined;
+                WGPUTextureFormat depthFormat = WGPUTextureFormat_Undefined;
+                uint32_t sampleCount = 1;
+            };
+
+            //! Draw into a pass the renderer did not create (e.g. the window
+            //! pass).
+            void beginExternalPass(WGPURenderPassEncoder pass,
+                                   const ExternalTarget& target,
+                                   const math::Size2i& size,
+                                   const std::string& pipelineGroup = "viewport");
+            void endExternalPass();
+
             Fl_WebGPU_Context& getContext() const;
             WGPUCommandEncoder getCommandEncoder() const;
 
@@ -275,19 +291,7 @@ namespace tl
             //! Draws a black mask to the internal FBO.
             void drawMask(float pct = 0.F);
 
-            void drawRectViewport(const std::string& pipelineName,
-                                  const math::Box2i&, const image::Color4f&,
-                                  const bool enableBlending = true,
-                                  const std::string& shaderName = "");
-            void drawMeshViewport(const std::string& pipelineName,
-                                  const std::string& shaderName,
-                                  const std::string& meshName,
-                                  const geom::TriangleMesh2&,
-                                  const math::Vector2i& position,
-                                  const image::Color4f&,
-                                  const bool enableBlending = false);
-
-            //! Vulkan render pass functions
+            //! WGPU render pass functions
             void beginLoadRenderPass() override;
             void beginRenderPass() override;
             void endRenderPass() override;

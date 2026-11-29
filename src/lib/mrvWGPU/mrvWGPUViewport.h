@@ -71,7 +71,7 @@ namespace mrv
 
             void _calculateColorArea(mrv::area::Info& info);
 
-            void _drawAnawgpuyph(int, int) const noexcept;
+            void _drawAnaglyph(int, int) const noexcept;
 
             void _drawCheckerboard(int, int) const noexcept;
 
@@ -79,7 +79,7 @@ namespace mrv
 
             void _drawScanlines(int, int) const noexcept;
 
-            void _drawStereoOpenWGPU() noexcept;
+            void _drawStereoWGPU() noexcept;
 
             void _drawStereo3D() const noexcept;
 
@@ -106,9 +106,11 @@ namespace mrv
 
             void _readPixel(image::Color4f& rgba) override;
 
-            void _drawRectanwgpueOutline(
-                const math::Box2i& box, const image::Color4f& color,
-                const math::Matrix4x4f& mvp) const noexcept;
+            void _drawRectangleOutline(
+                const std::string& pipelineName,
+                const math::Matrix4x4f& mvp,
+                const math::Box2i& area,
+                const image::Color4f& color) const noexcept;
             void _appendText(std::vector<timeline::TextInfo>& textInfos,
                              const std::vector<std::shared_ptr<image::Glyph> >&,
                              math::Vector2i&, const int16_t lineHeight) const;
@@ -120,6 +122,7 @@ namespace mrv
             void _drawText(const std::vector<timeline::TextInfo>& textInfos,
                            const math::Vector2i&, const image::Color4f&) const;
 
+            void _drawAreaSelection() const noexcept;
             void _drawSafeAreas() const noexcept;
             void _drawSafeAreas(
                 const float percentX, const float percentY,
@@ -130,21 +133,24 @@ namespace mrv
             void _unmapBuffer() const noexcept;
 
             void _drawShape(
+                const std::shared_ptr<timeline_wgpu::Render>& render,
                 const std::shared_ptr< draw::Shape >& shape,
                 const float alphamult = 1.F,
                 const float resolutionMultiplier = 1.F) noexcept;
 
             void _calculateColorAreaFullValues(area::Info& info) noexcept;
 
-            void _drawWindowArea(const std::string&) const noexcept;
+            void _drawWindowArea(const std::string& pipelineName,
+                                 const std::string&) const noexcept;
 
             void _compositeAnnotations(
-                const math::Matrix4x4f& shaderMatrix,
-                const math::Size2i& viewportSize);
+                const std::shared_ptr<tl::wgpu::OffscreenBuffer>& overlay,
+                const math::Matrix4x4f& orthoMatrix,
+                const std::shared_ptr<wgpu::Shader>& shader,
+                const std::shared_ptr<wgpu::VBO>& vbo);
 
-#if 0   // \@wmrv2
 
-#ifdef TLRENDER_FFMPEG
+#if defined(TLRENDER_FFMPEG) && !defined(__EMSCRIPTEN__)
             void _drawAnnotations(
                 const std::shared_ptr<tl::wgpu::OffscreenBuffer>& overlay,
                 const math::Matrix4x4f& renderMVP,
@@ -169,7 +175,6 @@ namespace mrv
             void _compositeOverlay(const std::shared_ptr<tl::wgpu::OffscreenBuffer>&,
                                    const math::Matrix4x4f& identity,
                                    const math::Size2i& viewportSize);
-#endif
 
         private:
             struct WGPUPrivate;

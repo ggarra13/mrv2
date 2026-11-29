@@ -35,11 +35,9 @@ namespace mrv
             std::shared_ptr<wgpu::VAO> vao;
         };
 
-        Lines::Lines(Fl_WebGPU_Context& vulkan_ctx,
-                     WGPURenderPassEncoder renderPass) :
+        Lines::Lines(Fl_WebGPU_Context& webgpu_ctx) :
             _p(new Private),
-            ctx(vulkan_ctx),
-            m_renderPass(renderPass)
+            ctx(webgpu_ctx)
         {
         }
 
@@ -78,23 +76,11 @@ namespace mrv
                 dstAlphaBlendFactor = WGPUBlendFactor_OneMinusSrcAlpha;
             }
 
-            if (getRenderPass() == nullptr)
-            {
-                render->drawMesh("viewport", shaderName, shaderName, "mesh",
-                                 mesh, math::Vector2i(0, 0), color,
-                                 enableBlending,
-                                 srcColorBlendFactor, dstColorBlendFactor,
-                                 srcAlphaBlendFactor, dstAlphaBlendFactor);
-            }
-            else
-            {
-                WGPURenderPassEncoder oldRenderPass = render->getRenderPass();
-                render->setRenderPass(getRenderPass());
-                render->drawMeshViewport(pipelineName, shaderName, "mesh",
-                                         mesh, math::Vector2i(0, 0),
-                                         color);
-                render->setRenderPass(oldRenderPass);
-            }
+            render->drawMesh("viewport", shaderName, shaderName, "mesh",
+                             mesh, math::Vector2i(0, 0), color,
+                             enableBlending,
+                             srcColorBlendFactor, dstColorBlendFactor,
+                             srcAlphaBlendFactor, dstAlphaBlendFactor);
         }
 
         void Lines::drawLines(
@@ -196,9 +182,9 @@ namespace mrv
             const image::Color4f& color, const unsigned sides)
         {
             auto mesh = geom::circleFilled(center, radius, sides);
-            render->drawMeshViewport("viewport", "mesh", "mesh",
-                                     mesh, math::Vector2i(0, 0),
-                                     color);
+            render->drawMesh("viewport", "mesh", "mesh", "fcircle",
+                             mesh, math::Vector2i(0, 0),
+                             color);
         }
 
         void Lines::drawCircle(

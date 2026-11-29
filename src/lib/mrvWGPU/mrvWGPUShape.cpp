@@ -4,8 +4,8 @@
 
 
 
-// #include "mrvWGPU/mrvWGPUUtil.h"
 #include "mrvWGPU/mrvWGPUShape.h"
+#include "mrvWGPU/mrvWGPUUtil.h"
 
 #include "mrvFl/mrvIO.h"
 #include "mrvFl/mrvPathMapping.h"
@@ -195,7 +195,7 @@ namespace mrv
         {
             math::Box2i box(
                 pts[0].x, pts[0].y, pts[2].x - pts[0].x, pts[2].y - pts[0].y);
-            render->drawRectViewport("annotation", box, color, true, "erase");
+            //render->drawRect("annotation", box, color, true, "erase");
 
             if (drawing)
             {
@@ -300,9 +300,8 @@ namespace mrv
 
         math::Vector2i v(center.x, center.y);
 
-        // \@wgpu:
-        // util::drawFilledCircle(render, "annotation", v, radius, color,
-        //                        enableBlending);
+        util::drawFilledCircle(render, "annotation", v, radius, color,
+                               enableBlending);
     }
 
     void WGPUFilledRectangleShape::draw(

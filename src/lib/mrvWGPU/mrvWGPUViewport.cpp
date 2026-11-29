@@ -24,13 +24,13 @@
 
 #include "mrvViewport/mrvTimelineViewport.h"
 
-#include "mrvWGPU/mrvWGPUViewportPrivate.h"
 // #include "mrvWGPU/mrvWGPUDefines.h"
 // #include "mrvWGPU/mrvWGPUErrors.h"
-// #include "mrvWGPU/mrvWGPUUtil.h"
-// #include "mrvWGPU/mrvWGPUShaders.h"
-// #include "mrvWGPU/mrvWGPUShape.h"
+#include "mrvWGPU/mrvWGPUUtil.h"
+#include "mrvWGPU/mrvWGPUShaders.h"
+#include "mrvWGPU/mrvWGPUShape.h"
 #include "mrvWGPU/mrvWGPUViewport.h"
+#include "mrvWGPU/mrvWGPUViewportPrivate.h"
 
 #include "mrvPanels/mrvPanelsCallbacks.h"
 
@@ -45,6 +45,7 @@
 #include <tlCore/FontSystem.h>
 #include <tlCore/StringFormat.h>
 
+#include <FL/Fl_Multiline_Input.H>
 
 namespace
 {
@@ -230,6 +231,9 @@ namespace mrv
                 return;
             }
 
+            const auto& annotations =
+                player->getAnnotations(p.ghostPrevious, p.ghostNext);
+
             float r, g, b, a = 1.F;
             if (!p.presentation)
             {
@@ -296,33 +300,189 @@ namespace mrv
                     }
                 }
             }
-            //    _drawOverlays(renderSize);
+            _drawOverlays(renderSize);
 
             wgpu.render->end();
 
-            if (1)
+            math::Matrix4x4f mvp;
+
+            if (p.environmentMapOptions.type != EnvironmentMapOptions::kNone)
             {
-                begin_render_pass();
-
-                math::Matrix4x4f mvp;
+                mvp = _createEnvironmentMap();
+            }
+            else
+            {
                 mvp = _createTexturedRectangle();
+            }
 
-                wgpu.shader->bind(frameIndex);
-                wgpu.vao->beginFrame();     // rewind the vertex bump allocator
+            if (panel::annotationsPanel)
+            {
+                panel::annotationsPanel->notes->value("");
+            }
 
-                const std::size_t offset = wgpu.vao->upload(wgpu.vbo->getData());
+            const OTIO_NS::RationalTime& currentTime = player->currentTime();
 
-                timeline_wgpu::PushConstants pc;
-                pc.mvp = mvp;
-                pc.color = image::Color4f(1.F, 1.F, 0.F, 1.F);
-                wgpu.shader->setFBO("textureSampler", wgpu.buffer);
-                wgpu.shader->bindToPass(ctx.render_pass, &pc);
+            if (p.showAnnotations && !annotations.empty())
+            {
+                wgpu::OffscreenBufferOptions offscreenBufferOptions;
+                offscreenBufferOptions.colorType = image::PixelType::RGBA_U8;
+                offscreenBufferOptions.clear = true;
+                offscreenBufferOptions.clearColor = image::Color4f(0.F, 0.F, 0.F, 0.F);
+                if (!p.displayOptions.empty())
+                {
+                    offscreenBufferOptions.colorFilters =
+                        p.displayOptions[0].imageFilters;
+                }
+                offscreenBufferOptions.depth = wgpu::OffscreenDepth::kNone;
+                offscreenBufferOptions.stencil = wgpu::OffscreenStencil::kNone;
+                if (wgpu::doCreate(
+                    wgpu.annotation, viewportSize, offscreenBufferOptions))
+                {
+                    wgpu.annotation = wgpu::OffscreenBuffer::create(
+                        ctx, viewportSize, offscreenBufferOptions);
 
+                    wgpu.avbo.reset();
+
+                    const auto& mesh = geom::box(math::Box2i(0, 0,
+                                                             viewportSize.w,
+                                                             viewportSize.h));
+                    const size_t numTriangles = mesh.triangles.size();
+                    wgpu.avbo = wgpu::VBO::create(
+                        numTriangles * 3, wgpu::VBOType::Pos2_F32_UV_U16);
+
+                    if (wgpu.avbo)
+                    {
+                        wgpu.avbo->copy(convert(mesh, wgpu::VBOType::Pos2_F32_UV_U16));
+                    }
+
+                    if (!wgpu.avao && wgpu.avbo)
+                    {
+                        wgpu.avao = wgpu::VAO::create(ctx);
+                        prepare_annotation_pipeline();
+                    }
+                }
+
+                std::vector<bool> voannotations;
+                _drawAnnotations(
+                    wgpu.annotation,
+                    mvp, currentTime, annotations, voannotations, viewportSize);
+            }
+
+
+            // ---- Now the window pass ----
+            begin_render_pass();
+
+            wgpu.shader->bind(frameIndex);
+            wgpu.vao->beginFrame();     // rewind the vertex bump allocator
+
+            const std::size_t offset = wgpu.vao->upload(wgpu.vbo->getData());
+
+            wgpu.shader->setFBO("textureSampler", wgpu.buffer);
+
+            timeline_wgpu::PushConstants pc;
+            pc.mvp = mvp;
+            pc.color = image::Color4f(1.F, 1.F, 1.F, 1.F);
+            wgpu.shader->bindToPass(ctx.render_pass, &pc);
+
+            wgpuRenderPassEncoderSetPipeline(ctx.render_pass,
+                                             wgpu.pipeline);
+            wgpu.vao->draw(ctx.render_pass, wgpu.vbo->getSize(), offset);
+
+
+            if (p.showAnnotations && wgpu.annotation_pipeline &&
+                !annotations.empty())
+            {
                 wgpuRenderPassEncoderSetPipeline(ctx.render_pass,
-                                                 wgpu.pipeline);
-                wgpu.vao->draw(ctx.render_pass, wgpu.vbo->getSize(), offset);
+                                                 wgpu.annotation_pipeline);
 
-                end_render_pass();
+                // We already flipped the coords, so we use a normal ortho
+                // matrix here
+                const math::Matrix4x4f orthoMatrix = math::ortho(
+                    0.F, static_cast<float>(viewportSize.w),
+                    static_cast<float>(viewportSize.h), 0.F, -1.F, 1.F);
+                _compositeAnnotations(wgpu.annotation, orthoMatrix,
+                                      wgpu.annotationShader, wgpu.avbo);
+            }
+
+            wgpu.render->beginExternalPass(ctx.render_pass,
+                                           {
+                                               ctx.surface_format,
+                                               ctx.depth_format,
+                                               1
+                                           },
+                                           viewportSize);
+            if (p.dataWindow)
+                _drawDataWindow();
+            if (p.displayWindow)
+                _drawDisplayWindow();
+
+            if (p.safeAreas)
+                _drawSafeAreas();
+
+            if (p.actionMode != ActionMode::kScrub &&
+                p.actionMode != ActionMode::kText &&
+                p.actionMode != ActionMode::kVoice &&
+                p.actionMode != ActionMode::kSelection &&
+                p.actionMode != ActionMode::kRotate &&
+                p.actionMode != ActionMode::kLink &&
+                Fl::belowmouse() == this)
+            {
+                _drawCursor(mvp);
+            }
+
+            if (p.hudActive && p.hud != HudDisplay::kNone)
+                _drawHUD(alpha);
+
+            if (p.selection.min.x >= 0)
+            {
+                p.colorAreaInfo.box = p.selection;
+
+                // Copy the pixel type
+                if (p.ui->uiPixelValue->value() != PixelValue::kOriginal)
+                {
+                    const wgpu::OffscreenBufferOptions& options =
+                        wgpu.buffer->getOptions();
+                    p.colorAreaInfo.pixelType = options.colorType;
+                }
+                else
+                {
+                    p.colorAreaInfo.pixelType = image::PixelType::RGBA_F32;
+                }
+            }
+
+            if (p.selection.min.x >= 0)
+                _drawAreaSelection();
+
+            wgpu.render->endExternalPass();
+
+            if (p.selection.min.x >= 0)
+            {
+                if (panel::colorAreaPanel || panel::histogramPanel ||
+                    panel::vectorscopePanel || panel::waveformPanel)
+                {
+                    _mapBuffer();
+
+                    if (p.image)
+                    {
+                        if (panel::colorAreaPanel)
+                        {
+                            _calculateColorArea(p.colorAreaInfo);
+                            panel::colorAreaPanel->update(p.colorAreaInfo);
+                        }
+                        if (panel::histogramPanel)
+                        {
+                            panel::histogramPanel->update(p.colorAreaInfo);
+                        }
+                        if (panel::vectorscopePanel)
+                        {
+                            panel::vectorscopePanel->update(p.colorAreaInfo);
+                        }
+                        if (panel::waveformPanel)
+                        {
+                            panel::waveformPanel->update(p.colorAreaInfo);
+                        }
+                    }
+                }
             }
 
             // Update the pixel bar from here only if we are playing a movie
@@ -333,6 +493,8 @@ namespace mrv
 
             // After first run, we can read pixels.
             wgpu.readPixels = true;
+
+            end_render_pass();
         }
 
         void Viewport::prepare_shaders()
@@ -355,8 +517,7 @@ namespace mrv
 
                 p.fontSystem = image::FontSystem::create(context);
 
-                // wgpu.lines = std::make_shared<webgpu::Lines>(ctx, nullptr);
-                // wgpu.viewport = std::make_shared<webgpu::Lines>(ctx, ctx.render_pass);
+                wgpu.lines = std::make_shared<webgpu::Lines>(ctx);
 
 
                 const timeline_wgpu::PushConstants pc;
@@ -369,12 +530,26 @@ namespace mrv
                         timeline_wgpu::vertexSource(),
                         timeline_wgpu::textureFragmentSource(),
                         "wgpu.shader");
-                    timeline_wgpu::PushConstants pc;
                     wgpu.shader->addPush("pc", pc, flags);
                     wgpu.shader->addTexture("textureSampler");
 
                     wgpu.bindingSet = wgpu.shader->createBindingSet();
                     wgpu.shader->useBindingSet(wgpu.bindingSet);
+                }
+                if (!wgpu.annotationShader)
+                {
+                    wgpu.annotationShader = wgpu::Shader::create(
+                        ctx,
+                        timeline_wgpu::vertexSource(),
+                        annotationFragmentSource(),
+                        "wgpu.annotationShader");
+                    wgpu.annotationShader->addPush("pc", pc, flags);
+                    wgpu.annotationShader->addTexture("textureSampler");
+                    int channels = 0; // Color Channel
+                    wgpu.annotationShader->createUniform("channels", channels);
+                    wgpu.annotationBindingSet =
+                        wgpu.annotationShader->createBindingSet();
+                    wgpu.annotationShader->useBindingSet(wgpu.annotationBindingSet);
                 }
             }
         }
@@ -394,9 +569,13 @@ namespace mrv
                 wgpu.annotation_pipeline = nullptr;
             }
             wgpu.bindingSet.reset();
+            wgpu.annotationBindingSet.reset();
             wgpu.vao.reset();
             wgpu.vbo.reset();
             wgpu.shader.reset();
+            wgpu.annotationShader.reset();
+            wgpu.lines.reset();
+            wgpu.render.reset();
         }
 
         void Viewport::prepare()
@@ -416,14 +595,181 @@ namespace mrv
 
         void Viewport::_calculateColorAreaFullValues(area::Info& info) noexcept
         {
+            TLRENDER_P();
+            MRV2_WGPU();
+
+            if (!p.image)
+                return;
+
+            auto* c = p.ui;
+            BrightnessType brightness_type =
+                (BrightnessType)c->uiLType->value();
+            int hsv_colorspace = c->uiBColorType->value() + 1;
+
+            const uint32_t W = info.box.w();
+            const uint32_t H = info.box.h();
+
+            const uint8_t* ptr = reinterpret_cast<const uint8_t*>(p.image);
+            const int channelCount = image::getChannelCount(info.pixelType);
+            const int byteCount = image::getBitDepth(info.pixelType) / 8;
+
+            const size_t dataSize = W * H;
+
+            image::Color4f rgba, hsv;
+
+            for (size_t i = 0; i < dataSize; ++i)
+            {
+                rgba = color::fromVoidPtr(ptr, info.pixelType);
+
+                info.rgba.mean.r += rgba.r;
+                info.rgba.mean.g += rgba.g;
+                info.rgba.mean.b += rgba.b;
+                info.rgba.mean.a += rgba.a;
+
+                if (rgba.r < info.rgba.min.r)
+                    info.rgba.min.r = rgba.r;
+                if (rgba.g < info.rgba.min.g)
+                    info.rgba.min.g = rgba.g;
+                if (rgba.b < info.rgba.min.b)
+                    info.rgba.min.b = rgba.b;
+                if (rgba.a < info.rgba.min.a)
+                    info.rgba.min.a = rgba.a;
+
+                if (rgba.r > info.rgba.max.r)
+                    info.rgba.max.r = rgba.r;
+                if (rgba.g > info.rgba.max.g)
+                    info.rgba.max.g = rgba.g;
+                if (rgba.b > info.rgba.max.b)
+                    info.rgba.max.b = rgba.b;
+                if (rgba.a > info.rgba.max.a)
+                    info.rgba.max.a = rgba.a;
+
+                hsv = rgba_to_hsv(hsv_colorspace, rgba);
+                hsv.a = calculate_brightness(rgba, brightness_type);
+                hsv_to_info(hsv, info);
+
+                ptr += channelCount * byteCount;
+            }
+
+            info.rgba.mean.r /= dataSize;
+            info.rgba.mean.g /= dataSize;
+            info.rgba.mean.b /= dataSize;
+            info.rgba.mean.a /= dataSize;
+
+            info.rgba.diff.r = info.rgba.max.r - info.rgba.min.r;
+            info.rgba.diff.g = info.rgba.max.g - info.rgba.min.g;
+            info.rgba.diff.b = info.rgba.max.b - info.rgba.min.b;
+            info.rgba.diff.a = info.rgba.max.a - info.rgba.min.a;
+
+            info.hsv.mean.r /= dataSize;
+            info.hsv.mean.g /= dataSize;
+            info.hsv.mean.b /= dataSize;
+            info.hsv.mean.a /= dataSize;
+
+            info.hsv.diff.r = info.hsv.max.r - info.hsv.min.r;
+            info.hsv.diff.g = info.hsv.max.g - info.hsv.min.g;
+            info.hsv.diff.b = info.hsv.max.b - info.hsv.min.b;
+            info.hsv.diff.a = info.hsv.max.a - info.hsv.min.a;
         }
 
         void Viewport::_calculateColorArea(area::Info& info)
         {
+            TLRENDER_P();
+            MRV2_WGPU();
+
+            info.rgba.max.r = std::numeric_limits<float>::min();
+            info.rgba.max.g = std::numeric_limits<float>::min();
+            info.rgba.max.b = std::numeric_limits<float>::min();
+            info.rgba.max.a = std::numeric_limits<float>::min();
+
+            info.rgba.min.r = std::numeric_limits<float>::max();
+            info.rgba.min.g = std::numeric_limits<float>::max();
+            info.rgba.min.b = std::numeric_limits<float>::max();
+            info.rgba.min.a = std::numeric_limits<float>::max();
+
+            info.rgba.mean.r = info.rgba.mean.g = info.rgba.mean.b =
+                info.rgba.mean.a = 0.F;
+
+            info.hsv.max.r = std::numeric_limits<float>::min();
+            info.hsv.max.g = std::numeric_limits<float>::min();
+            info.hsv.max.b = std::numeric_limits<float>::min();
+            info.hsv.max.a = std::numeric_limits<float>::min();
+
+            info.hsv.min.r = std::numeric_limits<float>::max();
+            info.hsv.min.g = std::numeric_limits<float>::max();
+            info.hsv.min.b = std::numeric_limits<float>::max();
+            info.hsv.min.a = std::numeric_limits<float>::max();
+
+            info.hsv.mean.r = info.hsv.mean.g = info.hsv.mean.b =
+                info.hsv.mean.a = 0.F;
+
+            switch(p.ui->uiPixelValue->value())
+            {
+            case PixelValue::kLinear:
+            case PixelValue::kFull:
+            case PixelValue::kNits:
+                _calculateColorAreaFullValues(info);
+                break;
+            default:
+                _calculateColorAreaRawValues(info);
+            }
         }
 
         void Viewport::_mapBuffer() const noexcept
         {
+            TLRENDER_P();
+            MRV2_WGPU();
+
+            switch(p.ui->uiPixelValue->value())
+            {
+            case PixelValue::kLinear:
+            case PixelValue::kFull:
+            case PixelValue::kNits:
+            {
+                if (!wgpu.readPixels)
+                    return;
+
+                const math::Box2i& box = p.colorAreaInfo.box;
+
+                const uint32_t W = box.w();
+                const uint32_t H = box.h();
+
+
+                WGPUCommandEncoderDescriptor encoderDesc = {};
+                encoderDesc.label = {
+                    "Pixel Area Readback Encoder",
+                    WGPU_STRLEN };
+
+                WGPUCommandEncoder cmd =
+                    wgpuDeviceCreateCommandEncoder(ctx.device,
+                                                   &encoderDesc);
+                wgpu.buffer->readPixels(cmd, box.min.x,
+                                        wgpu.buffer->getHeight() -
+                                        box.min.y - 1, W, H);
+                wgpu.buffer->submitReadback(cmd);
+
+                wgpuCommandEncoderRelease(cmd);
+
+                if (p.rawImage)
+                {
+                    free(p.image);
+                    p.image = nullptr;
+                }
+
+                bool result = wgpu.buffer->getLatestReadPixels((void*&)p.image);
+                if (!p.image || !result)
+                    return;
+
+                p.rawImage = false;
+                break;
+            }
+            default:
+            {
+                _unmapBuffer();
+                TimelineViewport::_mapBuffer();
+                break;
+            }
+            }
         }
 
         void Viewport::_unmapBuffer() const noexcept
@@ -514,7 +860,7 @@ namespace mrv
                                                        &encoderDesc);
                     wgpu.buffer->readPixels(cmd, pos.x,
                                             wgpu.buffer->getHeight() -
-                                            pos.y, 1, 1);
+                                            pos.y - 1, 1, 1);
                     wgpu.buffer->submitReadback(cmd);
 
                     wgpuCommandEncoderRelease(cmd);
@@ -547,6 +893,76 @@ namespace mrv
             }
             // Not ready yet: try again next tick.
             Fl::repeat_timeout(1.0 / 60.0, pollPickCB, this);
+        }
+
+        void Viewport::prepare_annotation_pipeline()
+        {
+            MRV2_WGPU();
+
+            if (wgpu.annotation_pipeline)
+                return;
+
+            try
+            {
+                // --- Pipeline ----------------------------------------------
+                wgpu::PipelineCreationState state;
+                state.label = "Main Viewport annotation pipeline";
+
+                wgpu::ShaderStageInfo vs;
+                vs.name = "quad vs";
+                vs.module = wgpu.annotationShader->getVertex();
+                vs.entryPoint = wgpu.annotationShader->getVertexEntryPoint();
+                state.vertexStage = vs;
+
+                wgpu::ShaderStageInfo fs;
+                fs.name = "quad fs";
+                fs.module = wgpu.annotationShader->getFragment();
+                fs.entryPoint = wgpu.annotationShader->getFragmentEntryPoint();
+                state.fragmentStage = fs;
+
+                // Take the layout straight from the VBO so it always matches
+                // what the VAO draws.
+                const WGPUVertexBufferLayout& vl = wgpu.avbo->getVertexLayout();
+                wgpu::VertexBufferLayoutInfo buf;
+                buf.arrayStride = vl.arrayStride;
+                buf.stepMode = vl.stepMode;
+                buf.attributes = wgpu.avbo->getAttributes();
+                wgpu::VertexInputStateInfo vin;
+                vin.buffers.push_back(buf);
+                state.vertexInputState = vin;
+
+                wgpu::ColorTargetStateInfo target;
+                target.format = ctx.surface_format;
+
+                // premultiplied "over"
+                wgpu::BlendStateInfo blend;
+                blend.color.operation = WGPUBlendOperation_Add;
+                blend.color.srcFactor = WGPUBlendFactor_One;
+                blend.color.dstFactor = WGPUBlendFactor_OneMinusSrcAlpha;
+                blend.alpha = blend.color;
+                target.blend = blend;
+                state.colorTargets.push_back(target);
+
+                // The window's main pass has a depth attachment when the mode
+                // includes FL_DEPTH/FL_STENCIL: the pipeline must match it.
+                if (ctx.depth_format != WGPUTextureFormat_Undefined)
+                {
+                    wgpu::DepthStencilStateInfo ds;
+                    ds.format = ctx.depth_format;
+                    ds.depthWriteEnabled = WGPUOptionalBool_False;
+                    ds.depthCompare = WGPUCompareFunction_Always;
+                    state.depthStencilState = ds;
+                }
+
+                state.layout = wgpu.annotationShader->getPipelineLayout();
+
+                wgpu.annotation_pipeline = state.create(ctx.device);
+            }
+            catch (const std::exception& e)
+            {
+                std::fprintf(stderr, "FAIL: prepare(): %s\n", e.what());
+                destroy();
+            }
         }
 
         void Viewport::prepare_pipeline()

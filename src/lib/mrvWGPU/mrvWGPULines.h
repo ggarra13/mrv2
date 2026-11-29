@@ -23,7 +23,7 @@ namespace mrv
         class Lines
         {
         public:
-            Lines(Fl_WebGPU_Context&, WGPURenderPassEncoder);
+            Lines(Fl_WebGPU_Context&);
             ~Lines();
 
             //! Draw a single line in raster coordinates with a mesh.
@@ -72,12 +72,8 @@ namespace mrv
                 const math::Vector2f& center, const float radius,
                 const image::Color4f& color);
 
-            inline WGPURenderPassEncoder
-            getRenderPass() { return m_renderPass; }
-
         private:
             Fl_WebGPU_Context& ctx;
-            WGPURenderPassEncoder m_renderPass;
 
             TLRENDER_PRIVATE();
         };

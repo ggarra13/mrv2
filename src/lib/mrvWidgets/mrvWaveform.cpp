@@ -2,7 +2,7 @@
 // mrv2
 // Copyright Contributors to the mrv2 Project. All rights reserved.
 
-#include "mrvWidgets/mrViewer.h"
+#include "mrViewer.h"
 
 #include "mrvWidgets/mrvWaveform.h"
 
@@ -17,7 +17,7 @@ namespace mrv
     // ─────────────────────────────────────────────────────────────────────────
     // Internal helpers
     // ─────────────────────────────────────────────────────────────────────────
-    
+
     // Map a raw linear luminance value to a normalised [0, 1] waveform position
     // (0 = bottom, 1 = top) according to the current SDR/HDR mode.
     static float luminanceToNorm(float luma,
@@ -30,7 +30,7 @@ namespace mrv
             // Original SDR path – clamp to [0, 1].
             return math::clamp(luma, 0.f, 1.f);
         }
-        
+
         if (hdrLogScale)
         {
             // Map [0, hdrMaxValue] onto [0, 1] in log2 space.
@@ -45,7 +45,7 @@ namespace mrv
             return math::clamp(luma / hdrMaxValue, 0.f, 1.f);
         }
     }
-    
+
     struct Waveform::Private
     {
         ViewerUI*         ui                  = nullptr;
@@ -55,9 +55,9 @@ namespace mrv
         size_t            dataSize            = 0;
 
 
-        
+
         float            st2084PeakNits       = 1000.f;
-        
+
         // ── HDR display options ──────────────────────────────────────────────
         // When hdrMode is false the waveform behaves exactly as before:
         // luminance is assumed to live in [0, 1] and is mapped linearly to
@@ -75,14 +75,14 @@ namespace mrv
         bool              hdrLogScale         = true; // log2 feels more natural
                                                       // for HDR stop-based work
     };
-    
+
     // ─────────────────────────────────────────────────────────────────────────
     // UI plumbing
     // ─────────────────────────────────────────────────────────────────────────
     void Waveform::main(ViewerUI* m) { _p->ui = m; }
-    
+
     Waveform::Waveform( int X, int Y, int W, int H, const char* L) :
-        Fl_Box( X, Y, W, Y, L ),
+        Fl_Box( X, Y, W, H, L ),
         _p(new Private)
     {
         color( FL_BLACK );
@@ -102,13 +102,13 @@ namespace mrv
         p.hdrMode     = enabled;
         redraw();
     }
- 
+
     bool  Waveform::isHDRMode()     const { return _p->hdrMode;     }
     float Waveform::hdrMaxValue()   const { return _p->hdrMaxValue; }
     void  Waveform::setHDRMaxValue(float value)  { _p->hdrMaxValue = value; redraw(); }
     bool  Waveform::isHDRLogScale() const { return _p->hdrLogScale; }
     void  Waveform::setHDRLogScale(bool value)  { _p->hdrLogScale = value; redraw(); }
-    
+
     // ─────────────────────────────────────────────────────────────────────────
     // update()
     // ─────────────────────────────────────────────────────────────────────────
@@ -142,10 +142,10 @@ namespace mrv
             p.image = reinterpret_cast<uint8_t*>(malloc(dataSize));
         }
         memcpy(p.image, viewImage, dataSize);
-        
+
         redraw();
     }
-    
+
     void Waveform::resize(int X, int Y, int W, int H)
     {
         if (W < 250) W = 250;
@@ -153,15 +153,15 @@ namespace mrv
 
         Fl_Box::resize(X, Y, W, H);
     }
-    
+
     void Waveform::draw_grid()
-    {        
+    {
         TLRENDER_P();
- 
+
         fl_line_style(FL_DASH, 1);
- 
+
         const int wx = x(), wy = y(), ww = w(), wh = h();
- 
+
         auto drawHLine = [&](float normY, uint8_t r, uint8_t g, uint8_t b)
         {
             // normY is in [0,1], 0 = bottom, 1 = top.
@@ -169,7 +169,7 @@ namespace mrv
             fl_color(fl_rgb_color(r, g, b));
             fl_line(wx, py, wx + ww, py);
         };
- 
+
         if (!p.hdrMode)
         {
             // SDR: draw 0 % (black) and 100 % (white) reference lines.
@@ -182,7 +182,7 @@ namespace mrv
             const float sdrNorm = luminanceToNorm(
                 1.f, p.hdrMode, p.hdrMaxValue, p.hdrLogScale);
             drawHLine(sdrNorm, 220, 180,  50);  // amber – SDR legal limit
- 
+
             // Draw a line for every full stop above 1.0 (i.e. 2, 4, 8, …)
             // as long as it falls within hdrMaxValue.
             for (float stops = 2.f; stops <= p.hdrMaxValue; stops *= 2.f)
@@ -192,23 +192,23 @@ namespace mrv
                 // Dimmer lines for the upper stops.
                 drawHLine(norm, 100, 100, 100);
             }
- 
+
             // HDR ceiling.
             drawHLine(1.f, 200, 200, 200);
         }
- 
+
         fl_line_style(0);   // reset to solid
     }
 
     void Waveform::draw()
     {
         TLRENDER_P();
-        
+
         fl_rectf(x(), y(), w(), h(), 0, 0, 0);
 
         fl_antialias(0);
         draw_grid();
-        
+
         if (p.image)
         {
             fl_push_clip(x(), y(), w(), h());
@@ -221,17 +221,17 @@ namespace mrv
     void Waveform::draw_pixel(int X, const image::Color4f& rgba)
     {
         TLRENDER_P();
-        
+
         const uint32_t W = p.box.w();
         const float pct = static_cast<float>(X) / W;
-        
+
         const int wh = h();
-        
+
         X = x() + static_cast<int>(pct * w());
 
         // ── Waveform Y position ──────────────────────────────────────────────
         float luma = calculate_brightness(rgba, kAsLuminance);
-        
+
 #ifdef VULKAN_BACKEND
         if (p.hdrMode)
         {
@@ -254,10 +254,10 @@ namespace mrv
             }
         }
 #endif
-        
+
         const float norm = luminanceToNorm(
             luma, p.hdrMode, p.hdrMaxValue, p.hdrLogScale);
- 
+
         // norm == 0 → bottom of widget, norm == 1 → top
         const int Y = y() + wh - static_cast<int>(norm * wh);
 
@@ -286,7 +286,7 @@ namespace mrv
             dg = math::clamp(dg, 0.f, 1.F);
             db = math::clamp(db, 0.f, 1.F);
         }
-                
+
         const uint8_t r8 = static_cast<uint8_t>(dr * 255.f);
         const uint8_t g8 = static_cast<uint8_t>(dg * 255.f);
         const uint8_t b8 = static_cast<uint8_t>(db * 255.f);
@@ -298,15 +298,15 @@ namespace mrv
     void Waveform::draw_pixels()
     {
         TLRENDER_P();
-        
+
         if (!p.box.isValid())
             return;
-        
+
         int stepX = (p.box.max.x - p.box.min.x) / w();
         int stepY = (p.box.max.y - p.box.min.y) / w();
         if (stepX < 1) stepX = 1;
         if (stepY < 1) stepY = 1;
-        
+
         const int channelCount = image::getChannelCount(p.pixelType);
         const int byteCount    = image::getBitDepth(p.pixelType) / 8;
 
@@ -319,7 +319,7 @@ namespace mrv
         {
             for (uint32_t Y = 0; Y < H; Y += stepY)
             {
-#ifdef VULKAN_BACKEND
+#if defined(VULKAN_BACKEND) || defined(WEBGPU_BACKEND)
                 const size_t offset =
                     (X + Y * W) * channelCount * byteCount;
                 rgba = color::fromVoidPtr(p.image + offset, p.pixelType);

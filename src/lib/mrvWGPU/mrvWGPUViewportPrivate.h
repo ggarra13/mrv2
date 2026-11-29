@@ -50,11 +50,20 @@ namespace mrv
             std::shared_ptr<wgpu::ShaderBindingSet> bindingSet;
 
             std::shared_ptr<wgpu::Shader> annotationShader;
+            std::shared_ptr<wgpu::ShaderBindingSet> annotationBindingSet;
 
             std::shared_ptr<wgpu::VBO> vbo;
             std::shared_ptr<wgpu::VAO> vao;
 
+            //! Annotation mesh
+            std::shared_ptr<wgpu::VBO> avbo;
+            std::shared_ptr<wgpu::VAO> avao;
+
+            //! Lines drawn into the rendered annotations.
             std::shared_ptr<webgpu::Lines> lines;
+
+            //! Lines drawn into the viewport (selection, cursor).
+            std::shared_ptr<webgpu::Lines> viewport;
 
             bool init_debug = false;
         };

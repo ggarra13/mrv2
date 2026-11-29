@@ -195,38 +195,6 @@ namespace tl
             _emitMeshDraw("rect", "rect", "rect", p.transform, color);
         }
 
-        void Render::drawRectViewport(const std::string& pipelineName,
-                                      const math::Box2i& box,
-                                      const image::Color4f& color,
-                                      const bool enableBlending,
-                                      const std::string& shaderName)
-        {
-            TLRENDER_P();
-            _setupRectCommon(box);
-
-            wgpu::ColorTargetStateInfo ct;
-            if (shaderName != "erase")
-            {
-                ct = blendTarget(
-                    enableBlending, WGPUBlendFactor_SrcAlpha,
-                    WGPUBlendFactor_OneMinusSrcAlpha,
-                    WGPUBlendFactor_SrcAlpha,
-                    WGPUBlendFactor_OneMinusSrcAlpha);
-            }
-            else
-            {
-                ct = blendTarget(
-                    enableBlending, WGPUBlendFactor_Zero,
-                    WGPUBlendFactor_OneMinusSrcAlpha, WGPUBlendFactor_Zero,
-                    WGPUBlendFactor_OneMinusSrcAlpha);
-            }
-
-            createPipeline(pipelineName, "rect", p.fbo,
-                           p.shaders["rect"], p.vbos["rect"], ct);
-
-            _emitMeshDraw("rect", "rect", "rect", p.transform, color);
-        }
-
         void Render::drawMesh(const std::string& pipelineName,
                               const std::string& pipelineLayoutName,
                               const std::string& shaderName,
@@ -254,39 +222,6 @@ namespace tl
                            srcColorBlendFactor, dstColorBlendFactor,
                            srcAlphaBlendFactor, dstAlphaBlendFactor,
                            colorBlendOp, alphaBlendOp);
-
-            const auto transform = p.transform *
-                                   math::translate(math::Vector3f(position.x, position.y, 0.F));
-            _emitMeshDraw(pipelineLayoutName, shaderName, meshName, transform, color);
-        }
-
-        void Render::drawMeshViewport(const std::string& pipelineName,
-                                      const std::string& shaderName,
-                                      const std::string& meshName,
-                                      const geom::TriangleMesh2& mesh,
-                                      const math::Vector2i& position,
-                                      const image::Color4f& color,
-                                      const bool enableBlending)
-        {
-            TLRENDER_P();
-            const size_t size = mesh.triangles.size();
-            if (size == 0) return;
-
-            auto shader = p.shaders[shaderName];
-            if (!shader)
-                throw std::runtime_error("Unknown shader '" + shaderName + "'.");
-            _createBindingSet(shader);
-            _uploadMesh(meshName, mesh, size);
-
-            const std::string pipelineLayoutName = shaderName;
-            // Standard "over" blending when enabled.
-            const wgpu::ColorTargetStateInfo ct = blendTarget(
-                enableBlending, WGPUBlendFactor_SrcAlpha,
-                WGPUBlendFactor_OneMinusSrcAlpha, WGPUBlendFactor_One,
-                WGPUBlendFactor_OneMinusSrcAlpha);
-
-            createPipeline(pipelineName, pipelineLayoutName,
-                           p.fbo, shader, p.vbos[meshName], ct);
 
             const auto transform = p.transform *
                                    math::translate(math::Vector3f(position.x, position.y, 0.F));

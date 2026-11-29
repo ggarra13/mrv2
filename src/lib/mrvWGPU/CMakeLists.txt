@@ -7,10 +7,10 @@ set(HEADERS
 #    mrvWGPUErrors.h
 mrvWGPUJson.h
 mrvWGPULines.h
-#    mrvWGPUShaders.h
-#    mrvWGPUShape.h
+mrvWGPUShaders.h
+mrvWGPUShape.h
 mrvWGPUTextEdit.h
-#    mrvWGPUUtil.h
+mrvWGPUUtil.h
 mrvWGPUViewport.h
 mrvWGPUViewportPrivate.h
 mrvWGPUWindow.h
@@ -23,15 +23,15 @@ set(SOURCES
 #    mrvWGPUErrors.cpp
 mrvWGPUJson.cpp
 mrvWGPULines.cpp
-#    mrvWGPUShaders.cpp
+mrvWGPUShaders.cpp
 mrvWGPUShape.cpp
 mrvWGPUTextShape.cpp
 mrvWGPUTextEdit.cpp
-#    mrvWGPUUtil.cpp
+mrvWGPUUtil.cpp
 
 mrvWGPUViewport.cpp # 
 
-#    mrvWGPUViewportDraw.cpp
+mrvWGPUViewportDraw.cpp
 mrvWGPUViewportPrims.cpp
 
 mrvWGPUWindow.cpp #
@@ -45,10 +45,10 @@ mrvTimelineViewport.cpp       #
 mrvTimelineWidget.cpp         #
 )
 
-set(LIBRARIES mrvUI mrvWidgets mrvCore ${FLTK_gl_LIBRARY} )
+set(LIBRARIES mrvUI mrvWidgets mrvCore)
 list(APPEND LIBRARIES
+    tlRender::tlTimelineUIWGPU
     tlTimelineWGPU
-    #tlRender::tlTimelineUI
     tlRender::tlTimeline
     tlWGPU
     tlRender::tlDraw)

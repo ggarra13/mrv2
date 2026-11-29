@@ -2,185 +2,207 @@
 // mrv2
 // Copyright Contributors to the mrv2 Project. All rights reserved.
 
+#include "mrvWGPU/mrvWGPUShaders.h"
+
 #include <tlCore/StringFormat.h>
 
-#include "mrvGLShaders.h"
+// Binding layout (tl::wgpu::Shader numbers @group(0) in declaration order;
+// a texture takes two bindings):
+//
+//   texture / annotation / stereo:
+//       addPush("pc")             -> 0
+//       addTexture("textureSampler") -> 1 (texture), 2 (sampler)
+//       createUniform("ubo")      -> 3   (annotation, stereo only)
+//   soft / hard:
+//       addPush("pc")             -> 0
+//
+// Every source is its own module with the entry point "main".
 
 namespace mrv
 {
     namespace
     {
-        const std::string swizzleSource =
-            "// enum tl::render::Channels\n"
-            "const uint Channels_Color = 0;\n"
-            "const uint Channels_Red   = 1;\n"
-            "const uint Channels_Green = 2;\n"
-            "const uint Channels_Blue  = 3;\n"
-            "const uint Channels_Alpha = 4;\n"
-            "\n"
-            "uniform int   channels;\n"
-            "\n"
-            "vec4 swizzleFunc(vec4 c, int channels)\n"
-            "{\n"
-            "    // Swizzle for the channels display.\n"
-            "    if (Channels_Red == channels)\n"
-            "    {\n"
-            "        c.g = c.r;\n"
-            "        c.b = c.r;\n"
-            "    }\n"
-            "    else if (Channels_Green == channels)\n"
-            "    {\n"
-            "        c.r = c.g;\n"
-            "        c.b = c.g;\n"
-            "    }\n"
-            "    else if (Channels_Blue == channels)\n"
-            "    {\n"
-            "        c.r = c.b;\n"
-            "        c.g = c.b;\n"
-            "    }\n"
-            "    else if (Channels_Alpha == channels)\n"
-            "    {\n"
-            "        c.r = c.a;\n"
-            "        c.g = c.a;\n"
-            "        c.b = c.a;\n"
-            "    }\n"
-            " return c;\n"
-            "}\n";
+        const char* const kPushBlock = R"WGSL(
+struct PushConstants
+{
+    mvp   : mat4x4<f32>,
+    color : vec4<f32>,
+};
+@group(0) @binding(0) var<uniform> pc : PushConstants;
+)WGSL";
 
-        const std::string stereoSource =
-            "// enum mrv::StereoOutput\n"
-            "const uint Stereo_Anaglyph = 0;\n"
-            "const uint Stereo_Checkerboard = 1;\n"
-            "const uint Stereo_Scanlines = 2;\n"
-            "const uint Stereo_Columns  = 3;\n"
-            "const uint Stereo_OpenGL  = 4;\n"
-            "\n"
-            "uniform int   stereo;\n"
-            "uniform int   width;\n"
-            "uniform int   height;\n"
-            "\n"
-            "vec4 stereoFunc(vec4 c, vec2 st)\n"
-            "{\n"
-            "    int x = 0;\n"
-            "    // Swizzle for the channels display.\n"
-            "    if (Stereo_Scanlines == stereo)\n"
-            "    {\n"
-            "        float f = st.y * height;\n"
-            "        x = int( mod( f, 2 ) );\n"
-            "    }\n"
-            "    else if (Stereo_Columns == stereo)\n"
-            "    {\n"
-            "        float f2 = st.x * width;\n"
-            "        x = int( mod( f2, 2 ) );\n"
-            "    }\n"
-            "    else if (Stereo_Checkerboard == stereo)\n"
-            "    {\n"
-            "        float f = st.y * height;\n"
-            "        float f2 = st.x * width;\n"
-            "        x = int( mod( floor( f2 ) + floor( f ), 2 ) < 1 );\n"
-            "    }\n"
-            "    if (x == 1)\n"
-            "    {\n"
-            "      c.r = c.g = c.b = c.a = 0.0;\n"
-            "    }\n"
-            " return c;\n"
-            "}\n";
+        const char* const kTextureBlock = R"WGSL(
+@group(0) @binding(1) var textureSampler   : texture_2d<f32>;
+@group(0) @binding(2) var textureSampler_s : sampler;
+)WGSL";
+
+        // enum tl::render::Channels
+        // Host struct: struct { int32_t channels, pad0, pad1, pad2; }
+        const std::string swizzleSource = R"WGSL(
+const Channels_Color : i32 = 0;
+const Channels_Red   : i32 = 1;
+const Channels_Green : i32 = 2;
+const Channels_Blue  : i32 = 3;
+const Channels_Alpha : i32 = 4;
+
+struct SwizzleUBO
+{
+    channels : i32,
+    pad0     : i32,
+    pad1     : i32,
+    pad2     : i32,
+};
+@group(0) @binding(3) var<uniform> ubo : SwizzleUBO;
+
+fn swizzleFunc(cIn : vec4<f32>, channels : i32) -> vec4<f32>
+{
+    var c = cIn;
+    if (Channels_Red == channels)
+    {
+        c.g = c.r;
+        c.b = c.r;
+    }
+    else if (Channels_Green == channels)
+    {
+        c.r = c.g;
+        c.b = c.g;
+    }
+    else if (Channels_Blue == channels)
+    {
+        c.r = c.b;
+        c.g = c.b;
+    }
+    else if (Channels_Alpha == channels)
+    {
+        c.r = c.a;
+        c.g = c.a;
+        c.b = c.a;
+    }
+    return c;
+}
+)WGSL";
+
+        // enum mrv::StereoOutput
+        // Host struct: struct { int32_t stereo, width, height, pad; }
+        const std::string stereoSource = R"WGSL(
+const Stereo_Anaglyph     : i32 = 0;
+const Stereo_Checkerboard : i32 = 1;
+const Stereo_Scanlines    : i32 = 2;
+const Stereo_Columns      : i32 = 3;
+const Stereo_OpenGL       : i32 = 4;
+
+struct StereoUBO
+{
+    stereo : i32,
+    width  : i32,
+    height : i32,
+    pad    : i32,
+};
+@group(0) @binding(3) var<uniform> ubo : StereoUBO;
+
+fn stereoFunc(cIn : vec4<f32>, st : vec2<f32>) -> vec4<f32>
+{
+    var c = cIn;
+    var x : i32 = 0;
+    if (Stereo_Scanlines == ubo.stereo)
+    {
+        let f = st.y * f32(ubo.height);
+        x = i32(f % 2.0);
+    }
+    else if (Stereo_Columns == ubo.stereo)
+    {
+        let f2 = st.x * f32(ubo.width);
+        x = i32(f2 % 2.0);
+    }
+    else if (Stereo_Checkerboard == ubo.stereo)
+    {
+        let f  = st.y * f32(ubo.height);
+        let f2 = st.x * f32(ubo.width);
+        if ((floor(f2) + floor(f)) % 2.0 < 1.0)
+        {
+            x = 1;
+        }
+    }
+    if (x == 1)
+    {
+        c = vec4<f32>(0.0, 0.0, 0.0, 0.0);
+    }
+    return c;
+}
+)WGSL";
     } // namespace
 
     std::string textureFragmentSource()
     {
-        return "#version 410\n"
-               "\n"
-               "in vec2 fTexture;\n"
-               "out vec4 fColor;\n"
-               "\n"
-               "uniform float opacity;\n"
-               "uniform sampler2D textureSampler;\n"
-               "\n"
-               "void main()\n"
-               "{\n"
-               "    fColor = texture(textureSampler, fTexture);\n"
-               "    fColor *= opacity;\n"
-               "}\n";
+        // pc.color.a replaces the old `opacity` uniform.
+        return std::string(kPushBlock) + kTextureBlock + R"WGSL(
+@fragment
+fn main(@location(0) fTexture : vec2<f32>) -> @location(0) vec4<f32>
+{
+    let c = textureSampleLevel(textureSampler, textureSampler_s,
+                               fTexture, 0.0);
+    return c * pc.color.a;
+}
+)WGSL";
     }
 
     std::string stereoFragmentSource()
     {
-        return tl::string::Format(
-                   "#version 410\n"
-                   "\n"
-                   "in vec2 fTexture;\n"
-                   "out vec4 fColor;\n"
-                   "uniform float opacity;\n"
-                   "\n"
-                   "{0}\n"
-                   "\n"
-                   "uniform sampler2D textureSampler;\n"
-                   "\n"
-                   "void main()\n"
-                   "{\n"
-                   "    fColor = texture(textureSampler, fTexture);\n"
-                   "    fColor = stereoFunc(fColor, fTexture);\n"
-                   "    fColor.a *= opacity;\n"
-                   "}\n")
-            .arg(stereoSource);
+        return std::string(kPushBlock) + kTextureBlock + stereoSource +
+               R"WGSL(
+@fragment
+fn main(@location(0) fTexture : vec2<f32>) -> @location(0) vec4<f32>
+{
+    var c = textureSampleLevel(textureSampler, textureSampler_s,
+                               fTexture, 0.0);
+    c = stereoFunc(c, fTexture);
+    c.a = c.a * pc.color.a;
+    return c;
+}
+)WGSL";
     }
 
     std::string annotationFragmentSource()
     {
-        return tl::string::Format(
-                   "#version 410\n"
-                   "\n"
-                   "in vec2 fTexture;\n"
-                   "out vec4 fColor;\n"
-                   "\n"
-                   "{0}\n"
-                   "\n"
-                   "uniform sampler2D textureSampler;\n"
-                   "\n"
-                   "void main()\n"
-                   "{\n"
-                   "    fColor = texture(textureSampler, fTexture);\n"
-                   "    fColor = swizzleFunc(fColor, channels);\n"
-                   "}\n")
-            .arg(swizzleSource);
+        // No opacity here, as in the GLSL original.
+        return std::string(kTextureBlock) + swizzleSource + R"WGSL(
+@fragment
+fn main(@location(0) fTexture : vec2<f32>) -> @location(0) vec4<f32>
+{
+    var c = textureSampleLevel(textureSampler, textureSampler_s,
+                               fTexture, 0.0);
+    return swizzleFunc(c, ubo.channels);
+}
+)WGSL";
     }
 
     std::string softFragmentSource()
     {
-        return "#version 410\n"
-               "\n"
-               "in vec2 fTexture;\n"
-               "out vec4 fColor;\n"
-               "\n"
-               "uniform vec4  color;\n"
-               "\n"
-               "void main()\n"
-               "{\n"
-               "    vec2       v = fTexture - vec2(0.5, 0.5);\n"
-               "    float ratio  = 1- sqrt(v.x * v.x + v.y * v.y);\n"
-               "    float radius = 0.75;\n"
-               "    float feather = 0.25;\n"
-               "    float mult = smoothstep(radius - feather, radius + "
-               "feather, ratio);\n"
-               "    fColor = color;\n"
-               "    fColor.a *= mult;\n"
-               "}\n";
+        return std::string(kPushBlock) + R"WGSL(
+@fragment
+fn main(@location(0) fTexture : vec2<f32>) -> @location(0) vec4<f32>
+{
+    let v       = fTexture - vec2<f32>(0.5, 0.5);
+    let ratio   = 1.0 - length(v);
+    let radius  = 0.75;
+    let feather = 0.25;
+    let mult    = smoothstep(radius - feather, radius + feather, ratio);
+    var c       = pc.color;
+    c.a         = c.a * mult;
+    return c;
+}
+)WGSL";
     }
 
     std::string hardFragmentSource()
     {
-        return "#version 410\n"
-               "\n"
-               "in vec2 fTexture;\n"
-               "out vec4 fColor;\n"
-               "\n"
-               "uniform vec4  color;\n"
-               "\n"
-               "void main()\n"
-               "{\n"
-               "    fColor = color;\n"
-               "}\n";
+        return std::string(kPushBlock) + R"WGSL(
+@fragment
+fn main(@location(0) fTexture : vec2<f32>) -> @location(0) vec4<f32>
+{
+    return pc.color;
+}
+)WGSL";
     }
 
 } // namespace mrv

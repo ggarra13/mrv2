@@ -89,7 +89,7 @@ namespace tl
         {
             TLRENDER_P();
 
-            if (!fbo || !shader || !mesh)
+            if (!shader || !mesh || (!fbo && !p.hasExternalTarget))
             {
                 throw std::runtime_error(
                     "Render::createPipeline(" + pipelineName +
@@ -136,13 +136,23 @@ namespace tl
             pipelineState.vertexInputState = makeVertexInput(mesh);
             pipelineState.primitiveState = wgpu::PrimitiveStateInfo();
 
+
+            const WGPUTextureFormat colorFormat = p.hasExternalTarget ?
+                                                  p.externalTarget.colorFormat :
+                                                  fbo->getFormat();
+            const WGPUTextureFormat depthFormat = p.hasExternalTarget ?
+                                                  p.externalTarget.depthFormat :
+                                                  fbo->getDepthFormat();
+            const uint32_t samples              = p.hasExternalTarget ?
+                                                  p.externalTarget.sampleCount :
+                                                  fbo->getSampleCount();
+
             wgpu::ColorTargetStateInfo target = colorTarget;
-            target.format = fbo->getFormat();
+            target.format = colorFormat;
             pipelineState.colorTargets.push_back(target);
 
             // The pipeline must declare a depth/stencil state if (and only
             // if) the pass has a depth/stencil attachment.
-            const WGPUTextureFormat depthFormat = fbo->getDepthFormat();
             if (depthFormat != WGPUTextureFormat_Undefined)
             {
                 wgpu::DepthStencilStateInfo ds = depthStencil;
@@ -151,7 +161,7 @@ namespace tl
             }
 
             wgpu::MultisampleStateInfo ms = multisample;
-            ms.count = fbo->getSampleCount();
+            ms.count = samples;
             pipelineState.multisampleState = ms;
 
             pipelineState.layout = pipelineLayout;
@@ -226,20 +236,30 @@ namespace tl
             // attachment (createPipeline() drops them otherwise).  Stencil
             // stays at "always / keep": WebGPU has no stencil enable bit.
             wgpu::DepthStencilStateInfo ds;
-            if (fbo->hasDepth())
+
+            const bool hasDepth = p.hasExternalTarget ? false : fbo->hasDepth();
+            if (hasDepth)
             {
                 ds.depthWriteEnabled = WGPUOptionalBool_True;
                 ds.depthCompare = WGPUCompareFunction_LessEqual;
             }
+            else
+            {
+                ds.depthWriteEnabled = WGPUOptionalBool_False;
+                ds.depthCompare = WGPUCompareFunction_Always;
+            }  // window pass depth is not used by overlays
 
             createPipeline(pipelineName, pipelineLayoutName, fbo, shader,
                            mesh, ct, ds);
 
-            // Viewport and scissor are per pass in WebGPU.
-            fbo->setupViewportAndScissor(p.renderPass);
-            if (p.clipRectEnabled && p.fbo == fbo)
+            if (!p.hasExternalTarget)
             {
-                setClipRect(p.clipRect);
+                // Viewport and scissor are per pass in WebGPU.
+                fbo->setupViewportAndScissor(p.renderPass);
+                if (p.clipRectEnabled && p.fbo == fbo)
+                {
+                    setClipRect(p.clipRect);
+                }
             }
         }
 

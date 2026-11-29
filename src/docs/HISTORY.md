@@ -27,7 +27,7 @@ Fixes
 
 - Core:  URL movie was streaming without audio.
 - Core/Wayland:  Fixed problems with mouse pointer on GNOME 51.
-
+- Core/UI: Fixed drawing of Waveform taking the wrong height.
 
 v1.8.6
 ======

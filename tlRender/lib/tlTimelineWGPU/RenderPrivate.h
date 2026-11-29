@@ -207,6 +207,9 @@ namespace tl
             math::Box2i clipRect;
             std::string currentPipeline;
 
+            bool hasExternalTarget = false;
+            Render::ExternalTarget externalTarget;
+
             //! Pipelines are cached by name AND by this group, so a single
             //! renderer can draw to targets with different render passes
             //! (video, annotations, overlay) without recreating pipelines
@@ -218,6 +221,8 @@ namespace tl
             {
                 WGPUCommandEncoder cmd = nullptr;
                 std::shared_ptr<wgpu::OffscreenBuffer> fbo;
+                bool hasExternalTarget = false;
+                Render::ExternalTarget externalTarget;
                 WGPURenderPassEncoder renderPass = nullptr;
                 math::Size2i renderSize;
                 math::Matrix4x4f transform;

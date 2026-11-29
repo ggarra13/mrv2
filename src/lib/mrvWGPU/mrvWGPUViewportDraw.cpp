@@ -6,25 +6,16 @@
 
 #include "mrvApp/mrvSettingsObject.h"
 
-#include "mrvWidgets/mrvMultilineInput.h"
-
-#include "mrvWGPU/mrvWGPUDefines.h"
+// #include "mrvWGPU/mrvWGPUDefines.h"
 #include "mrvWGPU/mrvWGPUViewport.h"
 #include "mrvWGPU/mrvWGPUViewportPrivate.h"
 #include "mrvWGPU/mrvTimelineViewportPrivate.h"
 #include "mrvWGPU/mrvWGPUShape.h"
 #include "mrvWGPU/mrvWGPUUtil.h"
 
-#include "mrvUI/mrvDesktop.h"
-#include "mrvUI/mrvMonitor.h"
-
-#include "mrvCore/mrvLocale.h"
 #include "mrvCore/mrvUtil.h"
 
-#include "mrvOS/mrvMemory.h"
-
 #include <tlTimelineWGPU/RenderStructs.h>
-#include <tlWGPU/Util.h>
 
 #ifndef __EMSCRIPTEN__
 #    include <tlDevice/IOutput.h>
@@ -36,8 +27,7 @@
 #include <tlCore/Mesh.h>
 #include <tlCore/String.h>
 
-
-#include <FL/Fl_PNG_Image.H>
+#include <FL/Fl_Multiline_Input.H>  // for annotation notes
 
 #include <algorithm>
 #include <cmath>
@@ -73,7 +63,7 @@ namespace mrv
                 p.imageOptions, p.displayOptions);
         }
 
-        void Viewport::_drawScanlines(int left, int right) noexcept
+        void Viewport::_drawScanlines(int left, int right) const noexcept
         {
             TLRENDER_P();
             MRV2_WGPU();
@@ -87,12 +77,12 @@ namespace mrv
                                        p.videoData[left],
                                        p.videoData[right]
                                    }),
-                timeline_vlk::StereoType::kScanlines,
+                timeline_wgpu::StereoType::kScanlines,
                 p.stereo3DOptions.eyeSeparation,
                 p.imageOptions, p.displayOptions);
         }
 
-        void Viewport::_drawCheckerboard(int left, int right) noexcept
+        void Viewport::_drawCheckerboard(int left, int right) const noexcept
         {
             TLRENDER_P();
             MRV2_WGPU();
@@ -106,12 +96,12 @@ namespace mrv
                                        p.videoData[left],
                                        p.videoData[right]
                                    }),
-                timeline_vlk::StereoType::kCheckers,
+                timeline_wgpu::StereoType::kCheckers,
                 p.stereo3DOptions.eyeSeparation,
                 p.imageOptions, p.displayOptions);
         }
 
-        void Viewport::_drawColumns(int left, int right) noexcept
+        void Viewport::_drawColumns(int left, int right) const noexcept
         {
             TLRENDER_P();
             MRV2_WGPU();
@@ -125,12 +115,12 @@ namespace mrv
                                        p.videoData[left],
                                        p.videoData[right]
                                    }),
-                timeline_vlk::StereoType::kColumns,
+                timeline_wgpu::StereoType::kColumns,
                 p.stereo3DOptions.eyeSeparation,
                 p.imageOptions, p.displayOptions);
         }
 
-        void Viewport::_drawStereoVulkan() noexcept
+        void Viewport::_drawStereoWGPU() noexcept
         {
             TLRENDER_P();
             MRV2_WGPU();
@@ -146,7 +136,6 @@ namespace mrv
             const auto& renderSize = getRenderSize();
 
             {
-                // vlk::OffscreenBufferBinding binding(wgpu.buffer);
                 wgpu.render->begin(renderSize);
                 wgpu.render->setOCIOOptions(p.ocioOptions);
                 wgpu.render->setLUTOptions(p.lutOptions);
@@ -172,8 +161,6 @@ namespace mrv
             }
 
             {
-                locale::SetAndRestore saved;
-
                 wgpu.render->begin(renderSize);
                 wgpu.render->setOCIOOptions(p.ocioOptions);
                 wgpu.render->setLUTOptions(p.lutOptions);
@@ -200,7 +187,7 @@ namespace mrv
             }
         }
 
-        void Viewport::_drawStereo3D() noexcept
+        void Viewport::_drawStereo3D() const noexcept
         {
             TLRENDER_P();
             const bool swap = p.stereo3DOptions.swapEyes;
@@ -231,7 +218,7 @@ namespace mrv
         }
 
         void
-        Viewport::_drawMissingFrame(const math::Size2i& renderSize) noexcept
+        Viewport::_drawMissingFrame(const math::Size2i& renderSize) const noexcept
         {
             TLRENDER_P();
             MRV2_WGPU();
@@ -260,17 +247,17 @@ namespace mrv
                                      ub / 255.F,
                                      0.8);
                 wgpu.lines->drawLine(wgpu.render,
-                                   math::Vector2i(0, 0),
-                                   math::Vector2i(renderSize.w, renderSize.h),
-                                   color, width);
+                                     math::Vector2i(0, 0),
+                                     math::Vector2i(renderSize.w, renderSize.h),
+                                     color, width);
                 wgpu.lines->drawLine(wgpu.render,
-                                   math::Vector2i(0, renderSize.h),
-                                   math::Vector2i(renderSize.w, 0), color,
-                                   width);
+                                     math::Vector2i(0, renderSize.h),
+                                     math::Vector2i(renderSize.w, 0), color,
+                                     width);
             }
         }
 
-        void Viewport::_drawCursor(const math::Matrix4x4f& mvp) noexcept
+        void Viewport::_drawCursor(const math::Matrix4x4f& mvp) const noexcept
         {
             MRV2_WGPU();
             TLRENDER_P();
@@ -280,12 +267,14 @@ namespace mrv
             const float pen_size = _getPenSize() * multiplier;
             p.mousePos = _getFocus();
             const auto& pos = _getRasterf();
+            auto oldTransform = wgpu.render->getTransform();
             wgpu.render->setTransform(mvp);
-            wgpu.viewport->drawCursor(wgpu.render, pos, pen_size, color);
+            wgpu.lines->drawCursor(wgpu.render, pos, pen_size, color);
+            wgpu.render->setTransform(oldTransform);
         }
 
         void Viewport::_drawShape(
-            const std::shared_ptr<timeline_vlk::Render>& render,
+            const std::shared_ptr<timeline_wgpu::Render>& render,
             const std::shared_ptr< draw::Shape >& shape,
             const float alphamult,
             const float resolutionMultiplier) noexcept
@@ -304,28 +293,28 @@ namespace mrv
                 float alpha = shape->color.a;
                 shape->color.a *= alphamult;
                 shape->color.a *= shape->fade;
-                if (auto vkshape = dynamic_cast<VKErasePathShape*>(shape.get()))
+                if (auto wgpuShape = dynamic_cast<WGPUErasePathShape*>(shape.get()))
                 {
-                    vkshape->mult = resolutionMultiplier;
-                    vkshape->draw(render, wgpu.lines);
+                    wgpuShape->mult = resolutionMultiplier;
+                    wgpuShape->draw(render, wgpu.lines);
                 }
-                else if (auto vkshape = dynamic_cast<VKLinkShape*>(shape.get()))
+                else if (auto wgpuShape = dynamic_cast<WGPULinkShape*>(shape.get()))
                 {
-                    vkshape->mult = resolutionMultiplier;
-                    vkshape->draw(render, wgpu.lines);
+                    wgpuShape->mult = resolutionMultiplier;
+                    wgpuShape->draw(render, wgpu.lines);
                 }
-                else if (auto vkshape = dynamic_cast<VKTextShape*>(shape.get()))
+                else if (auto wgpuShape = dynamic_cast<WGPUTextShape*>(shape.get()))
                 {
-                    vkshape->mult = resolutionMultiplier;
-                    vkshape->draw(render, wgpu.lines);
+                    wgpuShape->mult = resolutionMultiplier;
+                    wgpuShape->draw(render, wgpu.lines);
                 }
-                else if (auto vkshape = dynamic_cast<VKPathShape*>(shape.get()))
+                else if (auto wgpuShape = dynamic_cast<WGPUPathShape*>(shape.get()))
                 {
-                    vkshape->draw(render, wgpu.lines);
+                    wgpuShape->draw(render, wgpu.lines);
                 }
-                else if (auto vkshape = dynamic_cast<VKShape*>(shape.get()))
+                else if (auto wgpuShape = dynamic_cast<WGPUShape*>(shape.get()))
                 {
-                    vkshape->draw(render, wgpu.lines);
+                    wgpuShape->draw(render, wgpu.lines);
                 }
                 else
                 {
@@ -335,19 +324,19 @@ namespace mrv
             }
         }
 
-#ifdef TLRENDER_FFMPEG
+#if defined(TLRENDER_FFMPEG) && !defined(__EMSCRIPTEN__)
         void Viewport::_drawAnnotations(
-            const std::shared_ptr<tl::vlk::OffscreenBuffer>& annotationBuffer,
+            const std::shared_ptr<tl::wgpu::OffscreenBuffer>& annotationBuffer,
             const math::Matrix4x4f& renderMVP, const OTIO_NS::RationalTime& time,
             const std::vector<std::shared_ptr<draw::Annotation> >& annotations,
             const std::vector<std::shared_ptr<voice::Annotation> >& voannotations,
             const math::Size2i& renderSize)
 #else
             void Viewport::_drawAnnotations(
-                const std::shared_ptr<tl::vlk::OffscreenBuffer>& annotationBuffer,
+                const std::shared_ptr<tl::wgpu::OffscreenBuffer>& annotationBuffer,
                 const math::Matrix4x4f& renderMVP, const OTIO_NS::RationalTime& time,
                 const std::vector<std::shared_ptr<draw::Annotation> >& annotations,
-                const std::vector<std::shared_ptr<bool> >& voannotations,
+                const std::vector<bool>& voannotations,
                 const math::Size2i& renderSize)
 #endif
         {
@@ -356,12 +345,6 @@ namespace mrv
 
             // We use the viewport's single renderer.
             const auto& render = wgpu.render;
-
-            // Transition annotation buffer to start rendering to it.
-            if (annotationBuffer)
-            {
-                annotationBuffer->transitionToColorAttachment(wgpu.cmd);
-            }
 
             // Start the annotation render.
             timeline::RenderOptions renderOptions;
@@ -378,7 +361,7 @@ namespace mrv
                 const auto& shapes = annotation->shapes;
                 for (const auto& shape : shapes)
                 {
-                    if (auto s = dynamic_cast<VKTextShape*>(shape.get()))
+                    if (auto s = dynamic_cast<WGPUTextShape*>(shape.get()))
                     {
                         glyphTexture = true;
                         break;
@@ -393,9 +376,8 @@ namespace mrv
             // pipelines are not recreated every time we switch targets.
             // We do not touch the OCIO/LUT options: they belong to the video
             // and are not used by annotations.
-            const std::string pipelineGroup =
-                (annotationBuffer == wgpu.overlay) ? "overlay" : "annotation";
-            render->beginPass(wgpu.cmd, annotationBuffer, renderSize,
+            const std::string pipelineGroup = "annotation";
+            render->beginPass(ctx.encoder, annotationBuffer, renderSize,
                               renderOptions, pipelineGroup);
             render->setTransform(renderMVP);
 
@@ -446,7 +428,7 @@ namespace mrv
                     if (alphamult <= 0.001F)
                         continue;
 
-                    if (auto s = dynamic_cast<VKTextShape*>(shape.get()))
+                    if (auto s = dynamic_cast<WGPUTextShape*>(shape.get()))
                     {
                         // 1. Get the current view rotation and the text's raster position
                         const float rotationAngle = _getRotation();
@@ -481,8 +463,8 @@ namespace mrv
                 }
             }
 
-#ifdef TLRENDER_FFMPEG
-            VKVoiceOverShape shape;
+#if defined(TLRENDER_FFMPEG) && !defined(__EMSCRIPTEN__)
+            WGPUVoiceOverShape shape;
 
             for (const auto annotation : voannotations)
             {
@@ -509,24 +491,15 @@ namespace mrv
         }
 
         void Viewport::_compositeAnnotations(
-            WGPUCommandBuffer cmd,
-            const std::shared_ptr<tl::vlk::OffscreenBuffer>& overlay,
+            const std::shared_ptr<tl::wgpu::OffscreenBuffer>& overlay,
             const math::Matrix4x4f& orthoMatrix,
-            const std::shared_ptr<vlk::Shader>& shader,
-            const std::shared_ptr<vlk::VBO>& vbo,
-            const math::Size2i& viewportSize)
+            const std::shared_ptr<wgpu::Shader>& shader,
+            const std::shared_ptr<wgpu::VBO>& vbo)
         {
             TLRENDER_P();
             MRV2_WGPU();
 
             shader->bind(frameIndex);
-
-            timeline_vlk::PushConstants pc;
-            pc.mvp = orthoMatrix;
-            pc.color = image::Color4f(1.F, 1.F, 1.F, 1.F);
-            vkCmdPushConstants(
-                cmd, wgpu.pipeline_layout,
-                wgpu.shader->getPushStageFlags(), 0, sizeof(pc), &pc);
 
             timeline::Channels channels = timeline::Channels::Color;
             if (!p.displayOptions.empty())
@@ -534,61 +507,19 @@ namespace mrv
             shader->setUniform("channels", static_cast<int>(channels));
             shader->setFBO("textureSampler", overlay);
 
-            // --- Bind Descriptor Set for this shader ---
-            // Record the command to bind the descriptor set for the CURRENT
-            // frame index
-            WGPUDescriptorSet descriptorSet = shader->getDescriptorSet();
-            vkCmdBindDescriptorSets(
-                cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
-                wgpu.annotation_pipeline_layout, 0, 1,
-                &descriptorSet, 0, nullptr);
+            timeline_wgpu::PushConstants pc;
+            pc.mvp = orthoMatrix;
+            pc.color = image::Color4f(1.F, 1.F, 1.F, 1.F);
+            shader->bindToPass(ctx.render_pass, &pc);
 
             if (wgpu.avao && vbo)
             {
                 // Draw calls for the composition geometry (e.g., a
                 // screen-filling quad)
-                wgpu.avao->bind(frameIndex);
-                wgpu.avao->draw(cmd, vbo);
+                wgpu.avao->beginFrame();
+                const std::size_t offset = wgpu.avao->upload(wgpu.avbo->getData());
+                wgpu.avao->draw(ctx.render_pass, wgpu.avbo->getSize(), offset);
             }
-        }
-
-        void Viewport::_readOverlay(
-            const std::shared_ptr<tl::vlk::OffscreenBuffer>& overlay)
-        {
-            MRV2_WGPU();
-            TLRENDER_P();
-
-            WGPUCommandBuffer cmd =
-                beginSingleTimeCommands(device(), commandPool());
-
-            const size_t width = overlay->getWidth();
-            const size_t height = overlay->getHeight();
-
-            const image::PixelType pixelType = image::PixelType::RGBA_U8;
-            wgpu.annotationImage = image::Image::create(width, height, pixelType);
-
-            overlay->readPixels(cmd, 0, 0, width, height);
-
-            vkEndCommandBuffer(cmd);
-
-            overlay->submitReadback(cmd);
-
-            wait_queue();
-
-            WGPUResult result = VK_NOT_READY;
-            void* data = nullptr;
-            while (result == VK_NOT_READY)
-            {
-                result = overlay->getLatestReadPixels(data);
-            }
-
-            if (!data)
-                return;
-
-            std::memcpy(wgpu.annotationImage->getData(),
-                        data, wgpu.annotationImage->getDataByteCount());
-
-            vkFreeCommandBuffers(device(), commandPool(), 1, &cmd);
         }
 
         inline void Viewport::_appendText(
@@ -608,8 +539,8 @@ namespace mrv
             const image::FontInfo& fontInfo,
             math::Vector2i& pos, const int16_t lineHeight) const
         {
-            _appendText(textInfos, _p->fontSystem->getGlyphs(text, fontInfo), pos,
-                        lineHeight);
+            _appendText(textInfos, _p->fontSystem->getGlyphs(text, fontInfo),
+                        pos, lineHeight);
         }
 
         void Viewport::_drawText(
@@ -635,8 +566,8 @@ namespace mrv
 
             float width = 2 / _p->viewZoom; //* renderSize.w / viewportSize.w;
             wgpu.render->setTransform(mvp);
-            util::drawRectOutline(wgpu.render, pipelineName, area, color, width,
-                                  renderPass());
+            util::drawRectOutline(wgpu.render, pipelineName, area,
+                                  color, width);
         }
 
         void Viewport::_drawAreaSelection() const noexcept
@@ -662,7 +593,7 @@ namespace mrv
         void Viewport::_drawSafeAreas(
             const float percentX, const float percentY,
             const float pixelAspectRatio, const image::Color4f& color,
-            const math::Matrix4x4f& mvp, const char* label) noexcept
+            const math::Matrix4x4f& mvp, const char* label) const noexcept
         {
             TLRENDER_P();
             MRV2_WGPU();
@@ -682,6 +613,8 @@ namespace mrv
             }
 
             int width = 2 / _p->viewZoom;
+            if (width < 2)
+                width = 2;
 
             math::Box2i box;
             int X, Y;
@@ -707,18 +640,31 @@ namespace mrv
             const image::FontInfo fontInfo(kFontFamily, 12 * width);
             const auto& glyphs = _p->fontSystem->getGlyphs(label, fontInfo);
 
-            math::Vector2i pos(box.min.x, (box.max.y - 2 * width));
-            std::vector<timeline::TextInfo> textInfos;
-            wgpu.render->appendText(textInfos, glyphs, pos);
+            // Anchor of the label in image space
+            const math::Vector2i anchor(box.max.x, box.min.y + 2 * width);
 
+            // Build the text at the origin; the anchor goes in the matrix.
+            std::vector<timeline::TextInfo> textInfos;
+            wgpu.render->appendText(textInfos, glyphs, math::Vector2i(0, 0));
+
+            // Glyph meshes are y-down, projectionMatrix() is y-up: flip Y
+            // locally.
+            const math::Matrix4x4f textMVP =
+                mvp *
+                math::translate(math::Vector3f(anchor.x, anchor.y, 0.F)) *
+                math::scale(math::Vector3f(1.F, -1.F, 1.F));
+
+            const math::Matrix4x4f oldTransform = wgpu.render->getTransform();
+            wgpu.render->setTransform(textMVP);
             _drawText(textInfos, math::Vector2i(), color);
+            wgpu.render->setTransform(oldTransform);
         }
 
-        void Viewport::_drawSafeAreas() noexcept
+        void Viewport::_drawSafeAreas() const noexcept
         {
+            TLRENDER_P();
             MRV2_WGPU();
 
-            TLRENDER_P();
             if (!p.player)
                 return;
 
@@ -730,10 +676,8 @@ namespace mrv
             const auto& renderSize = getRenderSize();
 
             const math::Matrix4x4f& mvp = projectionMatrix();
-            const WGPURenderPass oldRenderPass = wgpu.render->getRenderPass();
             const math::Matrix4x4f oldTransform = wgpu.render->getTransform();
 
-            wgpu.render->setRenderPass(renderPass());
             double aspect = (double)renderSize.w / pr / (double)renderSize.h;
             if (aspect <= 1.78)
             {
@@ -762,7 +706,6 @@ namespace mrv
                 _drawSafeAreas(1.77, 1.0, pr, color, mvp, "hdtv");
             }
             wgpu.render->setTransform(oldTransform);
-            wgpu.render->setRenderPass(oldRenderPass);
         }
 
         void Viewport::_drawHUD(
@@ -785,8 +728,7 @@ namespace mrv
             for (auto& textInfo : textInfos)
             {
                 const math::Box2i shadowBox = math::margin(textInfo.box, 8);
-                wgpu.render->drawRectViewport("hud",
-                                            shadowBox, boxColor);
+                wgpu.render->drawRect(shadowBox, boxColor);
             }
             _drawText(textInfos, labelPos, labelColor);
         }
@@ -819,17 +761,6 @@ namespace mrv
             const auto& path = player->path();
             const OTIO_NS::RationalTime& time = p.videoData[0].time;
             int64_t frame = time.to_frames();
-
-            wgpu.render->setViewport(math::Box2i(0, 0, viewportSize.w,
-                                               viewportSize.h));
-            wgpu.render->setRenderSize(viewportSize);
-            const math::Matrix4x4f oldTransform = wgpu.render->getTransform();
-            WGPURenderPass oldRenderPass = wgpu.render->getRenderPass();
-
-            wgpu.render->setRenderPass(renderPass());
-            wgpu.render->setTransform(math::ortho(
-                                        0.F, static_cast<float>(viewportSize.w),
-                                        0.F, static_cast<float>(viewportSize.h), -1.F, 1.F));
 
             std::vector<timeline::TextInfo> textInfos;
 
@@ -944,7 +875,8 @@ namespace mrv
                         ? player->inOutRange().duration().to_frames()
                         : 0;
 
-                    // Don't use 'frame' here: the kFrameRange block above overwrites it.
+                    // Don't use 'frame' here: the kFrameRange block above
+                    // overwrites it.
                     stats.update(time.to_frames(), speed, forward, loopFrames,
                                  std::chrono::steady_clock::now());
 
@@ -976,29 +908,31 @@ namespace mrv
                 _appendText(textInfos, tmp, fontInfo, pos, lineHeight);
 
             tmp.clear();
-            if (p.hud & HudDisplay::kMemory)
-            {
-                uint64_t totalVirtualMem = 0;
-                uint64_t virtualMemUsed = 0;
-                uint64_t virtualMemUsedByMe = 0;
-                uint64_t totalPhysMem = 0;
-                uint64_t physMemUsed = 0;
-                uint64_t physMemUsedByMe = 0;
-                memory_information(
-                    totalVirtualMem, virtualMemUsed, virtualMemUsedByMe,
-                    totalPhysMem, physMemUsed, physMemUsedByMe);
 
-                snprintf(
-                    buf, 512,
-                    _("PMem: %" PRIu64 " / %" PRIu64 " MB  VMem: %" PRIu64
-                      " / %" PRIu64 " MB"),
-                    physMemUsedByMe, totalPhysMem, virtualMemUsedByMe,
-                    totalVirtualMem);
-                tmp += buf;
-            }
+            // \@wmrv2:  memory is not available on the web
+            // if (p.hud & HudDisplay::kMemory)
+            // {
+            //     uint64_t totalVirtualMem = 0;
+            //     uint64_t virtualMemUsed = 0;
+            //     uint64_t virtualMemUsedByMe = 0;
+            //     uint64_t totalPhysMem = 0;
+            //     uint64_t physMemUsed = 0;
+            //     uint64_t physMemUsedByMe = 0;
+            //     memory_information(
+            //         totalVirtualMem, virtualMemUsed, virtualMemUsedByMe,
+            //         totalPhysMem, physMemUsed, physMemUsedByMe);
 
-            if (!tmp.empty())
-                _appendText(textInfos, tmp, fontInfo, pos, lineHeight);
+            //     snprintf(
+            //         buf, 512,
+            //         _("PMem: %" PRIu64 " / %" PRIu64 " MB  VMem: %" PRIu64
+            //           " / %" PRIu64 " MB"),
+            //         physMemUsedByMe, totalPhysMem, virtualMemUsedByMe,
+            //         totalVirtualMem);
+            //     tmp += buf;
+            // }
+
+            // if (!tmp.empty())
+            //     _appendText(textInfos, tmp, fontInfo, pos, lineHeight);
 
             if (p.hud & HudDisplay::kCache)
             {
@@ -1030,16 +964,14 @@ namespace mrv
             }
 
             _drawHUD(textInfos, alpha);
-
-            wgpu.render->setTransform(oldTransform);
-            wgpu.render->setRenderPass(oldRenderPass);
         }
 
         void Viewport::_drawWindowArea(const std::string& pipelineName,
-                                       const std::string& dw) noexcept
+                                       const std::string& dw) const noexcept
         {
             TLRENDER_P();
             MRV2_WGPU();
+
             const auto& renderSize = getRenderSize();
             const auto& viewportSize = getViewportSize();
             const image::Color4f color(0.5, 0.5, 0.5, 1.0);
@@ -1049,10 +981,10 @@ namespace mrv
             ss >> box;
 
             const math::Matrix4x4f& mvp = projectionMatrix();
-            const WGPURenderPass oldRenderPass = wgpu.render->getRenderPass();
+            const WGPURenderPassEncoder oldRenderPass = wgpu.render->getRenderPass();
             const math::Matrix4x4f oldTransform = wgpu.render->getTransform();
 
-            wgpu.render->setRenderPass(renderPass());
+            wgpu.render->setRenderPass(ctx.render_pass);
 
             _drawRectangleOutline(pipelineName, mvp, box, color);
 
@@ -1060,7 +992,7 @@ namespace mrv
             wgpu.render->setRenderPass(oldRenderPass);
         }
 
-        void Viewport::_drawDataWindow() noexcept
+        void Viewport::_drawDataWindow() const noexcept
         {
             TLRENDER_P();
 
@@ -1072,7 +1004,7 @@ namespace mrv
             _drawWindowArea("Data Window", dw);
         }
 
-        void Viewport::_drawDisplayWindow() noexcept
+        void Viewport::_drawDisplayWindow() const noexcept
         {
             TLRENDER_P();
 
@@ -1090,11 +1022,6 @@ namespace mrv
             TLRENDER_P();
             MRV2_WGPU();
             wgpu.render->drawMask(p.masking);
-        }
-
-        void Viewport::_updateHDRMetadata()
-        {
-            TLRENDER_P();
         }
 
 

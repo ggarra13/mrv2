@@ -9,7 +9,6 @@
 #include <tlWGPU/Buffer.h>
 #include <tlWGPU/WGPU.h>
 #include <tlWGPU/Mesh.h>
-// #include <tlWGPU/Util.h>
 
 #include <tlCore/Assert.h>
 #include <tlCore/Context.h>
@@ -1365,6 +1364,62 @@ namespace tl
             p.pipelineGroup = std::move(outer.pipelineGroup);
             p.currentPipeline = std::move(outer.currentPipeline);
             p.renderOptions = std::move(outer.renderOptions);
+        }
+
+        void Render::beginExternalPass(WGPURenderPassEncoder pass,
+                                       const ExternalTarget& target,
+                                       const math::Size2i& size,
+                                       const std::string& group)
+        {
+            TLRENDER_P();
+
+            Private::PassState outer;
+            outer.cmd = p.cmd;
+            outer.fbo = p.fbo;
+            outer.renderPass = p.renderPass;
+            outer.renderSize = p.renderSize;
+            outer.transform = p.transform;
+            outer.viewport = p.viewport;
+            outer.clipRectEnabled = p.clipRectEnabled;
+            outer.clipRect = p.clipRect;
+            outer.pipelineGroup = p.pipelineGroup;
+            outer.currentPipeline = p.currentPipeline;
+            outer.renderOptions = p.renderOptions;
+            outer.hasExternalTarget = p.hasExternalTarget;
+            outer.externalTarget = p.externalTarget;
+            p.passStack.push_back(std::move(outer));
+
+            p.fbo.reset();                   // NOT the offscreen buffer any more
+            p.hasExternalTarget = true;
+            p.externalTarget = target;
+            p.renderPass = pass;
+            p.renderSize = size;
+            p.viewport = math::Box2i(0, 0, size.w, size.h);
+            p.pipelineGroup = group;
+            p.currentPipeline.clear();
+            p.clipRectEnabled = false;
+
+            wgpuRenderPassEncoderSetViewport(pass, 0, 0, size.w, size.h, 0.F, 1.F);
+            wgpuRenderPassEncoderSetScissorRect(pass, 0, 0, size.w, size.h);
+            setTransform(math::ortho(0.F, (float)size.w,
+                                     (float)size.h, 0.F, -1.F, 1.F));
+        }
+
+        void Render::endExternalPass()
+        {
+            TLRENDER_P();
+            if (p.passStack.empty()) return;
+            Private::PassState outer = std::move(p.passStack.back());
+            p.passStack.pop_back();
+            p.cmd = outer.cmd;               p.fbo = std::move(outer.fbo);
+            p.renderPass = outer.renderPass; p.renderSize = outer.renderSize;
+            p.transform = outer.transform;   p.viewport = outer.viewport;
+            p.clipRectEnabled = outer.clipRectEnabled; p.clipRect = outer.clipRect;
+            p.pipelineGroup = std::move(outer.pipelineGroup);
+            p.currentPipeline = std::move(outer.currentPipeline);
+            p.renderOptions = std::move(outer.renderOptions);
+            p.hasExternalTarget = outer.hasExternalTarget;
+            p.externalTarget = outer.externalTarget;
         }
 
         WGPUCommandEncoder Render::getCommandEncoder() const

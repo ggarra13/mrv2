@@ -5,19 +5,17 @@
 #pragma once
 
 
-#include <tlCore/Box.h>
-#include <tlCore/Math.h>
-#include <tlCore/Matrix.h>
-#include <tlCore/Vector.h>
-#include <tlCore/Mesh.h>
-
-#include <tlTimelineVk/Render.h>
+#include <tlTimelineWGPU/Render.h>
 
 #include "tlDraw/Point.h"
 #include "tlDraw/Polyline2D.h"
 #include "tlDraw/Shape.h"
 
-#include "mrvNetwork/mrvMessage.h"
+#include <tlCore/Box.h>
+#include <tlCore/Math.h>
+#include <tlCore/Matrix.h>
+#include <tlCore/Vector.h>
+#include <tlCore/Mesh.h>
 
 namespace mrv
 {
@@ -27,11 +25,10 @@ namespace mrv
     {
         //! Draw a rectangle outline with a mesh.
         inline void drawRectOutline(
-            const std::shared_ptr<timeline_vlk::Render>& render,
+            const std::shared_ptr<timeline_wgpu::Render>& render,
             const std::string& pipelineName,
             const math::Box2i& rect, const
-            image::Color4f& color, const float width,
-            VkRenderPass renderPass = VK_NULL_HANDLE)
+            image::Color4f& color, const float width)
         {
             geom::TriangleMesh2 mesh;
 
@@ -59,32 +56,17 @@ namespace mrv
             mesh.triangles.push_back(geom::Triangle2({4, 1, 5}));
 
             math::Vector2i pos;
-
-            if (renderPass)
-            {
-                VkRenderPass oldRenderPass = render->getRenderPass();
-                render->setRenderPass(renderPass);
-                render->drawMeshViewport(pipelineName, "mesh", "mesh", 
-                                         mesh, pos, color, false);
-                render->setRenderPass(oldRenderPass);
-            }
-            else
-            {
-                render->drawMesh(pipelineName, "mesh", "mesh", "mesh",
-                                 mesh, pos, color, false);
-            }
-        
+            render->drawMesh(pipelineName, "mesh", "mesh", "mesh",
+                             mesh, pos, color, false);
         }
-        
+
         //! Draw a filled circle.
         void drawFilledCircle(
-            const std::shared_ptr<timeline_vlk::Render>& render,
+            const std::shared_ptr<timeline_wgpu::Render>& render,
             const std::string& pipelineName,
             const math::Vector2i& center, const float radius,
             const image::Color4f& color, const bool soft = false);
 
-        std::string gpuName(int index = 0);
-        
     }  // namespace util
-    
+
 } // namespace mrv
