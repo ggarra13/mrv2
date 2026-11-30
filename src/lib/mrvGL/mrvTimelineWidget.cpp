@@ -266,7 +266,10 @@ namespace mrv
 
             p.timelineWidget->setParent(p.timelineWindow);
 
-            p.thumbnailSystem = context->getSystem<timelineui::ThumbnailSystem>();
+            if (!context->getSystem<timelineui::ThumbnailSystem>())
+            {
+                p.thumbnailSystem = timelineui::ThumbnailSystem::create(context);
+            }
 
             setStopOnScrub(false);
 
