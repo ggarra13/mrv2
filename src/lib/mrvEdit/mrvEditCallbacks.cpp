@@ -244,7 +244,7 @@ namespace mrv
             // Update the view player's timeline
             timeline->set_global_start_time(startTimeOpt);
             player->setTimeline(timeline);
-            const double rate = timeline->duration().rate();
+            const double rate = time.rate();
             player->setSpeed(rate);
             player->setInOutRange(player->timeRange());
             player->resetInPoint();
@@ -254,7 +254,6 @@ namespace mrv
             player->setAllAnnotations(voannotations);
 #endif
 
-            // \@wmrv2
             ui->uiTimeline->setTimelinePlayer(player);
             ui->uiTimeline->frameView();
             ui->uiTimeline->redraw();
