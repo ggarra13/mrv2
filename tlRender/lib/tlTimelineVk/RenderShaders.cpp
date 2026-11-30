@@ -995,9 +995,10 @@ layout(set = 0, binding = 5, std140) uniform UBO
 vec4 colorFunc(vec4 value, vec3 add, mat4 m)
 {
     vec4 tmp;
-    tmp[0] = value[0] + add[0];
-    tmp[1] = value[1] + add[1];
-    tmp[2] = value[2] + add[2];
+    // tmp[0] = value[0] + add[0];
+    // tmp[1] = value[1] + add[1];
+    // tmp[2] = value[2] + add[2];
+    tmp.rgb = value.rgb * exp2(add);
     tmp[3] = 1.0;
     tmp *= m;
     tmp[3] = value[3];
