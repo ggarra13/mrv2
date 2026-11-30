@@ -4093,9 +4093,14 @@ namespace mrv
         if (!player)
             return;
 
-        const auto time = player->currentTime();
+        const auto startTime = player->timeRange().start_time();
+        const auto time = player->currentTime() - startTime;
         const auto timeline = player->getTimeline();
-        const auto tracks = timeline->video_tracks();
+        auto tracks = timeline->video_tracks();
+        if (tracks.empty())
+            tracks = timeline->audio_tracks();
+        if (tracks.empty())
+            return;
         const auto track = tracks[0];
 
         const auto item =
@@ -4111,7 +4116,7 @@ namespace mrv
         if (!next_item)
             return;
         const auto range = next_item->trimmed_range_in_parent().value();
-        const auto next_time = range.start_time();
+        const auto next_time = range.start_time() + startTime;
         player->seek(next_time);
     }
 
@@ -4132,9 +4137,14 @@ namespace mrv
         if (!player)
             return;
 
-        const auto time = player->currentTime();
+        const auto startTime = player->timeRange().start_time();
+        const auto time = player->currentTime() - startTime;
         const auto timeline = player->getTimeline();
-        const auto tracks = timeline->video_tracks();
+        auto tracks = timeline->video_tracks();
+        if (tracks.empty())
+            tracks = timeline->audio_tracks();
+        if (tracks.empty())
+            return;
         const auto track = tracks[0];
 
         const auto item =
@@ -4150,7 +4160,7 @@ namespace mrv
         if (!prev_item)
             return;
         const auto range = prev_item->trimmed_range_in_parent().value();
-        const auto prev_time = range.start_time();
+        const auto prev_time = range.start_time() + startTime;
         player->seek(prev_time);
     }
 

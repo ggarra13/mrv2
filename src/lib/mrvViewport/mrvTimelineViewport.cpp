@@ -570,8 +570,8 @@ namespace mrv
                 }
             }
 #   else
-                if (top_window())
-                    top_window()->cursor(n);
+            if (top_window())
+                top_window()->cursor(n);
 #   endif
 #endif
             p.lastCursor = n;
@@ -1369,9 +1369,11 @@ namespace mrv
                 set_cursor(FL_CURSOR_CROSS);
             }
             // else if ( p.actionMode == ActionMode::kRotate )
-            //     cursor( FL_CURSOR_MOVE );
+            //     set_cursor( FL_CURSOR_MOVE );
             else if (p.actionMode == ActionMode::kText)
+            {
                 set_cursor(FL_CURSOR_INSERT);
+            }
             else
             {
                 // Only hide the cursor if we are NOT on the view widgets.

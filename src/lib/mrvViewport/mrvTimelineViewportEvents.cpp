@@ -38,7 +38,7 @@
 #include <FL/Fl_Menu_Button.H>
 
 #ifdef DEBUG_EVENTS
-#include <Fl/names.h>
+#include <FL/names.h>
 #endif
 
 #include <memory>
@@ -1120,7 +1120,7 @@ namespace mrv
 
             if (event != FL_MOVE && event != FL_NO_EVENT)
             {
-                LOG_INFO("EVENT=" << fl_eventnames[event]);
+                LOG_STATUS("EVENT=" << fl_eventnames[event]);
                 LOG_INFO("FOCUS=" << Fl::focus());
                 LOG_INFO("BELOWMOUSE? " << (Fl::belowmouse() == this));
             }
@@ -1145,7 +1145,8 @@ namespace mrv
                 {
                 case FL_ENTER:
                 case FL_FOCUS:
-
+                    set_cursor(FL_CURSOR_CROSS);
+                    return 1;
                 case FL_LEAVE:
                 case FL_UNFOCUS:
                     set_cursor(FL_CURSOR_ARROW);
@@ -1523,14 +1524,15 @@ namespace mrv
                 {
                     p.presentationTime = std::chrono::high_resolution_clock::now();
                 }
-                if (p.actionMode != ActionMode::kText)
-                    _updateCursor();
+                _updateCursor();
                 _updatePixelBar();
                 return 1;
             }
+            case Fl::Pen::OUT_OF_RANGE:
             case Fl::Pen::LIFT:
             case FL_RELEASE:
             {
+                _updateCursor();
                 p.eraserActive = false;
 
                 if (p.actionMode == ActionMode::kPolygon ||
@@ -1625,7 +1627,6 @@ namespace mrv
                     currentMouseData.pressed = false;
                 }
                 p.ui->uiMain->fill_menu(p.ui->uiMenuBar);
-                _updateCursor();
                 return 1;
             }
             case FL_DRAG:
