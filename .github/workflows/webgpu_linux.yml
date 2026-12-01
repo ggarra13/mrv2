@@ -88,12 +88,21 @@ jobs:
       - name: Build wmrv2
         env:
           INSTALL_CMAKE: OFF
+
           BUILD_PYTHON: OFF
-          MRV2_PYFLTK: OFF
-          MRV2_PYBIND11: OFF
+          
+          MRV2_BACKEND: WGPU
+          MRV2_CPPTRACE: OFF
+          MRV2_HDR: OFF
           MRV2_NETWORK: OFF
           MRV2_PDF: OFF
+          MRV2_PYFLTK: OFF
+          MRV2_PYBIND11: OFF
+          MRV2_PYTHON: python3
           MRV2_VK: OFF
+
+          FLTK_BUILD_SHARED: OFF
+          
           TLRENDER_AOM: OFF
           TLRENDER_API: WGPU
           TLRENDER_AUDIO: ON

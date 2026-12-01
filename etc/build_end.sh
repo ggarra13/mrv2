@@ -63,8 +63,9 @@ if [[ $KERNEL != *Windows* ]]; then
 	    elif [ "$MRV2_BACKEND" == "GL" ]; then
 		run_cmd rm -f ~/bin/mrv2-dbg
 		run_cmd ln -s $PWD/$BUILD_DIR/install/bin/mrv2.sh ~/bin/mrv2-dbg
-	    else
+	    elif [[ -d $PWD/$BUILD_DIR/mrv2/src/mrv2-build/wmrv2 ]]; then
 		run_cmd cp $PWD/src/wmrv2/*.js $PWD/$BUILD_DIR/mrv2/src/mrv2-build/wmrv2
+	    else
 		echo "Unknown MRV2_BACKEND.  Assuming WGPU"
 		exit 0
 	    fi
@@ -79,8 +80,9 @@ if [[ $KERNEL != *Windows* ]]; then
 	    elif [ "$MRV2_BACKEND" == "GL" ]; then
 		run_cmd rm -f ~/bin/mrv2
 		run_cmd ln -s $PWD/$BUILD_DIR/install/bin/mrv2.sh ~/bin/mrv2
-	    else
+	    elif [[ -d $PWD/$BUILD_DIR/mrv2/src/mrv2-build/wmrv2 ]]; then
 		run_cmd cp $PWD/src/wmrv2/*.js $PWD/$BUILD_DIR/mrv2/src/mrv2-build/wmrv2
+	    else
 		echo "Unknown MRV2_BACKEND.  Assuming WGPU"
 		exit 0
 	    fi

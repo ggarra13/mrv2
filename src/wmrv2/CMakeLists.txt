@@ -7,9 +7,8 @@ set(ASYNCIFY_OPTS "${AUDIO_OPTS} -sASYNCIFY -sASYNCIFY_STACK_SIZE=65536 -sINCOMI
 #
 # SUPER OPTIMIZED BUILD
 #
-
-# set(EM_DEBUG_FLAGS "-O3 -Wl,--strip-all")
-# set(LINK_FLAGS "-sWASM=1 -pthread -sFETCH -sPTHREAD_POOL_SIZE=50 -sALLOW_MEMORY_GROWTH ${ASYNCIFY_OPTS} --bind -sMINIFY_HTML=0 --preload-file ${UPLOAD_FILE} --shell-file ${CMAKE_CURRENT_LIST_DIR}/shell_minimal.html ${EM_DEBUG_FLAGS}")
+set(EM_DEBUG_FLAGS "-O3 -Wl,--strip-all")
+set(LINK_FLAGS "-sWASM=1 -pthread -sFETCH -sPTHREAD_POOL_SIZE=50 -sALLOW_MEMORY_GROWTH ${ASYNCIFY_OPTS} --bind -sMINIFY_HTML=0 --preload-file ${UPLOAD_FILE} --shell-file ${CMAKE_CURRENT_LIST_DIR}/shell_minimal.html ${EM_DEBUG_FLAGS}")
 
 #
 # OPTIMIZED but stack trace functions
@@ -18,10 +17,10 @@ set(ASYNCIFY_OPTS "${AUDIO_OPTS} -sASYNCIFY -sASYNCIFY_STACK_SIZE=65536 -sINCOMI
 # set(LINK_FLAGS "-sWASM=1 -pthread -sFETCH -sPTHREAD_POOL_SIZE=50 -sALLOW_MEMORY_GROWTH ${ASYNCIFY_OPTS} --bind -sMINIFY_HTML=0 --preload-file ${UPLOAD_FILE} --shell-file ${CMAKE_CURRENT_LIST_DIR}/shell_minimal.html ${EM_DEBUG_FLAGS}")
 
 #
-# DEBUG BUILD (works)
+# DEBUG BUILD
 #
-set(EM_DEBUG_FLAGS "-O0 -g3 -gsource-map -sNO_DISABLE_EXCEPTION_CATCHING")
-set(LINK_FLAGS "-s WASM=1 -pthread -sFETCH -sPTHREAD_POOL_SIZE=50 -sALLOW_MEMORY_GROWTH ${ASYNCIFY_OPTS} --bind -sMINIFY_HTML=0 --preload-file ${UPLOAD_FILE} --shell-file ${CMAKE_CURRENT_LIST_DIR}/shell_minimal.html ${EM_DEBUG_FLAGS}")
+#set(EM_DEBUG_FLAGS "-O0 -g3 -gsource-map -sNO_DISABLE_EXCEPTION_CATCHING")
+#set(LINK_FLAGS "-s WASM=1 -pthread -sFETCH -sPTHREAD_POOL_SIZE=50 -sALLOW_MEMORY_GROWTH ${ASYNCIFY_OPTS} --bind -sMINIFY_HTML=0 --preload-file ${UPLOAD_FILE} --shell-file ${CMAKE_CURRENT_LIST_DIR}/shell_minimal.html ${EM_DEBUG_FLAGS}")
 
 set(SOURCES main.cpp)
 set(HEADERS )
