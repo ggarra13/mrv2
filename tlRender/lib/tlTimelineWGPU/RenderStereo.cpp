@@ -164,7 +164,7 @@ namespace tl
                     pc.mvp = p.transform;
                     pc.color = image::Color4f(1.F, 0.F, 0.F);
                     _bindDescriptorSets(p.renderPass, wipeShader, &pc);
-                    _vkDraw("stereo");
+                    _vaoDraw("stereo");
 
                     // --- 2. The video where the stencil equals 1.
                     p.vbos["video"]->copy(convert(geom::box(imageBox, true),
@@ -194,7 +194,7 @@ namespace tl
                     textureShader->setFBO("textureSampler",
                                           p.buffers["stereo_image"]);
                     _bindDescriptorSets(p.renderPass, textureShader, &pc);
-                    _vkDraw("video");
+                    _vaoDraw("video");
                 }
 
                 p.fbo->endRenderPass(p.renderPass);

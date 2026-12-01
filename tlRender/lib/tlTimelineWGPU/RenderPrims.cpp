@@ -168,7 +168,7 @@ namespace tl
             pc.color = color;
 
             _bindDescriptorSets(p.renderPass, shader, &pc);
-            _vkDraw(meshName);
+            _vaoDraw(meshName);
         }
 
         void Render::_setupRectCommon(const math::Box2i& box)
@@ -266,7 +266,7 @@ namespace tl
             _bindDescriptorSets(p.renderPass, shader, &pc);
 
             // Uploads the vertex data into the pool and draws immediately.
-            _vkDraw("colorMesh");
+            _vaoDraw("colorMesh");
         }
 
 
@@ -332,7 +332,7 @@ namespace tl
             pc.color = color;
             _bindDescriptorSets(p.renderPass, shader, &pc);
 
-            _vkDraw("text");
+            _vaoDraw("text");
         }
 
         void Render::appendText(
@@ -494,7 +494,7 @@ namespace tl
             pc.color = color;
             _bindDescriptorSets(p.renderPass, shader, &pc);
 
-            _vkDraw("texture");
+            _vaoDraw("texture");
         }
 
         void Render::_drawImageCommon(
@@ -665,7 +665,7 @@ namespace tl
                 setClipRect(p.clipRect);
             }
 
-            _vkDraw("image");
+            _vaoDraw("image");
 
             fbo->endRenderPass(p.renderPass); // ends and releases the pass
             p.renderPass = nullptr;

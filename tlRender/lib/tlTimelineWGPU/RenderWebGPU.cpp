@@ -305,7 +305,7 @@ namespace tl
             shader->bindToPass(pass, pushData);
         }
 
-        void Render::_vkDraw(const std::string& meshName)
+        void Render::_vaoDraw(const std::string& meshName)
         {
             TLRENDER_P();
 

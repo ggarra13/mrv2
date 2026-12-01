@@ -118,7 +118,7 @@ namespace tl
                     pc.color = image::Color4f(1.F, 1.F, 1.F);
                     _bindDescriptorSets(p.renderPass, overlayShader, &pc);
 
-                    _vkDraw("video");
+                    _vaoDraw("video");
                 }
 
                 endRenderPass();

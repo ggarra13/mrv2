@@ -418,7 +418,7 @@ namespace tl
                 WGPUComputePassEncoder pass,
                 const std::shared_ptr<wgpu::Shader> shader,
                 const void* pushData);
-            void _vkDraw(const std::string& meshName);
+            void _vaoDraw(const std::string& meshName);
 
 
 #if defined(TLRENDER_LIBPLACEBO)

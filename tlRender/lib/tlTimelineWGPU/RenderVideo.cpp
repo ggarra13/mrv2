@@ -416,7 +416,7 @@ namespace tl
                 pc.mvp = p.transform;
                 pc.color = image::Color4f(0.F, 0.F, 0.F);
                 _bindDescriptorSets(p.renderPass, wipeShader, &pc);
-                _vkDraw("wipe");
+                _vaoDraw("wipe");
 
                 // 2. Video where the stencil equals the reference.
                 p.vbos["video"]->copy(convert(geom::box(boxes[0]),
@@ -448,7 +448,7 @@ namespace tl
                 pc.color = image::Color4f(1.F, 1.F, 1.F);
                 textureShader->setFBO("textureSampler", p.buffers["wipe_image"]);
                 _bindDescriptorSets(p.renderPass, textureShader, &pc);
-                _vkDraw("video");
+                _vaoDraw("video");
 
                 p.fbo->endRenderPass(p.renderPass);
                 p.renderPass = nullptr;
@@ -570,7 +570,7 @@ namespace tl
                         p.vbos["video"]->copy(convert(geom::box(boxes[0]),
                                                       p.vbos["video"]->getType()));
                     }
-                    _vkDraw("video");
+                    _vaoDraw("video");
 
                     p.fbo->endRenderPass(p.renderPass);
                     p.renderPass = nullptr;
@@ -841,7 +841,7 @@ namespace tl
                                 _bindDescriptorSets(p.renderPass, textureShader, &pc);
 
                                 copyQuad();
-                                _vkDraw("video");
+                                _vaoDraw("video");
 
                                 // --- Pass 2: the second image, added ---
                                 if (clearRenderPass)
@@ -876,7 +876,7 @@ namespace tl
                                 _bindDescriptorSets(p.renderPass, textureShader, &pc);
 
                                 copyQuad();
-                                _vkDraw("video");
+                                _vaoDraw("video");
 
                                 p.buffers["video"]->endRenderPass(p.renderPass);
                                 p.renderPass = nullptr;
@@ -1117,7 +1117,7 @@ namespace tl
                 if (p.clipRectEnabled)
                     setClipRect(p.clipRect);
 
-                _vkDraw("video");
+                _vaoDraw("video");
 
                 fbo->endRenderPass(p.renderPass);
                 p.renderPass = nullptr;
@@ -1223,11 +1223,11 @@ namespace tl
             if (p.vbos["video"])
             {
                 p.vbos["video"]->copy(convert(
-                    geom::box(box),
+                                          geom::box(box, true),
                     p.vbos["video"]->getType()));
             }
 
-            _vkDraw("video");
+            _vaoDraw("video");
 
             p.fbo->endRenderPass(p.renderPass);
             p.renderPass = nullptr;
