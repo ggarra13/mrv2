@@ -26,6 +26,8 @@ ChangeLog
 
 - Core: Fixed useless redraw of the whole UI even when transparency was not used.
 
+- Core: Fixed a potential crashing of closing the window with the tablet when clicking on the X of the window.
+
 Fixes
 -----
 
