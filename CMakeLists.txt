@@ -209,7 +209,7 @@ endif()
 #
 set(Python_FIND_DEBUG TRUE)
 set(Python3_FIND_DEBUG TRUE)
-if (NOT BUILD_PYTHON)
+if (NOT BUILD_PYTHON AND (TLRENDER_AV1 OR TLRENDER_LIBPLACEBO))
     find_program(MESON_EXECUTABLE NAMES meson.exe meson)
     if (NOT MESON_EXECUTABLE)
         message(WARNING "No meson found in path.  Trying to install it "
