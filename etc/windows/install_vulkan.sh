@@ -63,8 +63,6 @@ $EXE \
     --accept-licenses \
     --confirm-command install
 
-rm -f $EXE
-
 export VULKAN_SDK=$VULKAN_ROOT
 
 # Same as Vulkan_SDK but with forward slashes for powershell
