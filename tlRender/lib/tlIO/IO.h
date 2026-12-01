@@ -112,7 +112,7 @@ namespace tl
             //! costs no reading.
             bool                        missing = false;
 
-            //! Whether the reader declined the request rather than decoding
+            //! The frame repeated in place of it, when there was one to repeat.
             //! it, the playhead having passed the frame while playing (see
             //! IVideoRead::setPlayhead()). The image is empty; the frame is not
             //! what the file holds there, and is not to be kept as such.
@@ -120,6 +120,14 @@ namespace tl
 
             //! The frame repeated in place of it, when there was one to repeat.
             std::optional<int64_t>      heldFrom;
+
+            //! A frame that lives on the GPU rather than in `image`, held
+            //! type-erased so tlIO needs no GPU dependency. The reader that
+            //! sets it and the renderer that reads it agree on the type (see
+            //! webcodecs::getTexture()).
+            //! When set, `image` is a 1x1 stand-in. Its lifetime is the
+            //! frame's.
+            std::shared_ptr<void> gpuFrame;
 
             bool operator==(const VideoData&) const;
             bool operator!=(const VideoData&) const;

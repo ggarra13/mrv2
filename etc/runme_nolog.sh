@@ -605,13 +605,6 @@ if [[ $KERNEL == *Windows* ]]; then
     . $PWD/etc/windows/compile_dlls.sh
 fi
 
-#
-# Work-around FLTK's CMakeLists.txt bug
-#
-rm -rf $BUILD_DIR/install/include/FL
-
-
-cd $BUILD_DIR
 
 #
 # Handle Microsoft vcpkg variables
@@ -631,8 +624,17 @@ if [[ "$TLRENDER_WGPU" == "ON" ]]; then
     export PORT_DIR="$PWD/emdawnwebgpu/emdawnwebgpu_pkg/"
     COMPILE_FLAGS='-pthread -matomics -mbulk-memory --use-port=${PORT_DIR}/emdawnwebgpu.port.py'
     FIND_ROOT_PATH="-DCMAKE_FIND_ROOT_PATH=${CMAKE_PREFIX_PATH}"
+    export EM_CACHE=$PWD/.emscripten_cache
+    export EM_CONFIG=$PWD/.emscripten
     export TLRENDER_API=WGPU
 fi
+
+#
+# Work-around FLTK's CMakeLists.txt bug
+#
+rm -rf $BUILD_DIR/install/include/FL
+
+cd $BUILD_DIR
 
 cmd="${EMCMAKE} cmake -G 'Ninja'
 	   -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
@@ -706,6 +708,8 @@ cmd="${EMCMAKE} cmake -G 'Ninja'
 	   -DTLRENDER_TESTS=FALSE
 	   -DTLRENDER_USD_PYTHON=\"${TLRENDER_USD_PYTHON}\"
 	   -DTLRENDER_ZFILE=${TLRENDER_ZFILE}
+
+           -DTHREADS_PREFER_PTHREAD_FLAG=ON
 
 	   -DTLRENDER_NDI_SDK=\"${TLRENDER_NDI_SDK}\"
 

@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>wmrv2</title>
+    <script src="coi-serviceworker.min.js"></script>
+    <script>
+      // Start the decode worker while the page is idle. A worker can't start
+      // while the main thread is blocked, and opening a file blocks it.
+      globalThis.__tlWCWorkerUrl = 'WebCodecsWorker.js';
+      globalThis.__tlWCWorker = new Worker(globalThis.__tlWCWorkerUrl);
+      console.log('page: decode worker pre-created');
+    </script>
+</head>
+<body>
+    <script>
+    // Say what went wrong where a person can see it, not only in the console.
+    function tlError(text) {
+        console.error(text);
+        var banner = document.getElementById('tl-error');
+        if (!banner) {
+            banner = document.createElement('div');
+            banner.id = 'tl-error';
+            banner.style.cssText =
+                'position:fixed;left:0;right:0;top:0;z-index:10;padding:8px;' +
+                'background:#900;color:#fff;font:14px sans-serif;' +
+                'white-space:pre-wrap';
+            document.body.appendChild(banner);
+        }
+        banner.textContent += text + '\n';
+    }
+
+    // The wasm memory is made here rather than by the runtime, so that the
+    // most it may grow to can follow the device: some browsers refuse a
+    // shared memory with a 2GB maximum, so smaller maximums are tried until
+    // one is granted. A "mem" query names the maximum in MB, for a device
+    // where the first try is still too much, or for trying a small one.
+    //
+    // The initial size must be at least what the build declares (the
+    // default INITIAL_MEMORY is 16MB = 256 pages): raise it if you link
+    // with a larger -sINITIAL_MEMORY. Needs -sIMPORTED_MEMORY.
+    var tlInitialPages = 256;
+    function tlMakeMemory() {
+        var maximums = [2048, 1024, 512, 256];
+        var query = parseInt(new URLSearchParams(location.search).get('mem'));
+        if (query > 0) {
+            maximums = [query];
+        }
+        for (var i = 0; i < maximums.length; ++i) {
+            try {
+                var memory = new WebAssembly.Memory({
+                    initial: tlInitialPages,
+                    maximum: Math.max(tlInitialPages, maximums[i] * 16),
+                    shared: true });
+                // Touching the buffer is what makes a refusal show here
+                // rather than later.
+                if (memory.buffer.byteLength > 0) {
+                    globalThis.__tlMemoryMax = maximums[i];
+                    console.log('page: wasm memory maximum ' + maximums[i] + 'MB');
+                    return memory;
+                }
+            } catch (e) {
+                console.warn('A ' + maximums[i] + 'MB memory was refused: ' + e);
+            }
+        }
+        // The runtime makes its own, and reports the failure.
+        return undefined;
+    }
+
+    var Module = {
+        wasmMemory: tlMakeMemory(),
+        print: function(text) {
+            console.log(text);
+        },
+        printErr: function(text) {
+            console.error(text);
+        },
+        onAbort: function(what) {
+            tlError('Aborted: ' + what);
+        },
+
+        // The query string is the command line: "?url=clip.mp4" becomes
+        // "-url clip.mp4". The page's own queries are left out.
+        arguments: (function() {
+            var out = [];
+            new URLSearchParams(location.search).forEach(function(value, key) {
+                if ('mem' === key) {
+                    return;
+                }
+                out.push('-' + key);
+                if (value) {
+                    out.push(value);
+                }
+            });
+            return out;
+        })(),
+
+        // A timeline named by URL (.otio or .otioz) is fetched here, where
+        // an asynchronous fetch is allowed, and handed to the app as a file
+        // in the wasm filesystem: the app cannot fetch it itself on the
+        // main thread. Media URLs are left alone -- the decode worker reads
+        // those with ranged requests -- and so is anything already in the
+        // filesystem. The host of the timeline needs only plain CORS
+        // (Access-Control-Allow-Origin). The media inside should be absolute
+        // URLs: a relative one would now resolve against /tmp.
+        preRun: [function() {
+            var args = Module.arguments;
+            args.forEach(function(value, i) {
+                if ('-' === value.charAt(0)) {
+                    return;
+                }
+                var path = value.split('?')[0].split('#')[0];
+                if (!/\.otioz?$/i.test(path)) {
+                    return;
+                }
+                try {
+                    if (FS.analyzePath(value).exists) {
+                        return;
+                    }
+                } catch (e) {}
+                var base = decodeURIComponent(path.split('/').pop());
+                var dependency = 'tl-timeline-' + i;
+                addRunDependency(dependency);
+                fetch(value).then(function(r) {
+                    if (!r.ok) {
+                        throw new Error('HTTP ' + r.status);
+                    }
+                    return r.arrayBuffer();
+                }).then(function(buffer) {
+                    try { FS.mkdir('/tmp'); } catch (e) {}
+                    var name = '/tmp/tl-' + i + '-' + base;
+                    FS.writeFile(name, new Uint8Array(buffer));
+                    args[i] = name;
+                }).catch(function(e) {
+                    tlError('Cannot fetch the timeline ' + value + ': ' + e);
+                }).finally(function() {
+                    removeRunDependency(dependency);
+                });
+            });
+        }]
+    };
+    </script>
+    {{{ SCRIPT }}}
+</body>
+</html>

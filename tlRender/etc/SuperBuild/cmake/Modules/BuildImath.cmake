@@ -4,6 +4,7 @@
 #     set(Imath_DEP )
 # endif()
 
+set(Imath_DEP )
 if(NOT Imath_FOUND)
     include(ExternalProject)
 

@@ -474,38 +474,42 @@ add_subdirectory( ${CMAKE_CURRENT_SOURCE_DIR}/lib )
 #
 # Add license_helper for licensing
 #
-add_subdirectory(license_helper)
+if (NOT MRV2_BACKEND STREQUAL "WGPU")
+    add_subdirectory(license_helper)
 
-#
-# If on macOS, create tiny macos launcher for vmrv2.
-#
-if (APPLE)
-    add_subdirectory(macos_launcher)
-endif()
+    #
+    # If on macOS, create tiny macos launcher for vmrv2.
+    #
+    if (APPLE)
+	add_subdirectory(macos_launcher)
+    endif()
+    
+    #
+    # Add hdr source
+    #
+    if (TLRENDER_NDI AND TLRENDER_VK AND MRV2_HDR)
+	message(STATUS "Will build hdr utility")
+	add_subdirectory(hdr)
+    else()
+	message(STATUS "Will NOT build hdr utility due to one of these being OFF")
+	message(STATUS "TLRENDER_NDI=${TLRENDER_NDI}")
+	message(STATUS "TLRENDER_VK=${TLRENDER_VK}")
+	message(STATUS "MRV2_HDR=${MRV2_HDR}")
+    endif()
 
-#
-# Add hdr source
-#
-if (TLRENDER_NDI AND TLRENDER_VK AND MRV2_HDR)
-    message(STATUS "Will build hdr utility")
-    add_subdirectory(hdr)
+    #
+    # Add main source
+    #
+    add_subdirectory(mrv2)
+    if (MRV2_BACKEND STREQUAL "VK")
+	add_subdirectory(tests)
+    endif()
+
+    #
+    # Add the packaging logic
+    #
+    include( ../cmake/packaging.cmake )
 else()
-    message(STATUS "Will NOT build hdr utility due to one of these being OFF")
-    message(STATUS "TLRENDER_NDI=${TLRENDER_NDI}")
-    message(STATUS "TLRENDER_VK=${TLRENDER_VK}")
-    message(STATUS "MRV2_HDR=${MRV2_HDR}")
+    add_subdirectory(wmrv2)
 endif()
 
-#
-# Add main source
-#
-add_subdirectory(mrv2)
-
-if (MRV2_BACKEND STREQUAL "VK" OR MRV2_BACKEND STREQUAL "BOTH")
-    add_subdirectory(tests)
-endif()
-
-#
-# Add the packaging logic
-#
-include( ../cmake/packaging.cmake )

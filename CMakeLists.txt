@@ -55,21 +55,23 @@ include(cmake/version.cmake )
 include(cmake/options.cmake )
 include(cmake/functions.cmake )
 
-# Use ccache if available to speed up rebuilds
-find_program(CCACHE_PROGRAM ccache)
-if(CCACHE_PROGRAM)
-    message(STATUS "Found ccache: ${CCACHE_PROGRAM}")
-    set(CMAKE_C_COMPILER_LAUNCHER ${CCACHE_PROGRAM})
-    set(CMAKE_CXX_COMPILER_LAUNCHER ${CCACHE_PROGRAM})
+if(NOT EMSCRIPTEN)
+    # Use ccache if available to speed up rebuilds
+    find_program(CCACHE_PROGRAM ccache)
+    if(CCACHE_PROGRAM)
+	message(STATUS "Found ccache: ${CCACHE_PROGRAM}")
+	set(CMAKE_C_COMPILER_LAUNCHER ${CCACHE_PROGRAM})
+	set(CMAKE_CXX_COMPILER_LAUNCHER ${CCACHE_PROGRAM})
 
-    if(MSVC)
-	# Replace /Zi or /ZI with /Z7 for ccache compatibility
-	string(REPLACE "/Zi" "/Z7" CMAKE_CXX_FLAGS_DEBUG
-	    "${CMAKE_CXX_FLAGS_DEBUG}")
-	string(REPLACE "/ZI" "/Z7" CMAKE_CXX_FLAGS_DEBUG
-	    "${CMAKE_CXX_FLAGS_DEBUG}")
-	string(REPLACE "/Zi" "/Z7" CMAKE_C_FLAGS_DEBUG
-	    "${CMAKE_C_FLAGS_DEBUG}")
+	if(MSVC)
+	    # Replace /Zi or /ZI with /Z7 for ccache compatibility
+	    string(REPLACE "/Zi" "/Z7" CMAKE_CXX_FLAGS_DEBUG
+		"${CMAKE_CXX_FLAGS_DEBUG}")
+	    string(REPLACE "/ZI" "/Z7" CMAKE_CXX_FLAGS_DEBUG
+		"${CMAKE_CXX_FLAGS_DEBUG}")
+	    string(REPLACE "/Zi" "/Z7" CMAKE_C_FLAGS_DEBUG
+		"${CMAKE_C_FLAGS_DEBUG}")
+	endif()
     endif()
 endif()
 
@@ -160,19 +162,21 @@ string(REPLACE ";" "|" CMAKE_MODULE_PATH_TMP "${CMAKE_MODULE_PATH}")
 # Python cannot be built with asan dependencies
 #
 set(PYTHON_DEP )
-if(BUILD_PYTHON)
-    set(Python_EXECUTABLE "$ENV{PYTHON}")
-    set(Python_VERSION "$ENV{PYTHON_VERSION}")
-    include(cmake/Modules/BuildPython.cmake )
-else()
-    if (NOT EXISTS "${Python_EXECUTABLE}")
-	find_package(Python COMPONENTS Interpreter)
+if(NOT EMSCRIPTEN)
+    if(BUILD_PYTHON)
+	set(Python_EXECUTABLE "$ENV{PYTHON}")
+	set(Python_VERSION "$ENV{PYTHON_VERSION}")
+	include(cmake/Modules/BuildPython.cmake )
+    else()
 	if (NOT EXISTS "${Python_EXECUTABLE}")
-	    # As a last resort...
-	    if (UNIX)
-		find_program(Python_EXECUTABLE NAMES python3 python)
-	    else()
-		find_program(Python_EXECUTABLE NAMES py.exe python.exe)
+	    find_package(Python COMPONENTS Interpreter)
+	    if (NOT EXISTS "${Python_EXECUTABLE}")
+		# As a last resort...
+		if (UNIX)
+		    find_program(Python_EXECUTABLE NAMES python3 python)
+		else()
+		    find_program(Python_EXECUTABLE NAMES py.exe python.exe)
+		endif()
 	    endif()
 	endif()
     endif()

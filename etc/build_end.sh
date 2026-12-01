@@ -56,9 +56,16 @@ if [[ $KERNEL != *Windows* ]]; then
 	    if [ "$MRV2_BACKEND" == "VK" ]; then
 		run_cmd rm -f ~/bin/vmrv2-dbg
 		run_cmd ln -s $PWD/$BUILD_DIR/install/bin/mrv2.sh ~/bin/vmrv2-dbg
-	    else
+	    elif [ "$MRV2_BACKEND" == "GL" ]; then
 		run_cmd rm -f ~/bin/mrv2-dbg
 		run_cmd ln -s $PWD/$BUILD_DIR/install/bin/mrv2.sh ~/bin/mrv2-dbg
+	    elif [ "$MRV2_BACKEND" == "WGPU" ]; then
+		run_cmd cp $PWD/src/mrv2/*.js $PWD/$BUILD_DIR/mrv2/src/mrv2-build/mrv2
+		echo "Starting local webserver on localhost:8000..."
+		python3 server.py
+	    else
+		echo "Unknown MRV2_BACKEND.  Valid are VK, GL or WGPU"
+		exit 1
 	    fi
 	    if [ $has_hdr == 1 ]; then
 		run_cmd rm -f ~/bin/hdr-dbg
@@ -68,9 +75,16 @@ if [[ $KERNEL != *Windows* ]]; then
 	    if [ "$MRV2_BACKEND" == "VK" ]; then
 		run_cmd rm -f ~/bin/vmrv2
 		run_cmd ln -s $PWD/$BUILD_DIR/install/bin/mrv2.sh ~/bin/vmrv2
-	    else
+	    elif [ "$MRV2_BACKEND" == "GL" ]; then
 		run_cmd rm -f ~/bin/mrv2
 		run_cmd ln -s $PWD/$BUILD_DIR/install/bin/mrv2.sh ~/bin/mrv2
+	    elif [ "$MRV2_BACKEND" == "WGPU" ]; then
+		run_cmd cp $PWD/src/mrv2/*.js $PWD/$BUILD_DIR/mrv2/src/mrv2-build/mrv2
+		echo "Starting local webserver on localhost:8000..."
+		python3 server.py
+	    else
+		echo "Unknown MRV2_BACKEND.  Valid are VK, GL or WGPU"
+		exit 1
 	    fi
 	    if [ $has_hdr == 1 ]; then
 		run_cmd rm -f ~/bin/hdr

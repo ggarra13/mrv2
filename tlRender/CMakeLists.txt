@@ -143,6 +143,7 @@ set_property(GLOBAL PROPERTY USE_FOLDERS ON)
 # Dependencies
 
 # Required dependencies
+
 find_package(Threads REQUIRED)
 find_package(OpenGL REQUIRED)
 find_package(Imath REQUIRED)
