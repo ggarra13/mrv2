@@ -104,6 +104,8 @@ jobs:
           TLRENDER_EXR: OFF
           TLRENDER_FFMPEG: ON
           TLRENDER_FFMPEG_MINIMAL: ON
+          TLRENDER_GL: OFF
+          TLRENDER_GLFW: OFF
           TLRENDER_HAP: OFF
           TLRENDER_JPEG: OFF
           TLRENDER_NDI: OFF
@@ -118,6 +120,7 @@ jobs:
           TLRENDER_TIFF: OFF
           TLRENDER_USD: OFF
           TLRENDER_VPX: OFF
+          TLRENDER_WGPU: ON
           TLRENDER_YASM: OFF
 
         run: |
