@@ -96,7 +96,7 @@ namespace mrv
             void redo();
 
             //! Change cursor to another.
-            void set_cursor(Fl_Cursor x) noexcept;
+            void set_cursor(Fl_Cursor x) const noexcept;
 
             //! Set the action mode.
             void setActionMode(const ActionMode& mode) noexcept;
@@ -544,7 +544,7 @@ namespace mrv
             int _popupRMBMenu() noexcept;
             int _handlePopupLinkMenu(int event) noexcept;
 
-            void _updateCursor() noexcept;
+            void _updateCursor() const noexcept;
 
             void _updateViewRotation(const math::Vector2f& spin) noexcept;
 

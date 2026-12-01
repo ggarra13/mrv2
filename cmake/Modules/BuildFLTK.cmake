@@ -6,7 +6,8 @@ include( ExternalProject )
 
 
 set(FLTK_GIT_REPOSITORY "git@github.com:ggarra13/fltk.git")
-set(FLTK_GIT_TAG v2.5.6)  # was v2.4.7 with old monitor indices
+set(FLTK_GIT_TAG v2.5.7)  # was v2.4.7 with old monitor indices and
+                          #            bad pen driver
 if (TLRENDER_WGPU)
     set(FLTK_GIT_TAG webgpu_merge)
 endif()
@@ -17,9 +18,7 @@ if (EMSCRIPTEN)
     set(FLTK_OPTION_PEN_SUPPORT OFF)
 
     set(FLTK_BUILD_TYPE ${CMAKE_BUILD_TYPE} )
-
-    message(STATUS "Building with Emscripten")
-
+    
     set(FLTK_USE_SYSTEM_ZLIB FALSE)
     set(FLTK_USE_SYSTEM_LIBPNG FALSE)
     set(FLTK_USE_SYSTEM_LIBDECOR FALSE)
