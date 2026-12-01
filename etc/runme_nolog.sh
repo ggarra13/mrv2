@@ -628,6 +628,7 @@ if [[ "$TLRENDER_WGPU" == "ON" ]]; then
     rm -rf $EM_CACHE
     export EM_CONFIG=$PWD/.emscripten
     cp /usr/share/emscripten/.emscripten $EM_CONFIG
+    cat $EM_CONFIG
     export TLRENDER_API=WGPU
 fi
 
