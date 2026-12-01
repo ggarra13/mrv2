@@ -206,12 +206,20 @@ jobs:
 
       - name: Create msys_cmd.bat wrapper
         run: |
-          echo "@echo off" >> $TEMP/msys2_cmd.bat
-          echo "set MSYS2_PATH_TYPE=inherit" >> $TEMP/msys2_cmd.bat
-          echo "set MSYS2_NOSTART=yes" >> $TEMP/msys2_cmd.bat
-          echo "set CHERE_INVOKING=enabled_from_arguments" >> $TEMP/msys2_cmd.bat
-          echo "C:\a\_temp\msys64\usr\bin\bash.exe %*" >> $TEMP/msys2_cmd.bat
+          BASH_WIN=$(cygpath -w "$(command -v bash)")
 
+          cat > "$TEMP/msys2_cmd.bat" <<EOF
+          @echo off
+          set MSYS2_PATH_TYPE=inherit
+          set MSYS2_NOSTART=yes
+          set CHERE_INVOKING=enabled_from_arguments
+          "$BASH_WIN" %*
+          EOF
+
+          echo "Wrapper:"
+          cat "$TEMP/msys2_cmd.bat"
+          echo "Bash executable: $BASH_WIN"
+          
       # Install Vulkan SDK
       - name: Install Vulkan SDK
         env:

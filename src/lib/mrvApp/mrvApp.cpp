@@ -2092,8 +2092,6 @@ namespace mrv
 
         p.files = files;
         p.timelines = timelines;
-
-        //panel::refreshThumbnails();
     }
 
     void App::_playerOptions(
