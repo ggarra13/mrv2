@@ -1250,6 +1250,7 @@ namespace mrv
             case FL_FOCUS:
                 return 1;
             case Fl::Pen::ENTER:
+                p.lastCursor = static_cast<Fl_Cursor>(-1);
                 p.lastEvent = 0;
                 _updateCursor();
                 _updatePixelBar();
@@ -1259,6 +1260,7 @@ namespace mrv
             case Fl::Pen::TOUCH:
             {
 #if FLTK_HAVE_PEN_SUPPORT
+                p.lastCursor = static_cast<Fl_Cursor>(-1);
                 // Pen tip or eraser just touched the surface.
                 if (Fl::event_state(FL_CTRL) ||
                     Fl::Pen::event_state(Fl::Pen::State::BUTTON0))
@@ -1326,10 +1328,12 @@ namespace mrv
                 return 1;
                 break;
             }
+            case Fl::Pen::OUT_OF_RANGE:
+            case Fl::Pen::LEAVE:
             case FL_LEAVE:
             {
                 p.lastEvent = 0;
-                p.lastCursor = FL_CURSOR_ARROW;
+                p.lastCursor = FL_CURSOR_DEFAULT;
 
                 const float NaN = std::numeric_limits<float>::quiet_NaN();
                 image::Color4f rgba(NaN, NaN, NaN, NaN);
@@ -1528,7 +1532,6 @@ namespace mrv
                 _updatePixelBar();
                 return 1;
             }
-            case Fl::Pen::OUT_OF_RANGE:
             case Fl::Pen::LIFT:
             case FL_RELEASE:
             {

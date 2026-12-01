@@ -10,6 +10,8 @@ ChangeLog
 
 - UI: Made safe title / tv fonts a tad bigger.
 
+- UI: Fixed drawing of cursor when using a tablet under Wayland.
+
 - UI/Core: Fixed YPbPr::to_rgb() function reading an incorrect variable resulting in black.
 
 - UI/Core/Vulkan: Improved the display shader so that changing gain/Fstop shows a proper increase instead of the PQ issues as before.

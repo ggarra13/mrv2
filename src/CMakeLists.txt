@@ -375,62 +375,64 @@ include_directories( ${mrv2_INCLUDE_DIRS} )
 #
 # Install mrv2's auxiliary application directories
 #
-install( DIRECTORY certs colors ocio presets
-    DESTINATION .
-    COMPONENT applications )
-
-if (UNIX AND NOT APPLE)
-    install( FILES icons/mrv2.png
-	DESTINATION icons
+if (NOT MRV2_BACKEND STREQUAL "WGPU") 
+    install( DIRECTORY certs colors ocio presets
+	DESTINATION .
 	COMPONENT applications )
-elseif(WIN32)
-    install( FILES icons/mrv2.png icons/crosshair.png
-	DESTINATION icons
-	COMPONENT applications )
-endif()
 
-#
-# Install locales
-#
-install( DIRECTORY share/locale
-    DESTINATION share
-    COMPONENT applications)
+    if (UNIX AND NOT APPLE)
+	install( FILES icons/mrv2.png
+	    DESTINATION icons
+	    COMPONENT applications )
+    elseif(WIN32)
+	install( FILES icons/mrv2.png icons/crosshair.png
+	    DESTINATION icons
+	    COMPONENT applications )
+    endif()
 
-#
-# Install update-mrv2 plugin
-#
-if (MRV2_PYBIND11)
-    install(FILES
-	python/plug-ins/demos/flow-bridge.py
-	DESTINATION python/plug-ins/demos
-	COMPONENT python_plugins)
-    install(FILES
-	python/plug-ins/AUTODESK_FLOW.md
-	DESTINATION python/plug-ins
-	COMPONENT python_plugins)
-    
-    install(FILES python/plug-ins/update-mrv2.py
-	DESTINATION python/plug-ins
-	COMPONENT python_plugins)
-    
     #
-    # Install mrv2's python demos
+    # Install locales
     #
-    install( DIRECTORY python/demos
-	DESTINATION python
-	COMPONENT python_demos )
+    install( DIRECTORY share/locale
+	DESTINATION share
+	COMPONENT applications)
 
-    install( DIRECTORY python/plug-ins/demos
-	DESTINATION python/plug-ins
-	COMPONENT python_demos )
+    #
+    # Install update-mrv2 plugin
+    #
+    if (MRV2_PYBIND11)
+	install(FILES
+	    python/plug-ins/demos/flow-bridge.py
+	    DESTINATION python/plug-ins/demos
+	    COMPONENT python_plugins)
+	install(FILES
+	    python/plug-ins/AUTODESK_FLOW.md
+	    DESTINATION python/plug-ins
+	    COMPONENT python_plugins)
+    
+	install(FILES python/plug-ins/update-mrv2.py
+	    DESTINATION python/plug-ins
+	    COMPONENT python_plugins)
+    
+	#
+	# Install mrv2's python demos
+	#
+	install( DIRECTORY python/demos
+	    DESTINATION python
+	    COMPONENT python_demos )
+
+	install( DIRECTORY python/plug-ins/demos
+	    DESTINATION python/plug-ins
+	    COMPONENT python_demos )
+    endif()
+
+    #
+    # Install mrv2's documentation
+    #
+    install( DIRECTORY docs/Legal
+	DESTINATION .
+	COMPONENT documentation )
 endif()
-
-#
-# Install mrv2's documentation
-#
-install( DIRECTORY docs/Legal
-    DESTINATION .
-    COMPONENT documentation )
 
 #
 # These two variables will contain the sources for .po translation.
