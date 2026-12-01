@@ -197,7 +197,7 @@ else()
     # Determine whether to build fltk-gl
     #
     # We always build GL for pyFLTK that uses it.
-    set(FLTK_BUILD_GL ${TLRENDER_GL})
+    set(FLTK_BUILD_GL ON)
 
     #
     # Determine whether to build fltk-vk

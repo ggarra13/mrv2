@@ -10,11 +10,11 @@ ChangeLog
 
 - UI: Made safe title / tv fonts a tad bigger.
 
-- UI: Fixed drawing of cursor when using a tablet under Wayland.
-
 - UI/Core: Fixed YPbPr::to_rgb() function reading an incorrect variable resulting in black.
 
 - UI/Core/Vulkan: Improved the display shader so that changing gain/Fstop shows a proper increase instead of the PQ issues as before.
+
+- UI/Wayland:  Fixed problems with mouse pointer with the tablet.
 
 - Command-Line / Core: Loading movies and sequences from the command-line with the -edl switch now will properly list all items loaded besides the .otio file. 
 
@@ -32,8 +32,6 @@ Fixes
 - Core: Fixed **Playback->Go to->Next Clip** and  **Playback->Go to->Previous Clip** when the timeline does not start at 0.
 
 - Core:  URL movie was streaming without audio.
-
-- Core/Wayland:  Fixed problems with mouse pointer on GNOME 51.
 
 - Core/UI: Fixed drawing of Waveform taking the wrong height.
 
