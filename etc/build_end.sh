@@ -60,14 +60,14 @@ if [[ $KERNEL != *Windows* ]]; then
 	    if [ "$MRV2_BACKEND" == "VK" ]; then
 		run_cmd rm -f ~/bin/vmrv2-dbg
 		run_cmd ln -s $PWD/$BUILD_DIR/install/bin/mrv2.sh ~/bin/vmrv2-dbg
-	    elif [ "$MRV2_BACKEND" == "GL" ]; then
-		run_cmd rm -f ~/bin/mrv2-dbg
-		run_cmd ln -s $PWD/$BUILD_DIR/install/bin/mrv2.sh ~/bin/mrv2-dbg
-	    elif [[ -d $PWD/$BUILD_DIR/mrv2/src/mrv2-build/wmrv2 ]]; then
-		run_cmd cp $PWD/src/wmrv2/*.js $PWD/$BUILD_DIR/mrv2/src/mrv2-build/wmrv2
 	    else
-		echo "Unknown MRV2_BACKEND.  Assuming WGPU"
-		exit 0
+		if [[ -e $PWD/$BUILD_DIR/install/bin/mrv2.sh ]]; then
+		    run_cmd rm -f ~/bin/mrv2-dbg
+		    run_cmd ln -s $PWD/$BUILD_DIR/install/bin/mrv2.sh ~/bin/mrv2-dbg
+		fi
+		if [[ -d $PWD/$BUILD_DIR/mrv2/src/mrv2-build/wmrv2 ]]; then
+		    run_cmd cp $PWD/src/wmrv2/*.js $PWD/$BUILD_DIR/mrv2/src/mrv2-build/wmrv2
+		fi
 	    fi
 	    if [ $has_hdr == 1 ]; then
 		run_cmd rm -f ~/bin/hdr-dbg
@@ -77,14 +77,14 @@ if [[ $KERNEL != *Windows* ]]; then
 	    if [ "$MRV2_BACKEND" == "VK" ]; then
 		run_cmd rm -f ~/bin/vmrv2
 		run_cmd ln -s $PWD/$BUILD_DIR/install/bin/mrv2.sh ~/bin/vmrv2
-	    elif [ "$MRV2_BACKEND" == "GL" ]; then
-		run_cmd rm -f ~/bin/mrv2
-		run_cmd ln -s $PWD/$BUILD_DIR/install/bin/mrv2.sh ~/bin/mrv2
-	    elif [[ -d $PWD/$BUILD_DIR/mrv2/src/mrv2-build/wmrv2 ]]; then
-		run_cmd cp $PWD/src/wmrv2/*.js $PWD/$BUILD_DIR/mrv2/src/mrv2-build/wmrv2
 	    else
-		echo "Unknown MRV2_BACKEND.  Assuming WGPU"
-		exit 0
+		if [[ -e $PWD/$BUILD_DIR/install/bin/mrv2.sh ]]; then
+		    run_cmd rm -f ~/bin/mrv2
+		    run_cmd ln -s $PWD/$BUILD_DIR/install/bin/mrv2.sh ~/bin/mrv2
+		fi
+		if [[ -d $PWD/$BUILD_DIR/mrv2/src/mrv2-build/wmrv2 ]]; then
+		    run_cmd cp $PWD/src/wmrv2/*.js $PWD/$BUILD_DIR/mrv2/src/mrv2-build/wmrv2
+		fi
 	    fi
 	    if [[ $has_hdr == 1 ]]; then
 		run_cmd rm -f ~/bin/hdr
