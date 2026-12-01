@@ -53,13 +53,14 @@ namespace mrv
         bool init = false;
 
         OTIO_NS::TimeRange timeRange = time::invalidTimeRange;
+        OTIO_NS::RationalTime currentTime = time::invalidTime;
+        OTIO_NS::TimeRange inOutRange = time::invalidTimeRange;
+
         io::Info ioInfo;
 
         double speed = 0.0;
         timeline::Playback playback = timeline::Playback::Stop;
         timeline::Loop loop = timeline::Loop::Loop;
-        OTIO_NS::RationalTime currentTime = time::invalidTime;
-        OTIO_NS::TimeRange inOutRange = time::invalidTimeRange;
 
         float volume = 0.F;
         bool mute = false;

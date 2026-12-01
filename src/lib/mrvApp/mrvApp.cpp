@@ -2181,6 +2181,13 @@ namespace mrv
 #endif
         // Store the timeline for fast thumbnail lookups.
         item->timeline = out;
+
+        const auto info = out->getIOInfo();
+        item->videoLayers.clear();
+        for (const auto& video : info.video)
+        {
+            item->videoLayers.push_back(video.name);
+        }
         return out;
     }
 
@@ -2202,16 +2209,10 @@ namespace mrv
                     try
                     {
                         p.timelines[idx] = _createTimeline(item);
-                        const auto info = p.timelines[idx]->getIOInfo();
-                        item->videoLayers.clear();
-                        for (const auto& video : info.video)
-                        {
-                            item->videoLayers.push_back(video.name);
-                        }
                     }
                     catch (const std::exception& e)
                     {
-                        _log(e.what(), log::Type::Error);
+                        LOG_ERROR(e.what());
                     }
                 }
             }

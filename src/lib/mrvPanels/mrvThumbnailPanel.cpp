@@ -201,7 +201,7 @@ namespace mrv
                 if (file::isMovie(path))
                 {
                     double start = p.ui->uiPrefs->uiStartTimeOffset->value();
-                    time -= OTIO_NS::RationalTime(start, time.rate());
+                    time -= OTIO_NS::RationalTime(start, currentTime.rate());
                 }
 
                 if (time::isValid(timeRange))
@@ -232,8 +232,12 @@ namespace mrv
 
                 options["Layer"] = string::Format("{0}").arg(layerId);
 
+                std::optional<OTIO_NS::RationalTime> optTime;
+                if (time::isValid(time))
+                    optTime = time;
+
                 thumbnailRequests[widget] =
-                    thumbnailSystem->getThumbnail(path, size.h, time,
+                    thumbnailSystem->getThumbnail(path, size.h, optTime,
                                                   mediaReferenceKey, options);
             }
             catch (const std::exception& e)

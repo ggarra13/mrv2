@@ -499,8 +499,9 @@ namespace tl
                             }  // if (size.isValid())
                         }  // if timeline
                     }  // try
-                    catch (const std::exception&)
-                    {}
+                    catch (const std::exception& e)
+                    {
+                    }
                     request->promise.set_value(image);
 
                     const std::string key = getThumbnailKey(
