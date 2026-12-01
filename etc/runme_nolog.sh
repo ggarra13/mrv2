@@ -625,7 +625,9 @@ if [[ "$TLRENDER_WGPU" == "ON" ]]; then
     COMPILE_FLAGS='-pthread -matomics -mbulk-memory --use-port=${PORT_DIR}/emdawnwebgpu.port.py'
     FIND_ROOT_PATH="-DCMAKE_FIND_ROOT_PATH=${CMAKE_PREFIX_PATH}"
     export EM_CACHE=$PWD/.emscripten_cache
+    rm -rf $EM_CACHE
     export EM_CONFIG=$PWD/.emscripten
+    cp /usr/share/emscripten/.emscripten $EM_CONFIG
     export TLRENDER_API=WGPU
 fi
 
