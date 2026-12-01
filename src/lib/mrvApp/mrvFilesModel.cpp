@@ -527,40 +527,6 @@ namespace mrv
         }
     }
 
-    void FilesModel::nextLayer()
-    {
-        TLRENDER_P();
-        const int index = _index(p.a->get());
-        if (index != -1)
-        {
-            auto item = p.files->getItem(index);
-            int layer = item->videoLayer + 1;
-            if (layer >= item->videoLayers.size())
-            {
-                layer = 0;
-            }
-            item->videoLayer = layer;
-            p.layers->setIfChanged(_getLayers());
-        }
-    }
-
-    void FilesModel::prevLayer()
-    {
-        TLRENDER_P();
-        const int index = _index(p.a->get());
-        if (index != -1)
-        {
-            auto item = p.files->getItem(index);
-            int layer = item->videoLayer - 1;
-            if (layer < 0)
-            {
-                layer = static_cast<int>(item->videoLayers.size()) - 1;
-            }
-            item->videoLayer = std::max(layer, 0);
-            p.layers->setIfChanged(_getLayers());
-        }
-    }
-
     const timeline::CompareOptions& FilesModel::getCompareOptions() const
     {
         return _p->compareOptions->get();

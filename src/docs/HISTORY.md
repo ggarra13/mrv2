@@ -6,6 +6,8 @@ ChangeLog
 
 - Install / Windows: Now all windows and strings of the installer are translated to all languages.
 
+- UI: Layer Pulldown now allows selecting a video layer per clip and the selection gets stored with the clip.
+
 - UI: Improved Tile separator between Main Viewport and Timeline Viewport. 
 
 - UI: Made safe title / tv fonts a tad bigger.
@@ -14,7 +16,9 @@ ChangeLog
 
 - UI/Core/Vulkan: Improved the display shader so that changing gain/Fstop shows a proper increase instead of the PQ issues as before.
 
-- UI/Wayland:  Fixed problems with mouse pointer with the tablet.
+- UI/Wayland: Fixed problems with mouse pointer disappearing when using a pen and tablet.
+
+- UI/WebGPU: There's now a (WIP) WebGPU backend which can be run in the browser.  Since it uses WebGPU (or Vulkan Lite as I like to call it!), it should allow compatibility with Metal, Vulkan and Direct3D (ie. the browser does the heavy translation).   And since it uses WebGPU, it potentially could support HDR and 3D objects directly on the web page.
 
 - Command-Line / Core: Loading movies and sequences from the command-line with the -edl switch now will properly list all items loaded besides the .otio file. 
 
@@ -31,11 +35,14 @@ ChangeLog
 Fixes
 -----
 
+- Core: Fixed thumbnails on first run when loading multiple clips from the command-line.
+
 - Core: Fixed **Playback->Go to->Next Clip** and  **Playback->Go to->Previous Clip** when the timeline does not start at 0.
 
-- Core:  URL movie was streaming without audio.
+- Core: URL movie was streaming without audio.
 
 - Core/UI: Fixed drawing of Waveform taking the wrong height.
+
 
 v1.8.6
 ======

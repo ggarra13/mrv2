@@ -198,7 +198,7 @@ namespace mrv
 #endif // TLRENDER_USD
     };
 
-    struct App::Private
+    struct MRV2_PY_LOCAL App::Private
     {
         Options options;
 
@@ -2088,6 +2088,10 @@ namespace mrv
             {
                 timelines[i] = p.timelines[j - p.files.begin()];
             }
+            else
+            {
+                timelines[i] = _createTimeline(files[i]);
+            }
         }
 
         p.files = files;
@@ -2404,6 +2408,19 @@ namespace mrv
 
 
         _layersUpdate(p.filesModel->observeLayers()->get());
+
+        if (ui && player && !activeFiles.empty())
+        {
+            const int layer = static_cast<int>(activeFiles[0]->videoLayer);
+
+            // Rebuilds the popup entries for this clip and selects the layer.
+            ui->uiView->updateVideoLayers(layer);
+
+            // Fl_Menu_::value(int) does not fire the callback, so there is no
+            // loop.
+            if (layer < ui->uiColorChannel->size())
+                ui->uiColorChannel->value(layer);
+        }
 
         if (ui)
         {

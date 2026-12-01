@@ -2505,20 +2505,22 @@ namespace mrv
                 return;
 
             const auto& info = player->player()->getIOInfo();
-
             const auto& videos = info.video;
 
-            int layerId = p.ui->uiColorChannel->value();
+            int layerId = idx;
             if (layerId < 0)
+            {
+                // No explicit layer: use the one stored for the current A clip.
                 layerId = 0;
+                if (const auto item = App::app->filesModel()->observeA()->get())
+                    layerId = static_cast<int>(item->videoLayer);
+            }
 
             p.ui->uiColorChannel->clear();
 
-            std::string name;
-            size_t pos;
             for (const auto& video : videos)
             {
-                name = mrv::color::layer(video.name);
+                const std::string name = mrv::color::layer(video.name);
                 p.ui->uiColorChannel->add(name.c_str());
             }
 
@@ -2530,8 +2532,9 @@ namespace mrv
             }
             else
             {
+                layerId = std::clamp(
+                    layerId, 0, static_cast<int>(videos.size()) - 1);
                 p.ui->uiColorChannel->value(layerId);
-
                 _updateLayers();
             }
         }
