@@ -13,7 +13,7 @@ namespace fs = std::filesystem;
 
 #include <FL/fl_utf8.h>
 
-#if defined(WIN32) || defined(WIN64)
+#if defined(_WIN32) || defined(_WIN64)
 #    include <winsock2.h>
 #    include <io.h>      // for _access
 #    include <windows.h> // for GetModuleFileNameW
@@ -227,7 +227,7 @@ namespace mrv
             fs::path rootdir(binpath);
             fs::path parent = rootdir.parent_path(); // skip executable
             rootdir = parent.parent_path();          // skip bin/ directory
-            
+
 #    ifdef __APPLE__
             // When running from an installed .app bundle, the executable
             // lives in <name>.app/Contents/MacOS/<exe>.  The root of our
@@ -238,7 +238,7 @@ namespace mrv
                 rootdir /= "Resources";
             }
 #    endif
-            
+
             std::string root_string = tl::file::fromFileSystem(rootdir);
             setenv("MRV2_ROOT", root_string.c_str(), 1);
             g_root_path = root_string;
