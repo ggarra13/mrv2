@@ -11,7 +11,9 @@ add_subdirectory(mrvFlmm)        # FLTK
 add_subdirectory(mrvWidgets)     # mrvFlmm mrvCore FLTK FLTK_gl MINIzip
 add_subdirectory(mrvFLU)         # mrvWidgets, FLTK, Intl
 add_subdirectory(mrvUI)          # mrvFLTK, mrvWidgets, Xrandr, wayland-client
-add_subdirectory(mrvImage)
+if(NOT EMSCRIPTEN)
+    add_subdirectory(mrvImage)
+endif()
 if(TLRENDER_FFMPEG)
     add_subdirectory(mrvVoice)       # mrvWidgets, miniaudio
 endif()

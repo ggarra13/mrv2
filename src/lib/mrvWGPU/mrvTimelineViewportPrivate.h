@@ -132,7 +132,7 @@ namespace mrv
             static image::Size videoSize;
 
             //! Last FLTK cursor set on window.
-            Fl_Cursor lastCursor = FL_CURSOR_ARROW;
+            Fl_Cursor lastCursor = FL_CURSOR_NONE;
 
             //! Color area information
             area::Info colorAreaInfo;
@@ -280,12 +280,14 @@ namespace mrv
             //! Tooltip.
             Tooltip* tooltip = nullptr;
 
-            //! Tablet information.
-            float pressure = 0.F;
-            math::Vector2f lastPenPosition;
-
             // libplacebo toggle.
             bool tonemap = true;
+
+            //! Tablet information.
+            bool eraserActive = false;
+            bool sawPenTip = false;
+            float pressure = 0.F;
+            math::Vector2f lastPenPosition;
         };
     }  // namespace webgpu
 } // namespace mrv

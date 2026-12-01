@@ -13,6 +13,7 @@
 #endif // __APPLE__
 
 #include <cstdlib>
+#include <limits>
 #include <sstream>
 #include <thread>
 
@@ -20,6 +21,8 @@
 #if defined(__APPLE__)
 #    include <sys/types.h>
 #    include <sys/sysctl.h>
+#elif defined(__EMSCRIPTEN__)
+#     include <emscripten/threading.h>
 #else // __APPLE__
 #    include <sys/sysinfo.h>
 #endif // __APPLE__
@@ -56,6 +59,17 @@ namespace tl
                 {
                     out = static_cast<size_t>(size);
                 }
+#elif defined(__FreeBSD__)
+                uint64_t size = 0;
+                size_t len = sizeof(size);
+                if (0 == sysctlbyname("hw.physmem", &size, &len, NULL, 0))
+                {
+                    out = static_cast<size_t>(size);
+                }
+#elif defined(__EMSCRIPTEN__)
+                // The browser does not say. Report what WebAssembly can
+                // address rather than nothing.
+                out = std::numeric_limits<size_t>::max();
 #else  // __APPLE__
                 struct sysinfo info;
                 if (0 == sysinfo(&info))

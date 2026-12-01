@@ -281,7 +281,11 @@ namespace mrv
              << (numPixels == 1 ? _("pixel") : _("pixels")) << std::endl;
         area->copy_label(text.str().c_str());
         
+#ifdef __EMSCRIPTEN__
+        auto c = ui;
+#else
         PixelToolBarClass* c = ui->uiPixelWindow;
+#endif
         mrv::BrightnessType brightness_type =
             (mrv::BrightnessType)c->uiLType->value();
 

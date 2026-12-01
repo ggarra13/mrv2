@@ -163,6 +163,8 @@ namespace
         }
         free(given_path);
         return status;
+#elif defined(__EMSCRIPTEN__)
+        pname[0] = 0;
 #    else                    /* APPLE */
 #        error Unknown OS
 #    endif /* APPLE */

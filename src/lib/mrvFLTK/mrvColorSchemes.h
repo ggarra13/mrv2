@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include <iosfwd>
 #include <map>
 #include <vector>
 #include <string>
@@ -18,6 +19,7 @@ namespace mrv
     {
     protected:
         std::string filename;
+        std::string _source; // Theme text when loaded from a string (Emscripten).
         std::string remove_comments(std::string line);
 
     public:
@@ -25,7 +27,7 @@ namespace mrv
 
         struct Theme
         {
-            Theme(std::string& n) :
+            Theme(const std::string& n) :
                 name(n)
             {
             }
@@ -46,8 +48,17 @@ namespace mrv
         ColorSchemes();
 
         void setContext(const std::shared_ptr<system::Context>&);
+
+        //! Read themes from a file (UTF-8 path and contents).
         bool read_themes(const char* file);
-        bool read_colors(FILE* f, Theme& scheme);
+
+        //! Read themes from an in-memory UTF-8 string (used by Emscripten).
+        bool read_themes_from_string(const std::string& text);
+
+        //! Common parser for both paths.
+        bool read_themes(std::istream& is);
+        bool read_colors(std::istream& is, Theme& scheme);
+
         void apply_colors(std::string name);
         void reload_theme(std::string name);
 

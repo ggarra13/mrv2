@@ -43,15 +43,19 @@ fi
 # Create symbolic links to start-up shell scripts
 #
 if [[ $KERNEL != *Windows* ]]; then
-    chmod a+x $PWD/$BUILD_DIR/install/bin/mrv2.sh
-    has_hdr=0
-    if [[ -e $PWD/$BUILD_DIR/install/bin/hdr.sh ]]; then
-	has_hdr=1
-	chmod a+x $PWD/$BUILD_DIR/install/bin/hdr.sh
+    if [[ -e $PWD/$BUILD_DIR/install/bin/mrv2.sh ]]; then
+	chmod a+x $PWD/$BUILD_DIR/install/bin/mrv2.sh
+	has_hdr=0
+	if [[ -e $PWD/$BUILD_DIR/install/bin/hdr.sh ]]; then
+	    has_hdr=1
+	    chmod a+x $PWD/$BUILD_DIR/install/bin/hdr.sh
+	fi
     fi
     if [ -d ~/bin ] && [ -w ~/bin ]; then
-	run_cmd rm -f ~/bin/license_helper
-	run_cmd ln -s $PWD/$BUILD_DIR/install/bin/license_helper ~/bin/license_helper
+	if [[ -e $PWD/$BUILD_DIR/install/bin/license_helper ]]; then
+	    run_cmd rm -f ~/bin/license_helper
+	    run_cmd ln -s $PWD/$BUILD_DIR/install/bin/license_helper ~/bin/license_helper
+	fi
 	if [[ $CMAKE_BUILD_TYPE == Debug ]]; then
 	    if [ "$MRV2_BACKEND" == "VK" ]; then
 		run_cmd rm -f ~/bin/vmrv2-dbg
@@ -59,13 +63,10 @@ if [[ $KERNEL != *Windows* ]]; then
 	    elif [ "$MRV2_BACKEND" == "GL" ]; then
 		run_cmd rm -f ~/bin/mrv2-dbg
 		run_cmd ln -s $PWD/$BUILD_DIR/install/bin/mrv2.sh ~/bin/mrv2-dbg
-	    elif [ "$MRV2_BACKEND" == "WGPU" ]; then
-		run_cmd cp $PWD/src/mrv2/*.js $PWD/$BUILD_DIR/mrv2/src/mrv2-build/mrv2
-		echo "Starting local webserver on localhost:8000..."
-		python3 server.py
 	    else
-		echo "Unknown MRV2_BACKEND.  Valid are VK, GL or WGPU"
-		exit 1
+		run_cmd cp $PWD/src/wmrv2/*.js $PWD/$BUILD_DIR/mrv2/src/mrv2-build/wmrv2
+		echo "Unknown MRV2_BACKEND.  Assuming WGPU"
+		exit 0
 	    fi
 	    if [ $has_hdr == 1 ]; then
 		run_cmd rm -f ~/bin/hdr-dbg
@@ -78,15 +79,12 @@ if [[ $KERNEL != *Windows* ]]; then
 	    elif [ "$MRV2_BACKEND" == "GL" ]; then
 		run_cmd rm -f ~/bin/mrv2
 		run_cmd ln -s $PWD/$BUILD_DIR/install/bin/mrv2.sh ~/bin/mrv2
-	    elif [ "$MRV2_BACKEND" == "WGPU" ]; then
-		run_cmd cp $PWD/src/mrv2/*.js $PWD/$BUILD_DIR/mrv2/src/mrv2-build/mrv2
-		echo "Starting local webserver on localhost:8000..."
-		python3 server.py
 	    else
-		echo "Unknown MRV2_BACKEND.  Valid are VK, GL or WGPU"
-		exit 1
+		run_cmd cp $PWD/src/wmrv2/*.js $PWD/$BUILD_DIR/mrv2/src/mrv2-build/wmrv2
+		echo "Unknown MRV2_BACKEND.  Assuming WGPU"
+		exit 0
 	    fi
-	    if [ $has_hdr == 1 ]; then
+	    if [[ $has_hdr == 1 ]]; then
 		run_cmd rm -f ~/bin/hdr
 		run_cmd ln -s $PWD/$BUILD_DIR/install/bin/hdr.sh ~/bin/hdr
 	    fi

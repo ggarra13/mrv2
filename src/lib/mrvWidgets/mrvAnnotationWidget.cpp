@@ -272,7 +272,11 @@ namespace mrv
         int tc_x = cx + circle_r + 8;
         int tc_w = w() / 2;
 
+#ifdef __EMSCRIPTEN__
+        auto c  = App::ui;
+#else
         TimelineClass* c = App::ui->uiTimeWindow;
+#endif
         TimeUnits units =
             static_cast<TimeUnits>(c->uiTimecodeSwitch->value());
         char time[24];

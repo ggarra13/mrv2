@@ -15,6 +15,11 @@
 #include "mrvVk/mrvVkShape.h"
 #endif
 
+#ifdef WEBGPU_BACKEND
+#include "mrvWGPU/mrvWGPUWindow.h"
+#include "mrvWGPU/mrvWGPUShape.h"
+#endif
+
 #include "mrvVoice/mrvVoiceOver.h"
 
 #include "mrvOptions/mrvStereo3DOptions.h"
@@ -355,6 +360,11 @@ namespace mrv
             std::shared_ptr<VKTextShape> getMultilineInput() const noexcept;
 #endif
 
+#ifdef WEBGPU_BACKEND
+            //! Get the text widget if available.
+            std::shared_ptr<WGPUTextShape> getMultilineInput() const noexcept;
+#endif
+
             //! Get the viewportSize
             math::Size2i getViewportSize() const noexcept;
 
@@ -600,4 +610,8 @@ namespace mrv
 
 #ifdef VULKAN_BACKEND
 #  include "mrvVk/mrvTimelineViewportPrivate.h"
+#endif
+
+#ifdef WEBGPU_BACKEND
+#  include "mrvWGPU/mrvTimelineViewportPrivate.h"
 #endif

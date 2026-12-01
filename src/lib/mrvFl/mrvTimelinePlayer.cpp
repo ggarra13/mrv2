@@ -298,19 +298,6 @@ namespace mrv
         return _p->player->observeCacheInfo()->get();
     }
 
-    void TimelinePlayer::updateVideoCache(const OTIO_NS::RationalTime& time)
-    {
-        pushMessage("updateVideoCache", time);
-        _p->player->updateVideoCache(time);
-        panel::redrawThumbnails(true);
-    }
-
-    void TimelinePlayer::clearCache()
-    {
-        pushMessage("clearCache", 0);
-        _p->player->clearCache();
-    }
-
     template < typename T >
     void TimelinePlayer::pushMessage(const std::string& command, const T& value)
     {
@@ -322,6 +309,19 @@ namespace mrv
             tcp->pushMessage(message);
         }
 #endif
+    }
+
+    void TimelinePlayer::updateVideoCache(const OTIO_NS::RationalTime& time)
+    {
+        pushMessage("updateVideoCache", time);
+        _p->player->updateVideoCache(time);
+        panel::redrawThumbnails(true);
+    }
+
+    void TimelinePlayer::clearCache()
+    {
+        pushMessage("clearCache", 0);
+        _p->player->clearCache();
     }
 
     void TimelinePlayer::setSpeed(double value)
@@ -594,7 +594,7 @@ namespace mrv
 
         bool send = App::ui->uiPrefs->SendUI->value();
         if (send)
-            tcp->pushMessage("setMediaReferenceKey", value);
+            pushMessage("setMediaReferenceKey", value);
 
         timeline->setMediaReferenceKey(value);
     }

@@ -1,10 +1,21 @@
 cmake_minimum_required(VERSION 3.21)
 
+set(CMAKE_VERBOSE_MAKEFILE ON)
+
 cmake_policy(SET CMP0091 NEW)
 cmake_policy(SET CMP0114 NEW)
+if(POLICY CMP0135)
+    cmake_policy(SET CMP0135 NEW)
+endif()
 
 
 project(mrv2)
+
+if (NOT CMAKE_CXX_STANDARD)
+    set(CMAKE_CXX_STANDARD 20)
+    set(CMAKE_CXX_STANDARD_REQUIRED ON)
+    set(CMAKE_CXX_EXTENSIONS OFF)
+endif()
 
 # For macOS, finds Frameworks last.  Uses Find*.cmake first.
 set(CMAKE_FIND_FRAMEWORK LAST)
@@ -44,7 +55,7 @@ list(PREPEND CMAKE_MODULE_PATH
 #
 # Add compile options
 #
-if ( UNIX )
+if (UNIX AND NOT_EMSCRIPTEN)
     add_compile_options( -fvisibility=hidden )
     if (NOT APPLE)
 	link_directories(${CMAKE_INSTALL_PREFIX}/lib64)
@@ -270,6 +281,10 @@ endif()
 
 if(TLRENDER_X11)
     add_definitions(-DTLRENDER_X11 -DFLTK_USE_X11)
+endif()
+
+if (TLRENDER_WEBCODECS)
+    add_definitions(-DTLRENDER_WEBCODECS)
 endif()
 
 if(TLRENDER_X264)

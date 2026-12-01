@@ -92,7 +92,7 @@ namespace mrv
                                 }
 #endif
 
-#ifdef VULKAN_BACKEND
+#if defined(VULKAN_BACKEND) || defined(WEBGPU_BACKEND)
                                 std::memcpy(d, s, w * h * depth);
 #endif
                             }

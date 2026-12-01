@@ -18,7 +18,7 @@ namespace tl
     {
         void init(const std::shared_ptr<system::Context>& context)
         {
-#ifndef VULKAN_BACKEND
+#ifdef OPENGL_BACKEND
             gl::init(context);
 #endif
             if (!context->getSystem<ReadSystem>())

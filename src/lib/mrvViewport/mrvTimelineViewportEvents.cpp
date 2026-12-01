@@ -1257,8 +1257,8 @@ namespace mrv
                 redraw();
                 return 1;
             case Fl::Pen::TOUCH:
-#if FLTK_HAVE_PEN_SUPPORT
             {
+#if FLTK_HAVE_PEN_SUPPORT
                 // Pen tip or eraser just touched the surface.
                 if (Fl::event_state(FL_CTRL) ||
                     Fl::Pen::event_state(Fl::Pen::State::BUTTON0))

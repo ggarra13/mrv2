@@ -37,34 +37,36 @@ endif()
 set(LIBRARIES mrvFl mrvWidgets mrvFLTK)
 set(LIBRARIES_PRIVATE )
 
-if(TLRENDER_X11)
-    find_library(XRANDR_LIBRARY
-	NAMES
-	Xrandr)
-    list(APPEND LIBRARIES_PRIVATE ${XRANDR_LIBRARY})
-endif()
+if (NOT EMSCRIPTEN)
+    if(TLRENDER_X11)
+	find_library(XRANDR_LIBRARY
+	    NAMES
+	    Xrandr)
+	list(APPEND LIBRARIES_PRIVATE ${XRANDR_LIBRARY})
+    endif()
 
-if(TLRENDER_WAYLAND)
-    find_library(WAYLAND_CLIENT_LIBRARY
-	NAMES
-	wayland-client)
-    list(APPEND LIBRARIES_PRIVATE ${WAYLAND_CLIENT_LIBRARY})
-endif()
+    if(TLRENDER_WAYLAND)
+	find_library(WAYLAND_CLIENT_LIBRARY
+	    NAMES
+	    wayland-client)
+	list(APPEND LIBRARIES_PRIVATE ${WAYLAND_CLIENT_LIBRARY})
+    endif()
 
-if (UNIX AND NOT APPLE)
-    find_library(DISPLAY_INFO_LIBRARY
-	NAMES
-	display-info)
-    list(APPEND LIBRARIES_PRIVATE ${DISPLAY_INFO_LIBRARY})
+    if (UNIX AND NOT APPLE)
+	find_library(DISPLAY_INFO_LIBRARY
+	    NAMES
+	    display-info)
+	list(APPEND LIBRARIES_PRIVATE ${DISPLAY_INFO_LIBRARY})
     
-    find_library(DRM_LIBRARY
-	NAMES
-	drm)
-    list(APPEND LIBRARIES_PRIVATE ${DRM_LIBRARY})
-endif()
+	find_library(DRM_LIBRARY
+	    NAMES
+	    drm)
+	list(APPEND LIBRARIES_PRIVATE ${DRM_LIBRARY})
+    endif()
 
-if (WIN32)
-    list(APPEND LIBRARIES_PRIVATE dxgi)
+    if (WIN32)
+	list(APPEND LIBRARIES_PRIVATE dxgi)
+    endif()
 endif()
 
 target_link_libraries(mrvUI PUBLIC ${LIBRARIES} PRIVATE ${LIBRARIES_PRIVATE} )

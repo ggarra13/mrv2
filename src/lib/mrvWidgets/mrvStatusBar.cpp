@@ -40,11 +40,13 @@ namespace mrv
     void StatusBar::restore_message()
     {
         std::string label = _("Everything OK. ");
+#ifndef __EMSCRIPTEN__
         label += os::getDesktop();
         const std::string gpu = gpu::getGPUVendor();
         label += " - " + gpu;
         if (gpu == _("GPU: Unknown"))
             Fl::repeat_timeout(1.0, (Fl_Timeout_Handler)all_ok_cb, this);
+#endif
 
         copy_label(label.c_str());
     }

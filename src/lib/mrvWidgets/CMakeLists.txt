@@ -24,6 +24,46 @@ endif()
 
 if (NOT EMSCRIPTEN)
     FLTK_WRAP_UI( mrvWidgets ${FL_SOURCES} )
+else()
+    set(mrvWidgets_prebuilt
+	make_ocio_chooser.h
+	keyboard_ui.h
+	mrvAboutUI.h
+	mrvHotkeyUI.h
+	mrvHUDUI.h
+	mrvOCIOPresetsUI.h
+	mrvPathMappingUI.h
+	mrvPDFOptionsUI.h
+	mrvPreferencesUI.h
+	mrvSaveImageOptionsUI.h
+	#mrvSaveMovieOptionsUI.h
+	mrvURLLinkUI.h
+	mrvURLMovieUI.h
+	mrViewer.h
+	
+	make_ocio_chooser.cxx
+	keyboard_ui.cxx
+	mrvAboutUI.cxx
+	mrvHotkeyUI.cxx
+	mrvHUDUI.cxx
+	mrvOCIOPresetsUI.cxx
+	mrvPathMappingUI.cxx
+	mrvPDFOptionsUI.cxx
+	mrvPreferencesUI.cxx
+	mrvSaveImageOptionsUI.cxx
+	#mrvSaveMovieOptionsUI.cxx
+	mrvURLLinkUI.cxx
+	mrvURLMovieUI.cxx
+	mrViewer.cxx
+    )
+    
+    set(mrvWidgets_FLTK_UI_SRCS )
+    foreach(_file ${mrvWidgets_prebuilt})
+	file(COPY prebuilt/${_file}
+	     DESTINATION ${CMAKE_CURRENT_BINARY_DIR}/)
+	list(APPEND mrvWidgets_FLTK_UI_SRCS
+	    ${CMAKE_CURRENT_BINARY_DIR}/${_file})
+    endforeach()
 endif()
 
 set(HEADERS

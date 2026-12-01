@@ -64,6 +64,9 @@ namespace mrv
         void show() FL_OVERRIDE;
 
         //! Resize override to handle tile.
+        void flush() FL_OVERRIDE;
+
+        //! Resize override to handle tile.
         void resize(int X, int Y, int W, int H) FL_OVERRIDE;
 
         //! Return whether we are resizing under wayland.

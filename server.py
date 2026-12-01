@@ -9,7 +9,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
         super().end_headers()
 
-DIRECTORY = r"BUILD-Linux-amd64/Release/player/src/player-build/wmrv2/"
+DIRECTORY = r"WASM-amd64/Release/mrv2/src/mrv2-build/wmrv2/"
 
 handler = partial(Handler, directory=DIRECTORY)
 print("Listening on ", DIRECTORY)

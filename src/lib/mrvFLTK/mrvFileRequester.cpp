@@ -23,7 +23,9 @@ namespace fs = std::filesystem;
 #include "mrvFl/mrvHotkey.h"
 #include "mrvFl/mrvPreferences.h"
 
-#include "mrvFLU/Flu_File_Chooser.h"
+#ifndef __EMSCRIPTEN__
+#  include "mrvFLU/Flu_File_Chooser.h"
+#endif
 
 #include "mrvApp/mrvApp.h"
 
@@ -48,12 +50,12 @@ namespace
     getMovieReadPattern(const std::shared_ptr<tl::system::Context>& context)
     {
         std::string result;
-        const auto ioSystem = context->getSystem<io::ReadSystem>();
+        const auto ioSystem = context->getSystem<tl::io::ReadSystem>();
         const auto plugins = ioSystem->getPlugins();
         for (auto plugin : plugins)
         {
             auto extensions =
-                plugin->getExts(static_cast<int>(io::FileType::Movie));
+                plugin->getExts(static_cast<int>(tl::io::FileType::Movie));
             for (auto& extension : extensions)
             {
                 if (!result.empty())
@@ -68,12 +70,12 @@ namespace
     getImageReadPattern(const std::shared_ptr<tl::system::Context>& context)
     {
         std::string result;
-        const auto ioSystem = context->getSystem<io::ReadSystem>();
+        const auto ioSystem = context->getSystem<tl::io::ReadSystem>();
         const auto plugins = ioSystem->getPlugins();
         for (auto plugin : plugins)
         {
             auto extensions =
-                plugin->getExts(static_cast<int>(io::FileType::Sequence));
+                plugin->getExts(static_cast<int>(tl::io::FileType::Sequence));
             for (auto& extension : extensions)
             {
                 if (!result.empty())
@@ -88,12 +90,12 @@ namespace
     getAudioReadPattern(const std::shared_ptr<tl::system::Context>& context)
     {
         std::string result;
-        const auto ioSystem = context->getSystem<io::ReadSystem>();
+        const auto ioSystem = context->getSystem<tl::io::ReadSystem>();
         const auto plugins = ioSystem->getPlugins();
         for (auto plugin : plugins)
         {
             auto extensions =
-                plugin->getExts(static_cast<int>(io::FileType::Audio));
+                plugin->getExts(static_cast<int>(tl::io::FileType::Audio));
             for (auto& extension : extensions)
             {
                 if (!result.empty())
@@ -108,12 +110,12 @@ namespace
     getImageWritePattern(const std::shared_ptr<tl::system::Context>& context)
     {
         std::string result;
-        const auto ioSystem = context->getSystem<io::WriteSystem>();
+        const auto ioSystem = context->getSystem<tl::io::WriteSystem>();
         const auto plugins = ioSystem->getPlugins();
         for (auto plugin : plugins)
         {
             auto extensions =
-                plugin->getExts(static_cast<int>(io::FileType::Sequence));
+                plugin->getExts(static_cast<int>(tl::io::FileType::Sequence));
             for (auto& extension : extensions)
             {
                 if (!result.empty())
@@ -128,12 +130,12 @@ namespace
     getMovieWritePattern(const std::shared_ptr<tl::system::Context>& context)
     {
         std::string result;
-        const auto ioSystem = context->getSystem<io::WriteSystem>();
+        const auto ioSystem = context->getSystem<tl::io::WriteSystem>();
         const auto plugins = ioSystem->getPlugins();
         for (auto plugin : plugins)
         {
             auto extensions =
-                plugin->getExts(static_cast<int>(io::FileType::Movie));
+                plugin->getExts(static_cast<int>(tl::io::FileType::Movie));
             for (auto& extension : extensions)
             {
                 if (!result.empty())
@@ -148,12 +150,12 @@ namespace
     getAudioWritePattern(const std::shared_ptr<tl::system::Context>& context)
     {
         std::string result;
-        const auto ioSystem = context->getSystem<io::WriteSystem>();
+        const auto ioSystem = context->getSystem<tl::io::WriteSystem>();
         const auto plugins = ioSystem->getPlugins();
         for (auto plugin : plugins)
         {
             auto extensions =
-                plugin->getExts(static_cast<int>(io::FileType::Audio));
+                plugin->getExts(static_cast<int>(tl::io::FileType::Audio));
             for (auto& extension : extensions)
             {
                 if (!result.empty())
@@ -233,6 +235,7 @@ namespace mrv
             }
             else
             {
+#ifndef __EMSCRIPTEN__
                 const auto context = App::app->getContext();
                 const char* f = flu_save_chooser(
                     context, title, pattern, startfile, compact_images);
@@ -241,6 +244,7 @@ namespace mrv
                     return "";
                 }
                 file = f;
+#endif
             }
         }
         catch (const std::exception& e)
@@ -289,9 +293,11 @@ namespace mrv
             else
             {
                 const auto context = App::app->getContext();
+#ifndef __EMSCRIPTEN__
                 flu_multi_file_chooser(
                     context, title, pattern, startfile, filelist,
                     compact_images);
+#endif
             }
         }
         catch (const std::exception& e)
@@ -338,10 +344,12 @@ namespace mrv
             else
             {
                 const auto context = App::app->getContext();
+#ifndef __EMSCRIPTEN__
                 const char* f = flu_file_chooser(
                     context, title, pattern, startfile, compact_files);
                 if (f)
                     file = f;
+#endif
             }
         }
         catch (const std::exception& e)
@@ -390,9 +398,11 @@ namespace mrv
         else
         {
             const auto context = App::app->getContext();
+#ifndef __EMSCRIPTEN__
             const char* d = flu_dir_chooser(context, title.c_str(), startfile);
             if (d)
                 dir = d;
+#endif
         }
         fs::path path = dir;
         return tl::file::fromFileSystem(path);
@@ -671,8 +681,11 @@ namespace mrv
         if (!startdir)
             startdir = "";
 
-        const std::string& file = file_single_requester(
-            title.c_str(), kALL_PATTERN.c_str(), startdir, true);
+        std::string file;
+#ifndef __EMSCRIPTEN__
+        file = file_single_requester(
+             title.c_str(), kALL_PATTERN.c_str(), startdir, true);
+#endif
 
         return file;
     }
@@ -688,8 +701,11 @@ namespace mrv
         if (!startdir)
             startdir = "";
 
-        std::string file = file_save_single_requester(
-            title.c_str(), kALL_PATTERN.c_str(), startdir, true);
+        std::string file;
+#ifndef __EMSCRIPTEN__
+        file = file_save_single_requester(
+                   title.c_str(), kALL_PATTERN.c_str(), startdir, true);
+#endif
         if (file.empty())
             return file;
 

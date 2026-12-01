@@ -228,4 +228,20 @@ namespace mrv
 
 #endif // __APPLE__
 
+#ifdef __EMSCRIPTEN__
+    void memory_information(
+        uint64_t& totalVirtualMem, uint64_t& virtualMemUsed,
+        uint64_t& virtualMemUsedByMe, uint64_t& totalPhysMem,
+        uint64_t& physMemUsed, uint64_t& physMemUsedByMe)
+    {
+        totalVirtualMem = 0;
+        virtualMemUsed = 0;
+        virtualMemUsedByMe = 0;
+
+        totalPhysMem = 0;
+        physMemUsed = 0;
+        physMemUsedByMe = 0;
+    }
+#endif
+
 } // namespace mrv

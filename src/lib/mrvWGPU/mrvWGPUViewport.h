@@ -8,7 +8,7 @@
 
 #include "mrvWGPU/mrvWGPUDefines.h"
 
-#ifdef TLRENDER_FFMPEG
+#if TLRENDER_FFMPEG
 #    include "mrvVoice/mrvAnnotation.h"
 #endif
 

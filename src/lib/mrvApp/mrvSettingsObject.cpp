@@ -27,6 +27,8 @@
 
  #include <FL/Fl.H>
 
+ #include <cstdlib>
+ #include <string>
  #include <vector>
  #include <map>
  #include <unordered_set>
@@ -216,8 +218,11 @@
 
         p.defaultValues["SaveMovie/AudioCodec"] = std::string("AAC");
 
+#ifndef __EMSCRIPTEN__
         bool has_terminal = os::runningInTerminal();
-
+#else
+        bool has_terminal = false;
+#endif
         std::string command = "vim"; // Use vim as default
         char* editor = fl_getenv("EDITOR");
         if (editor && file::isInPath(editor))
@@ -256,7 +261,7 @@
                 command = "vim";
             }
 #else
-#    error Unknown OS to set editor
+            command= "";
 #endif
         }
 
@@ -330,13 +335,10 @@
     std::any SettingsObject::_defaultValue(const std::string& name)
     {
         TLRENDER_P();
-        std::any defaultValue;
         auto i = p.defaultValues.find(name);
         if (i != p.defaultValues.end())
-        {
-            defaultValue = i->second;
-        }
-        return p.settings[name] = defaultValue;
+            return i->second;
+        return std::any();
     }
 
     bool SettingsObject::hasValue(const std::string& name)
@@ -350,43 +352,98 @@
         return false;
     }
 
+    namespace
+    {
+        //! Try to convert any numeric-like std::any (bool, ints, floats,
+        //! or a numeric string) to T.  Uses the pointer form of
+        //! std::any_cast, which never throws.  This matters for WASM,
+        //! where C++ exception catching is disabled by default.
+        template < typename T > bool anyToNumber(const std::any& a, T& out)
+        {
+            if (!a.has_value())
+                return false;
+            if (auto p = std::any_cast<int>(&a))
+                out = static_cast<T>(*p);
+            else if (auto p = std::any_cast<bool>(&a))
+                out = static_cast<T>(*p);
+            else if (auto p = std::any_cast<unsigned>(&a))
+                out = static_cast<T>(*p);
+            else if (auto p = std::any_cast<long>(&a))
+                out = static_cast<T>(*p);
+            else if (auto p = std::any_cast<unsigned long>(&a))
+                out = static_cast<T>(*p);
+            else if (auto p = std::any_cast<long long>(&a))
+                out = static_cast<T>(*p);
+            else if (auto p = std::any_cast<unsigned long long>(&a))
+                out = static_cast<T>(*p);
+            else if (auto p = std::any_cast<float>(&a))
+                out = static_cast<T>(*p);
+            else if (auto p = std::any_cast<double>(&a))
+                out = static_cast<T>(*p);
+            else if (auto p = std::any_cast<std::string>(&a))
+                out = static_cast<T>(std::strtod(p->c_str(), nullptr));
+            else
+                return false;
+            return true;
+        }
+
+        bool anyToBool(const std::any& a, bool& out)
+        {
+            if (!a.has_value())
+                return false;
+            if (auto p = std::any_cast<bool>(&a))
+            {
+                out = *p;
+                return true;
+            }
+            if (auto p = std::any_cast<std::string>(&a))
+            {
+                out = (*p == "true" || *p == "True" || *p == "1");
+                return true;
+            }
+            double d = 0.0;
+            if (anyToNumber<double>(a, d))
+            {
+                out = (d != 0.0);
+                return true;
+            }
+            return false;
+        }
+
+        bool anyToString(const std::any& a, std::string& out)
+        {
+            if (auto p = std::any_cast<std::string>(&a))
+            {
+                out = *p;
+                return true;
+            }
+            if (auto p = std::any_cast<const char*>(&a))
+            {
+                out = *p ? *p : "";
+                return true;
+            }
+            return false;
+        }
+    } // namespace
+
     template < typename T > T SettingsObject::getValue(const std::string& name)
     {
-        T out;
         std::any value = _value(name);
-        try
-        {
-            out = std::any_cast<T>(value);
-        }
-        catch (const std::bad_any_cast& e)
-        {
-            LOG_ERROR(
-                "For " << name << " " << e.what() << " is " << anyName(value));
-        }
-        return out;
+        if (auto p = std::any_cast<T>(&value))
+            return *p;
+        LOG_ERROR("For " << name << " wrong type, is " << anyName(value));
+        return T();
     }
 
     template <> std::string SettingsObject::getValue(const std::string& name)
     {
         std::string out;
         std::any value = _value(name);
-        try
+        if (!anyToString(value, out))
         {
-            out = std::any_cast<std::string>(value);
-        }
-        catch (const std::bad_any_cast& e)
-        {
-            try
-            {
-                out = std::any_cast<const char*>(value);
-            }
-            catch (const std::bad_any_cast& e)
-            {
-                LOG_ERROR(
-                    "For " << name << " " << e.what() << " should be string is "
-                    << anyName(value));
-                setValue(name, out);
-            }
+            LOG_ERROR(
+                "For " << name << " should be string is " << anyName(value));
+            setValue(name, out);
         }
         return out;
     }
@@ -400,23 +457,12 @@
     {
         bool out = false;
         std_any value = _value(name);
-        try
+        if (std_any_empty(value))
+            return out;
+        if (!anyToBool(value, out))
         {
-            out = std_any_empty(value) ? false : std::any_cast<bool>(value);
-        }
-        catch (const std::bad_any_cast& e)
-        {
-            try
-            {
-                out = static_cast<bool>(std::any_cast<int>(value));
-            }
-            catch (const std::bad_any_cast& e)
-            {
-                LOG_ERROR(
-                    "For " << name << " " << e.what() << " should be bool is "
-                           << anyName(value));
-                setValue(name, out);
-            }
+            LOG_ERROR("For " << name << " should be bool is " << anyName(value));
+            setValue(name, out);
         }
         return out;
     }
@@ -425,30 +471,15 @@
     {
         int out = 0;
         std_any value = _value(name);
-        try
+        if (anyToNumber<int>(value, out))
+            return out;
+
+        value = _defaultValue(name);
+        if (std_any_empty(value))
+            return 0;
+        if (!anyToNumber<int>(value, out))
         {
-            out = std_any_empty(value) ? 0 : std::any_cast<int>(value);
-        }
-        catch (const std::bad_any_cast& e)
-        {
-            try
-            {
-                out = static_cast<int>(std::any_cast<bool>(value));
-            }
-            catch (const std::bad_any_cast& e)
-            {
-                try
-                {
-                    value = _defaultValue(name);
-                    out = std_any_empty(value) ? 0 : std::any_cast<int>(value);
-                }
-                catch (const std::bad_any_cast& e)
-                {
-                    LOG_ERROR(
-                        "For " << name << " should be int " << e.what()
-                               << " is " << anyName(value));
-                }
-            }
+            LOG_ERROR("For " << name << " should be int is " << anyName(value));
         }
         return out;
     }
@@ -457,56 +488,34 @@
     {
         float out = 0.F;
         std_any value = _value(name);
-        try
+        if (anyToNumber<float>(value, out))
+            return out;
+
+        value = _defaultValue(name);
+        if (std_any_empty(value))
+            return 0.F;
+        if (!anyToNumber<float>(value, out))
         {
-            out = std_any_empty(value) ? 0.F : std::any_cast<float>(value);
-        }
-        catch (const std::bad_any_cast& e)
-        {
-            try
-            {
-                out = static_cast<float>(std::any_cast<double>(value));
-            }
-            catch (const std::bad_any_cast& e)
-            {
-                try
-                {
-                    value = _defaultValue(name);
-                    out =
-                        std_any_empty(value) ? 0 : std::any_cast<float>(value);
-                }
-                catch (const std::bad_any_cast& e)
-                {
-                    LOG_ERROR(
-                        "For " << name << " should be float " << e.what()
-                               << " is " << anyName(value));
-                }
-            }
+            LOG_ERROR(
+                "For " << name << " should be float is " << anyName(value));
         }
         return out;
     }
 
     template <> double SettingsObject::getValue(const std::string& name)
     {
-        double out = 0.F;
+        double out = 0.0;
         std_any value = _value(name);
-        try
+        if (anyToNumber<double>(value, out))
+            return out;
+
+        value = _defaultValue(name);
+        if (std_any_empty(value))
+            return 0.0;
+        if (!anyToNumber<double>(value, out))
         {
-            out = std_any_empty(value) ? 0.F : std::any_cast<double>(value);
-        }
-        catch (const std::bad_any_cast& e)
-        {
-            try
-            {
-                value = _defaultValue(name);
-                out = std_any_empty(value) ? 0 : std::any_cast<double>(value);
-            }
-            catch (const std::bad_any_cast& e)
-            {
-                LOG_ERROR(
-                    "For " << name << " should be double " << e.what() << " is "
-                           << anyName(value));
-            }
+            LOG_ERROR(
+                "For " << name << " should be double is " << anyName(value));
         }
         return out;
     }
@@ -517,18 +526,11 @@
     template < typename T >
     T SettingsObject::getDefaultValue(const std::string& name)
     {
-        T out;
         std::any value = _defaultValue(name);
-        try
-        {
-            out = std::any_cast<T>(value);
-        }
-        catch (const std::bad_any_cast& e)
-        {
-            LOG_ERROR(
-                "For " << name << " " << e.what() << " is " << anyName(value));
-        }
-        return out;
+        if (auto p = std::any_cast<T>(&value))
+            return *p;
+        LOG_ERROR("For " << name << " wrong type, is " << anyName(value));
+        return T();
     }
 
     template <>
@@ -536,15 +538,10 @@
     {
         std::string out;
         std::any value = _defaultValue(name);
-        try
-        {
-            out = std::any_cast<std::string>(value);
-        }
-        catch (const std::bad_any_cast& e)
+        if (!anyToString(value, out))
         {
             LOG_ERROR(
-                "For " << name << " " << e.what() << " should be string is "
-                       << anyName(value));
+                "For " << name << " should be string is " << anyName(value));
             setValue(name, out);
         }
         return out;
@@ -560,23 +557,12 @@
     {
         bool out = false;
         std_any value = _defaultValue(name);
-        try
+        if (std_any_empty(value))
+            return out;
+        if (!anyToBool(value, out))
         {
-            out = std_any_empty(value) ? false : std::any_cast<bool>(value);
-        }
-        catch (const std::bad_any_cast& e)
-        {
-            try
-            {
-                out = static_cast<bool>(std::any_cast<int>(value));
-            }
-            catch (const std::bad_any_cast& e)
-            {
-                LOG_ERROR(
-                    "For " << name << " " << e.what() << " should be bool is "
-                           << anyName(value));
-                setDefaultValue(name, out);
-            }
+            LOG_ERROR("For " << name << " should be bool is " << anyName(value));
+            setDefaultValue(name, out);
         }
         return out;
     }
@@ -584,17 +570,12 @@
     template <> int SettingsObject::getDefaultValue(const std::string& name)
     {
         int out = 0;
-        std_any value;
-        try
+        std_any value = _defaultValue(name);
+        if (std_any_empty(value))
+            return out;
+        if (!anyToNumber<int>(value, out))
         {
-            value = _defaultValue(name);
-            out = std_any_empty(value) ? 0 : std::any_cast<int>(value);
-        }
-        catch (const std::bad_any_cast& e)
-        {
-            LOG_ERROR(
-                "For " << name << " should be int " << e.what() << " is "
-                       << anyName(value));
+            LOG_ERROR("For " << name << " should be int is " << anyName(value));
         }
         return out;
     }
@@ -602,35 +583,27 @@
     template <> float SettingsObject::getDefaultValue(const std::string& name)
     {
         float out = 0.F;
-        std_any value;
-        try
-        {
-            value = _defaultValue(name);
-            out = std_any_empty(value) ? 0 : std::any_cast<float>(value);
-        }
-        catch (const std::bad_any_cast& e)
+        std_any value = _defaultValue(name);
+        if (std_any_empty(value))
+            return out;
+        if (!anyToNumber<float>(value, out))
         {
             LOG_ERROR(
-                "For " << name << " should be float " << e.what() << " is "
-                       << anyName(value));
+                "For " << name << " should be float is " << anyName(value));
         }
         return out;
     }
 
     template <> double SettingsObject::getDefaultValue(const std::string& name)
     {
-        double out = 0.F;
-        std_any value;
-        try
-        {
-            value = _defaultValue(name);
-            out = std_any_empty(value) ? 0 : std::any_cast<double>(value);
-        }
-        catch (const std::bad_any_cast& e)
+        double out = 0.0;
+        std_any value = _defaultValue(name);
+        if (std_any_empty(value))
+            return out;
+        if (!anyToNumber<double>(value, out))
         {
             LOG_ERROR(
-                "For " << name << " should be double " << e.what() << " is "
-                       << anyName(value));
+                "For " << name << " should be double is " << anyName(value));
         }
         return out;
     }

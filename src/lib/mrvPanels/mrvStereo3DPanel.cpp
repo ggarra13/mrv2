@@ -120,7 +120,9 @@ namespace mrv
             size = panel::calculateImageSize(thumbnailType);
 
             file::Path lastPath;
+#ifdef TLRENDER_OCIO
             _ocioProcessors.clear();
+#endif
 
             const std::string tmpdir = tmppath() + "/";
 

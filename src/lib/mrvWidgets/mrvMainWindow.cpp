@@ -5,7 +5,7 @@
 // #define DEBUG_CLICK_THROUGH 1
 
 
-#include "mrvPreferencesUI.h"
+#include "mrvWidgets/mrvPreferencesUI.h"
 #include "mrvWidgets/mrViewer.h"
 
 #include "mrvFl/mrvIO.h"
@@ -48,6 +48,10 @@
 
 
 #include <cstring>
+
+#ifdef __EMSCRIPTEN__
+extern void fl_em_set_layer(Fl_Window*, int);
+#endif
 
 namespace
 {
@@ -604,6 +608,7 @@ namespace mrv
 
     void MainWindow::init()
     {
+#ifndef __EMSCRIPTEN__
         xclass("mrv2");
         set_icon();
 
@@ -618,6 +623,9 @@ namespace mrv
             throw std::runtime_error("Environment variable MRV2_ROOT not set.  "
                                      "Aborting");
         }
+#else
+        fl_em_set_layer(this, 0);
+#endif
     }
 
     void MainWindow::set_icon()
@@ -931,7 +939,9 @@ namespace mrv
 
         if (event == FL_FULLSCREEN)
         {
+#ifndef __EMSCRIPTEN__
             App::ui->uiTimeline->requestThumbnail();
+#endif
         }
         else if (event == FL_KEYBOARD)
         {
@@ -961,6 +971,7 @@ namespace mrv
         }
         else if (event == FL_HIDE)
         {
+#ifndef __EMSCRIPTEN__
             /// If all windows are invisible (ie.minimized) turn off sound.
             ViewerUI* ui = App::ui;
             if (this == ui->uiMain && (!ui->uiSecondary ||
@@ -972,9 +983,11 @@ namespace mrv
                 t->uiAudioTracks->value(1);
                 t->uiAudioTracks->do_callback();
             }
+#endif
         }
         else if (event == FL_SHOW)
         {
+#ifndef __EMSCRIPTEN__
             if (p.hidden)
             {
                 TimelineClass* t = App::ui->uiTimeWindow;
@@ -982,6 +995,7 @@ namespace mrv
                 t->uiAudioTracks->do_callback();
                 p.hidden = false;
             }
+#endif
         }
 
         int ret = DropWindow::handle(event);
@@ -995,13 +1009,16 @@ namespace mrv
         DropWindow::resize(X, Y, W, H);
         wayland_resize = false;
 
+#ifndef __EMSCRIPTEN__
         // Redraw viewport windows in case we go from one monitor to another
         // with different OCIO display/view.
         App::ui->uiView->redrawWindows();
+#endif
     }
 
     void MainWindow::update_title_bar()
     {
+#ifndef __EMSCRIPTEN__
         App* app = App::app;
         auto model = app->filesModel();
 
@@ -1068,6 +1085,7 @@ namespace mrv
                 mrv::build_date().c_str(), session.c_str());
         }
         copy_label(buf);
+#endif
     }
 
     void MainWindow::show()
@@ -1158,7 +1176,7 @@ namespace mrv
     {
         int minAlpha = 95;
 
-        if (new_alpha == win_alpha)
+        if (win_alpha == new_alpha)
             return;
 
         // Don't allow fully transparent window
@@ -1201,6 +1219,7 @@ namespace mrv
 #endif
         redraw();
 
+#ifndef __EMSCRIPTEN__
         // \@bug: We must redraw all panels under Wayland/XWayland
         App::ui->uiView->redraw();
         App::ui->uiMenuBar->redraw();
@@ -1208,6 +1227,7 @@ namespace mrv
         App::ui->uiBottomBar->redraw();
         App::ui->uiStatusBar->redraw();
         App::ui->uiTimeline->redraw();
+#endif
     }
 
 #ifdef _WIN32
@@ -1315,15 +1335,6 @@ namespace mrv
 
 #endif // !__APPLE__
 
-    // void MainWindow::redraw()
-    // {
-    //     static int counter = 0;
-    //     ++counter;
-    //     if (counter > 10)
-    //         abort();
-    //     damage(FL_DAMAGE_ALL);
-    // }
-
     void MainWindow::set_click_through(bool value)
     {
         if (click_through == value)
@@ -1375,6 +1386,15 @@ namespace mrv
         always_on_top(click_through, true);
 
         setClickThrough(value);
+    }
+
+    void MainWindow::flush()
+    {
+#ifdef __EMSCRIPTEN__
+        App::ui->uiBottomBar->redraw();
+        App::ui->uiDockGroup->redraw();
+#endif
+        return DropWindow::flush();
     }
 
 } // namespace mrv

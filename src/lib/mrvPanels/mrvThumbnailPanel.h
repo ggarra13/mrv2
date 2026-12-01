@@ -10,7 +10,10 @@
 
 #include "mrvPanelWidget.h"
 
-#include <tlTimelineUI/OCIOSDR.h>
+#ifdef TLRENDER_OCIO
+#    include <tlTimelineUI/OCIOSDR.h>
+#endif
+
 #include <tlTimelineUI/ThumbnailSystem.h>
 
 #include <tlCore/Time.h>
@@ -71,7 +74,9 @@ namespace mrv
         protected:
             //! Whether to clear the cache for the thumbnails.
             bool _clearCache = false;
+#ifdef TLRENDER_OCIO
             std::map<Fl_Widget*, timelineui::OCIOCPUProcessor > _ocioProcessors;
+#endif
             std::map<Fl_Widget*, bool > _ocioSDR;
             std::map<Fl_Widget*, timelineui::ThumbnailRequest> thumbnailRequests;
         };

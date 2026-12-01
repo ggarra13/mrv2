@@ -266,6 +266,9 @@ namespace mrv
 #ifdef __APPLE__
         const std::string library = "libndi.dylib";
 #endif
+#ifdef __EMSCRIPTEN__
+        const std::string library = "libndi.so";
+#endif
         std::string libpath = rootpath() + "/lib/";
         std::string fullpath = libpath + library;
         if (!file::isReadable(fullpath))

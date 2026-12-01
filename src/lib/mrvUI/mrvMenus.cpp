@@ -217,9 +217,11 @@ namespace mrv
             menu->add(buf, 0, (Fl_Callback*)open_recent_cb, ui, mode);
         }
 
+#ifndef __EMSCRIPTEN__
         menu->add(
             _("File/Quit"), kQuitProgram.hotkey(), (Fl_Callback*)exit_cb,
             ui, mode);
+#endif
 
         idx = menu->add(
             _("Window/Presentation"), kTogglePresentation.hotkey(),
@@ -493,11 +495,13 @@ namespace mrv
                 hotkey = kToggleNotes.hotkey();
                 callback_function = (Fl_Callback*)notes_panel_cb;
             }
+#ifdef MRV2_NETWORK
             else if (tmp == "WebRTC")
             {
                 hotkey = kToggleWebRTC.hotkey();
                 callback_function = (Fl_Callback*)webrtc_panel_cb;
             }
+#endif
             else if (tmp == "USD")
             {
                 hotkey = kToggleUSD.hotkey();
@@ -1138,7 +1142,11 @@ namespace mrv
             (Fl_Callback*)toggle_playback_cb, ui, FL_MENU_DIVIDER | mode);
 
         // Set In/Out
+#ifdef __EMSCRIPTEN__
+        auto c = ui;
+#else
         TimelineClass* c = ui->uiTimeWindow;
+#endif
 
         mode = FL_MENU_CHATTY | FL_MENU_TOGGLE;
         if (numFiles == 0)
@@ -2111,6 +2119,7 @@ namespace mrv
         }
 #endif
 
+#ifndef __EMSCRIPTEN__
         if (dynamic_cast< DummyClient* >(tcp) == nullptr ||
             panel::webrtcPanel)
         {
@@ -2237,6 +2246,7 @@ namespace mrv
             else
                 item->clear();
         }
+#endif
 
 #ifdef MRV2_PYBIND11
         {

@@ -198,8 +198,6 @@ function wholeSource(url, guard)
         })();
     }).then(function(ab)
     {
-        console.log('[wcworker] ' + url + ': loaded whole, ' +
-                    ab.byteLength + ' bytes');
         return { url: url, buffer: ab, size: ab.byteLength };
     });
 }
@@ -243,9 +241,6 @@ function getSource(url)
                     {
                         return wholeSource(url, false);
                     }
-                    console.log('[wcworker] ' + url + ': ranged reads, ' +
-                        (a[1] ? a[1] + ' bytes' : 'size unknown ' +
-                         '(Content-Range not exposed by the host)'));
                     return {
                         url: url,
                         buffer: null,
@@ -526,7 +521,7 @@ function openAudio(A)
     function fail(e)
     {
         A.error = String(e);
-        console.error('tl::webcodecs:', A.error);
+        console.error('wmrv2::webcodecs:', A.error);
         var v = views(A.ctrl);
         v.i32[10] = 0;
         v.i32[11] = 0;
@@ -658,7 +653,7 @@ function ensureAudio(A, start, count)
                              data.sampleRate !== A.rate))
                         {
                             A.warned = true;
-                            console.warn('tl::webcodecs: the audio decoder gives ' +
+                            console.warn('wmrv2::webcodecs: the audio decoder gives ' +
                                 data.numberOfChannels + ' channels at ' +
                                 data.sampleRate + ' Hz; the track says ' +
                                 A.channels + ' at ' + A.rate);
@@ -681,7 +676,7 @@ function ensureAudio(A, start, count)
                     },
                     error: function(e)
                     {
-                        console.error('tl::webcodecs:', String(e));
+                        console.error('wmrv2::webcodecs:', String(e));
                     }
                 });
             }
@@ -789,7 +784,7 @@ function requestAudio(A, seq)
         respond(A, seq);
     }).catch(function(e)
     {
-        console.error('tl::webcodecs:', String(e));
+        console.error('wmrv2::webcodecs:', String(e));
         var v2 = views(A.ctrl);
         v2.i32[7] = 0;
         v2.f64[4] = -1;
@@ -802,7 +797,7 @@ function open(R)
     function fail(e)
     {
         R.error = String(e);
-        console.error('tl::webcodecs:', R.error);
+        console.error('wmrv2::webcodecs:', R.error);
         var v = views(R.ctrl);
         v.i32[10] = 0;
         v.i32[11] = 0;
@@ -834,7 +829,7 @@ function open(R)
                 }).catch(function(e)
                 {
                     delete R.pending[i];
-                    console.error('tl::webcodecs: fetch:', String(e));
+                    console.error('wmrv2::webcodecs: fetch:', String(e));
                 });
             })(i);
         }
@@ -1037,7 +1032,7 @@ function open(R)
             R.service();
         }).catch(function(e)
         {
-            console.error('tl::webcodecs: convert:', e);
+            console.error('wmrv2::webcodecs: convert:', e);
             frame.close();
             R.pump();
         });

@@ -8,7 +8,13 @@
 #include "mrvCore/mrvBackend.h"
 #include "mrvCore/mrvTimeObject.h"
 
+#ifdef WEBGPU_BACKEND
+#    include "mrvWGPU/mrvWGPUViewport.h"
+#    include "mrvWGPU/mrvTimelineWidget.h"
 
+#    define MyViewport       mrv::webgpu::Viewport
+#    define MyTimelineWidget mrv::webgpu::TimelineWidget
+#endif
 
 #ifdef VULKAN_BACKEND
 #    include "mrvVk/mrvVkViewport.h"
@@ -23,13 +29,5 @@
 #    include "mrvGL/mrvTimelineWidget.h"
 
 #    define MyViewport       mrv::opengl::Viewport
-#    define MyTimelineWidget mrv::opengl::TimelineWidget
-#endif
-
-#ifdef BOTH_BACKEND
-#    include "mrvVk/mrvVkViewport.h"
-#    include "mrvGL/mrvTimelineWidget.h"
-#
-#    define MyViewport       mrv::vulkan::Viewport
 #    define MyTimelineWidget mrv::opengl::TimelineWidget
 #endif

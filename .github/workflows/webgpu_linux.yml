@@ -1,0 +1,124 @@
+name: WebGPU Linux
+
+on:
+  push:
+    branches-ignore:
+      - main
+    tags-ignore:
+      - '**'
+  workflow_dispatch:
+
+jobs:
+  linux-webgpu-build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+          fetch-depth: 1
+          
+      - name: Install ccache
+        run: sudo apt-get update && sudo apt-get install -y ccache
+              
+      - name: Get machine name
+        run: |
+          echo "Machine name: $RUNNER_NAME"
+
+      - name: Update repos
+        run: |
+          sudo add-apt-repository universe -y
+          sudo apt-get update || { echo "apt-get update failed"; exit 1; }
+
+      - name: Install coreutils
+        run: |
+          sudo apt-get install coreutils
+          
+      - name: Install build tools
+        run: |
+          sudo apt-get install autoconf automake
+          
+      - name: Install OpenGL dev
+        run: sudo apt-get install -y xorg-dev libglu1-mesa-dev mesa-common-dev
+
+      - name: Install X11 dev
+        run: sudo apt-get install -y libx11-dev libxcursor-dev libxinerama-dev
+
+      - name: Install ALSA dev
+        run: sudo apt-get install -y libasound2-dev
+
+      - name: Install PulseAudio dev
+        run: sudo apt-get install -y libpulse-dev
+
+      - name: Install Pango dev
+        run: sudo apt-get install -y libpango1.0-dev
+
+      - name: Install ninja-build
+        run: sudo apt-get install -y ninja-build
+        
+      - name: Install Emscripten
+        run: sudo apt-get install -y emscripten
+
+      - name: Setup environment
+        run: mkdir -p ssh
+
+      - name: Decode SSH key
+        run: echo "${{ secrets.SSH_PRIVATE_KEY }}" | base64 -d > ssh/id_rsa
+        shell: bash
+
+      - name: Set permissions on SSH key
+        run: chmod 600 ssh/id_rsa
+        
+      - name: Decode FLTK SSH key
+        run: |
+            mkdir -p ~/.ssh
+            echo "${{ secrets.FLTK_DEPLOY_KEY }}" > ~/.ssh/id_ed25519
+            chmod 600 ~/.ssh/id_ed25519
+            ssh-keyscan github.com >> ~/.ssh/known_hosts
+
+      - name: Add SourceForge to known_hosts
+        shell: bash
+        run: |
+          mkdir -p ~/.ssh
+          ssh-keyscan frs.sourceforge.net >> ~/.ssh/known_hosts
+
+      - name: Set executable permissions
+        run: |
+          chmod +x ./*.sh ./bin/*.sh ./etc/*.sh ./bin/release/*.sh
+
+      - name: List disk space
+        run: |
+          df -k
+
+      - name: Build wmrv2
+        env:
+          INSTALL_CMAKE: OFF
+          BUILD_PYTHON: OFF
+          MRV2_PYFLTK: OFF
+          MRV2_PYBIND11: OFF
+          MRV2_NETWORK: OFF
+          MRV2_PDF: OFF
+          MRV2_VK: OFF
+          TLRENDER_AUDIO: ON
+          TLRENDER_AV1: OFF
+          TLRENDER_EXR: OFF
+          TLRENDER_FFMPEG: ON
+          TLRENDER_FFMPEG_MINIMAL: ON
+          TLRENDER_HAP: OFF
+          TLRENDER_JPEG: OFF
+          TLRENDER_NDI: OFF
+          TLRENDER_NET: OFF
+          TLRENDER_OAPV: OFF
+          TLRENDER_OPENJPH: OFF
+          TLRENDER_RAW: OFF
+          TLRENDER_SGI: OFF
+          TLRENDER_STB: OFF
+          TLRENDER_SVG: OFF
+          TLRENDER_SVTAV1: OFF
+          TLRENDER_TIFF: OFF
+          TLRENDER_USD: OFF
+          TLRENDER_VPX: OFF
+          TLRENDER_YASM: OFF
+
+        run: |
+          ./etc/runme_nolog.sh

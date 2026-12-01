@@ -35,11 +35,15 @@ namespace mrv
             H = (labelsize() - 3) & -2;
         int X = x() + w() - H - Fl::box_dx(box()) - Fl::box_dw(box()) - 1;
         int Y = y() + (h() - H) / 2;
+#ifdef __EMSCRIPTEN__
+            color(Fl_Color(fl_rgb_color(75, 75, 75)));
+#else
         if (Preferences::schemes.name == "Black" ||
             Preferences::schemes.name == "Dark Grey")
             color(Fl_Color(fl_rgb_color(75, 75, 75)));
         else
             color(Fl_Color(fl_rgb_color(140, 140, 140)));
+#endif
         if (pressed_menu_button_ == this)
             draw_box(fl_down(box()), color());
         else

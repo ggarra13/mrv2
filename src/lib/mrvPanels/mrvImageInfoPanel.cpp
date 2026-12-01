@@ -358,7 +358,7 @@ namespace mrv
 
             _r->activeObserver = observer::
                 ListObserver<std::shared_ptr<FilesModelItem> >::create(
-                    ui->app->filesModel()->observeActive(),
+                    App::app->filesModel()->observeActive(),
                     [this](const std::vector< std::shared_ptr<FilesModelItem> >&
                                value)
                     {
@@ -632,7 +632,11 @@ namespace mrv
         {
             double f = w->value();
             ViewerUI* ui = App::ui;
+#ifdef __EMSCRIPTEN__
+            auto c = ui;
+#else
             TimelineClass* c = ui->uiTimeWindow;
+#endif
             c->uiStartFrame->value(f);
             c->uiStartFrame->do_callback();
         }
@@ -641,7 +645,11 @@ namespace mrv
         {
             double f = w->value();
             ViewerUI* ui = App::ui;
+#ifdef __EMSCRIPTEN__
+            auto c = ui;
+#else
             TimelineClass* c = ui->uiTimeWindow;
+#endif
             c->uiEndFrame->value(f);
             c->uiEndFrame->do_callback();
         }
@@ -650,7 +658,11 @@ namespace mrv
         {
             double f = w->value();
             ViewerUI* ui = App::ui;
+#ifdef __EMSCRIPTEN__
+            auto c = ui;
+#else
             TimelineClass* c = ui->uiTimeWindow;
+#endif
             c->uiFPS->value(f);
             auto player = ui->uiView->getTimelinePlayer();
             player->setSpeed(f);

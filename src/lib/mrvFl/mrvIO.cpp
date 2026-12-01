@@ -13,7 +13,9 @@
 
 #include "mrvFl/mrvIO.h"
 
-#include "mrvFLU/Flu_File_Chooser.h"
+#ifndef __EMSCRIPTEN__
+#    include "mrvFLU/Flu_File_Chooser.h"
+#endif
 
 #include "mrvApp/mrvApp.h"
 
@@ -69,6 +71,7 @@ namespace mrv
 
         void logbuffer::open_file()
         {
+#ifndef __EMSCRIPTEN__
             if (out.is_open())
                 return;
 
@@ -77,6 +80,7 @@ namespace mrv
             {
                 std::cerr << tmppath() + "/mrv2.debug.log failed!" << std::endl;
             }
+#endif
         }
 
         void logbuffer::open_ffmpeg_log_panel()
@@ -149,8 +153,10 @@ namespace mrv
 
         void errorbuffer::print(const char* c)
         {
+#ifndef __EMSCRIPTEN__
             if (Flu_File_Chooser::window)
                 return;
+#endif
 
             if (oldMsg == c)
                 return;
@@ -177,8 +183,10 @@ namespace mrv
 
         void warnbuffer::print(const char* c)
         {
+#ifndef __EMSCRIPTEN__
             if (Flu_File_Chooser::window)
                 return;
+#endif
 
             if (oldMsg == c)
                 return;

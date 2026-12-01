@@ -67,6 +67,7 @@ namespace py = pybind11;
 #include <tlTimeline/Util.h>
 
 #include <tlIO/System.h>
+#include <tlIO/WebCodecs.h>
 
 #include <tlCore/StringFormat.h>
 #include <tlCore/AudioSystem.h>
@@ -798,6 +799,10 @@ namespace mrv
         {
             ui->uiMain->show();
             ui->uiMain->wait_for_expose();
+#ifdef __EMSCRIPTEN__
+            Fl::check();
+            webcodecs::setContext(ui->uiView->webgpu_context());
+#endif
         }
 
 #ifndef __EMSCRIPTEN__
@@ -1973,6 +1978,9 @@ namespace mrv
     {
         TLRENDER_P();
         io::Options out;
+
+        // \@bug: sometimes decodes black frames.
+        //out["WebCodecs/Textures"] = "1";
 
         out["SequenceIO/ThreadCount"] = string::Format("{0}").arg(
             p.settings->getValue<int>("SequenceIO/ThreadCount"));
