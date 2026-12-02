@@ -6,6 +6,11 @@ ChangeLog
 
 - UI/Tablet/Wayland:  Scrubbing now properly continues from the last point the pen was lifted instead of resetting to an absolute position in the timeline.
 
+Libraries
+---------
+
+- OpenEXR 3.5.5
+- OpenJPH 0.33.0
 
 
 v1.8.7
