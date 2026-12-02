@@ -1149,8 +1149,9 @@ namespace mrv
                     return 1;
                 case FL_LEAVE:
                 case FL_UNFOCUS:
-                    set_cursor(FL_CURSOR_ARROW);
+                    set_cursor(FL_CURSOR_DEFAULT);
                     return 1;
+                case Fl::Pen::HOVER:
                 case FL_MOVE:
                 {
                     p.mousePos = _getFocus();
@@ -1250,6 +1251,7 @@ namespace mrv
             case FL_FOCUS:
                 return 1;
             case Fl::Pen::ENTER:
+                p.lastCursor = FL_CURSOR_NONE;
                 p.lastEvent = 0;
                 _updateCursor();
                 _updatePixelBar();
@@ -1272,7 +1274,29 @@ namespace mrv
 #else
                 p.pressure = 1.F;
 #endif
+#ifdef VULKAN_BACKEND
+                if (p.multilineText)
+                {
+                    const math::Vector2i pos = _getRaster();
+                    auto widget = p.multilineText->box.min;
+                    if (pos.x >= widget.x && pos.x <= widget.x + 15 &&
+                        pos.y >= widget.y && pos.y <= widget.y + 15)
+                    {
+                        return acceptMultilineInput();
+                    }
+                    else
+                    {
+                        if (math::contains(p.multilineText->box, pos))
+                        {
+                            int ret = p.multilineText->handle_mouse_click(event, pos);
+                            redrawWindows();
+                            return 1;
+                        }
+                    }
+                }
+#endif
                 p.mousePos = _getFocus();
+                p.mousePress = p.mousePos;
                 ret = _handlePushLeftMouseButton();
                 _updatePixelBar();
                 return ret;
@@ -1326,10 +1350,12 @@ namespace mrv
                 return 1;
                 break;
             }
+            case FL_UNFOCUS:
+            case Fl::Pen::LEAVE:
             case FL_LEAVE:
             {
                 p.lastEvent = 0;
-                p.lastCursor = FL_CURSOR_ARROW;
+                p.lastCursor = FL_CURSOR_NONE;
 
                 const float NaN = std::numeric_limits<float>::quiet_NaN();
                 image::Color4f rgba(NaN, NaN, NaN, NaN);
@@ -1341,9 +1367,6 @@ namespace mrv
                 return 1;
                 break;
             }
-            case FL_UNFOCUS:
-                return 1;
-                break;
             case FL_PUSH:
             {
                 p.eraserActive = false;
@@ -1420,6 +1443,8 @@ namespace mrv
             case Fl::Pen::HOVER:
             case FL_MOVE:
             {
+                p.lastCursor = FL_CURSOR_NONE;
+                _updateCursor();
                 updateCoords();
                 // If we are drawing or erasing, draw the cursor
                 if (p.actionMode != ActionMode::kScrub &&
@@ -1524,14 +1549,13 @@ namespace mrv
                 {
                     p.presentationTime = std::chrono::high_resolution_clock::now();
                 }
-                _updateCursor();
                 _updatePixelBar();
                 return 1;
             }
-            case Fl::Pen::OUT_OF_RANGE:
             case Fl::Pen::LIFT:
             case FL_RELEASE:
             {
+                p.lastCursor = FL_CURSOR_NONE;
                 _updateCursor();
                 p.eraserActive = false;
 

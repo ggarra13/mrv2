@@ -1,3 +1,13 @@
+v1.8.8
+======
+
+ChangeLog
+---------
+
+- UI/Tablet/Wayland:  Scrubbing now properly continues from the last point the pen was lifted instead of resetting to an absolute position in the timeline.
+
+
+
 v1.8.7
 ======
 
