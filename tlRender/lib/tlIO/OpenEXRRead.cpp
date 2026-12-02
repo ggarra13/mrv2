@@ -22,10 +22,14 @@
 #include <ImathVec.h>
 using namespace Imath;
 
+#include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstring>
 #include <limits>
+#include <memory>
 #include <sstream>
+#include <vector>
 
 namespace tl
 {
@@ -216,28 +220,44 @@ namespace tl
                     return Yw;
                 }
 
-                // Function to convert an interleaved Y, RY, BY (YC) image to
-                // RGB.
-                template <typename T>
-                void ycToRgb(T* image, int numChannels, int width, int height)
+                // Floor division: OpenEXR addresses sub-sampled channels
+                // with divp().
+                static int floorDiv(int a, int b)
                 {
-                    // Compute luminance coefficients
-                    Imath::V3f yw = computeLuminanceCoefficients();
+                    return a >= 0 ? a / b : -((-a + b - 1) / b);
+                }
 
-                    for (int i = 0; i < width * height; ++i)
+                static bool isChroma(const std::string& name)
+                {
+                    return name == "RY" || name == "BY";
+                }
+
+                static bool hasChroma(const Layer& layer)
+                {
+                    for (const auto& c : layer.channels)
                     {
-                        T Y = image[i * numChannels + 0];
-                        T RY = image[i * numChannels + 1];
-                        T BY = image[i * numChannels + 2];
+                        if (isChroma(c.name))
+                            return true;
+                    }
+                    return false;
+                }
 
-                        T R = (RY + 1.0) * Y;
-                        T B = (BY + 1.0) * Y;
-                        T G = (Y - R * yw[0] - B * yw[2]) / yw[1];
-
-                        // Store in the RGB image buffer
-                        image[i * numChannels + 0] = R;
-                        image[i * numChannels + 1] = G;
-                        image[i * numChannels + 2] = B;
+                // Convert an interleaved Y, RY, BY (YC) image to RGB in
+                // place.
+                template <typename T>
+                void ycToRgb(T* image, size_t numChannels, size_t pixels)
+                {
+                    const Imath::V3f yw = computeLuminanceCoefficients();
+                    const float invGw = 1.F / yw[1];
+                    for (size_t i = 0; i < pixels; ++i, image += numChannels)
+                    {
+                        const float Y = image[0];
+                        const float R = (static_cast<float>(image[1]) + 1.F) * Y;
+                        const float B = (static_cast<float>(image[2]) + 1.F) * Y;
+                        const float G = (Y - R * yw[0] - B * yw[2]) * invGw;
+                        image[0] = R;
+                        image[1] = G;
+                        image[2] = B;
                     }
                 }
 
@@ -268,7 +288,6 @@ namespace tl
                     _dataWindow = fromImath(header.dataWindow());
                     _intersectedWindow = math::intersect(_displayWindow,
                                                          _dataWindow);
-                    _fast = _displayWindow == _dataWindow;
 
                     std::string compressionName;
                     const Imf::Compression compression = header.compression();
@@ -343,34 +362,16 @@ namespace tl
                     std::vector<Layer> layers =
                         getLayers(header.channels(), _channelGrouping);
                     // NOTE: The video info vector is indexed by layer, not
-                    // by part number -- a single part can contain several
-                    // layers (or, more rarely, none), so partNumber and the
-                    // video index diverge as soon as there is more than one
-                    // part. Indexing with partNumber here previously wrote
-                    // the per-part compression info into the wrong slot (or
-                    // past the end of the vector for files with more parts
-                    // than layers), corrupting earlier parts' info or
-                    // causing undefined behavior. Each newly-added video
-                    // entry for this part is updated instead.
+                    // by part number (a part can hold several layers, or
+                    // none). Only the entries added for this part are
+                    // filled in below.
                     size_t offset = _info.video.size();
                     _info.video.resize(offset + layers.size());
-                    _info.video[part].compression = compressionName;
-                    _info.video[part].compressionNumScanlines =
-                        compressionNumScanlines;
-                    _info.video[part].isLossyCompression =
-                        isLossyCompression;
-                    _info.video[part].isValidDeepCompression =
-                        isValidDeepCompression;
                     for (size_t i = 0; i < layers.size(); ++i)
                     {
                         layers[i].partNumber = part;
                         const auto& layer = layers[i];
                         _layers.push_back(layer);
-                        const math::Vector2i sampling(
-                            layer.channels[0].sampling.x,
-                            layer.channels[0].sampling.y);
-                        if (sampling.x != 1 || sampling.y != 1)
-                            _fast = false;
                         auto& info = _info.video[offset + i];
                         info.compression = compressionName;
                         info.compressionNumScanlines =
@@ -418,6 +419,12 @@ namespace tl
                     }
                 }
 
+                void setLevelTags(const Imf::TiledInputPart& part)
+                {
+                    _info.tags["numXLevels"] = std::to_string(part.numXLevels());
+                    _info.tags["numYLevels"] = std::to_string(part.numYLevels());
+                }
+
                 void readMipmap()
                 {
                     int numXLevels = _t_part->numXLevels();
@@ -453,6 +460,8 @@ namespace tl
                     _xLevel(xLevel),
                     _yLevel(yLevel)
                 {
+                    _fileName = fileName;
+
                     // Open the file.
                     if (memory)
                     {
@@ -466,8 +475,8 @@ namespace tl
 
                     _f.reset(new Imf::MultiPartInputFile(*_s));
 
-                    int partsCount = _f->parts();
-                    if (!_f || partsCount == 0)
+                    const int partsCount = _f->parts();
+                    if (partsCount == 0)
                     {
                         return;
                     }
@@ -486,19 +495,7 @@ namespace tl
                             // Create a TiledInputPart for reading.
                             _t_part.reset(new Imf::TiledInputPart(*_f, 0));
 
-                            int numXLevels = _t_part->numXLevels();
-                            int numYLevels = _t_part->numYLevels();
-
-                            {
-                                std::stringstream ss;
-                                ss << numXLevels;
-                                _info.tags["numXLevels"] = ss.str();
-                            }
-                            {
-                                std::stringstream ss;
-                                ss << numYLevels;
-                                _info.tags["numYLevels"] = ss.str();
-                            }
+                            setLevelTags(*_t_part);
                             readMipmap();
                         }
                     }
@@ -511,26 +508,11 @@ namespace tl
                             parseHeader(header, part);
 
                             // Check for tiling and get counts for base level reads ---
-                            if (header.hasTileDescription())
+                            // Only part 0 provides the level tags.
+                            if (part == 0 && header.hasTileDescription())
                             {
-                                // Temporarily create TiledInputPart just for querying metadata
                                 Imf::TiledInputPart tempPart(*_f, part);
-                                int numXLevels = tempPart.numXLevels();
-                                int numYLevels = tempPart.numYLevels();
-
-                                if (part == 0)
-                                {
-                                    {
-                                        std::stringstream ss;
-                                        ss << numXLevels;
-                                        _info.tags["numXLevels"] = ss.str();
-                                    }
-                                    {
-                                        std::stringstream ss;
-                                        ss << numYLevels;
-                                        _info.tags["numYLevels"] = ss.str();
-                                    }
-                                }
+                                setLevelTags(tempPart);
                             }
                         }
                     }
@@ -541,460 +523,274 @@ namespace tl
                         return _info;
                     }
 
-                // Function to upscale RY and BY channels in an interleaved Y,
-                // RY, BY image
-                template < typename T >
+                // Upscale the packed (half resolution, top-left aligned) RY or
+                // BY channel of an interleaved image to full resolution.
+                template <typename T>
                 void upscaleRYBY(
-                    T* image, int channel, int numChannels, int width,
+                    T* image, size_t channel, size_t numChannels, int width,
                     int height)
                 {
-                    int srcWidth = width / 2;
-                    int srcHeight = height / 2;
+                    const int srcWidth = width / 2;
+                    const int srcHeight = height / 2;
+                    if (srcWidth < 1 || srcHeight < 1)
+                        return;
 
-                    // Allocate memory for temporary upscaled RY and BY channels
-                    T* upscaled = new T[width * height];
+                    // The horizontal taps are the same for every row.
+                    std::vector<int> x0(width), x1(width);
+                    std::vector<float> wx1(width);
+                    for (int x = 0; x < width; ++x)
+                    {
+                        const float srcX = std::max(
+                            (x + 0.5F) * srcWidth / static_cast<float>(width) -
+                                0.5F,
+                            0.F);
+                        x0[x] = static_cast<int>(srcX);
+                        x1[x] = std::min(x0[x] + 1, srcWidth - 1);
+                        wx1[x] = srcX - x0[x];
+                    }
 
+                    // The result needs its own buffer: the source samples
+                    // live in the top-left quarter that is overwritten.
+                    std::vector<T> upscaled(static_cast<size_t>(width) * height);
                     for (int y = 0; y < height; ++y)
                     {
+                        const float srcY = std::max(
+                            (y + 0.5F) * srcHeight / static_cast<float>(height) -
+                                0.5F,
+                            0.F);
+                        const int y0 = static_cast<int>(srcY);
+                        const int y1 = std::min(y0 + 1, srcHeight - 1);
+                        const float wy1 = srcY - y0;
+                        const float wy0 = 1.F - wy1;
+                        const T* row0 =
+                            image + static_cast<size_t>(y0) * width * numChannels +
+                            channel;
+                        const T* row1 =
+                            image + static_cast<size_t>(y1) * width * numChannels +
+                            channel;
+                        T* dst = upscaled.data() + static_cast<size_t>(y) * width;
                         for (int x = 0; x < width; ++x)
                         {
-                            // Compute source coordinates
-                            float srcX = (x + 0.5f) * srcWidth /
-                                             static_cast<float>(width) -
-                                         0.5f;
-                            float srcY = (y + 0.5f) * srcHeight /
-                                             static_cast<float>(height) -
-                                         0.5f;
-
-                            // Integer pixel indices
-                            int x0 = static_cast<int>(srcX);
-                            int y0 = static_cast<int>(srcY);
-                            int x1 = std::min(x0 + 1, srcWidth - 1);
-                            int y1 = std::min(y0 + 1, srcHeight - 1);
-
-                            // Compute bilinear interpolation weights
-                            float wx1 = srcX - x0;
-                            float wx0 = 1.0f - wx1;
-                            float wy1 = srcY - y0;
-                            float wy0 = 1.0f - wy1;
-
-                            int srcIdx00 =
-                                (y0 * width + x0) * numChannels + channel;
-                            int srcIdx10 =
-                                (y0 * width + x1) * numChannels + channel;
-                            int srcIdx01 =
-                                (y1 * width + x0) * numChannels + channel;
-                            int srcIdx11 =
-                                (y1 * width + x1) * numChannels + channel;
-
-                            // Read original values
-                            float val00 = image[srcIdx00];
-                            float val10 = image[srcIdx10];
-                            float val01 = image[srcIdx01];
-                            float val11 = image[srcIdx11];
-
-                            // Perform bilinear interpolation
-                            float interpolated =
-                                wx0 * wy0 * val00 + wx1 * wy0 * val10 +
-                                wx0 * wy1 * val01 + wx1 * wy1 * val11;
-
-                            // Store in the temporary buffer
-                            upscaled[(y * width + x)] = interpolated;
+                            const float w1 = wx1[x];
+                            const float w0 = 1.F - w1;
+                            const size_t i0 = static_cast<size_t>(x0[x]) * numChannels;
+                            const size_t i1 = static_cast<size_t>(x1[x]) * numChannels;
+                            dst[x] = wy0 * (w0 * static_cast<float>(row0[i0]) +
+                                            w1 * static_cast<float>(row0[i1])) +
+                                     wy1 * (w0 * static_cast<float>(row1[i0]) +
+                                            w1 * static_cast<float>(row1[i1]));
                         }
                     }
 
-                    // Copy back the upscaled RY and BY values into the
-                    // interleaved image
-                    for (int y = 0; y < height; ++y)
-                    {
-                        for (int x = 0; x < width; ++x)
-                        {
-                            image[(y * width + x) * numChannels + channel] =
-                                upscaled[(y * width + x)];
-                        }
-                    }
-
-                    delete[] upscaled;
+                    T* dst = image + channel;
+                    for (size_t i = 0; i < upscaled.size(); ++i)
+                        dst[i * numChannels] = upscaled[i];
                 }
 
-                void applyChromaticities(
-                    std::shared_ptr<image::Image> inout,
-                    const image::Info& info, const int minX, const int maxX,
-                    const int minY, const int maxY)
+                template <typename T>
+                void convertYCT(
+                    T* image, size_t numChannels, const Layer& layer, int width,
+                    int height)
                 {
+                    for (size_t c = 0; c < layer.channels.size(); ++c)
+                    {
+                        const Channel& channel = layer.channels[c];
+                        if (isChroma(channel.name) && channel.sampling.x == 2 &&
+                            channel.sampling.y == 2)
+                        {
+                            upscaleRYBY(image, c, numChannels, width, height);
+                        }
+                    }
+                    ycToRgb(image, numChannels, static_cast<size_t>(width) * height);
+                }
+
+                // Convert a Y, RY, BY layer that was read into an image of the
+                // given size to RGB.
+                void convertYC(
+                    uint8_t* data, const image::Info& info, const Layer& layer,
+                    int width, int height)
+                {
+                    const size_t n = image::getChannelCount(info.pixelType);
                     switch (info.pixelType)
                     {
-                    case image::PixelType::L_F16:
-                    case image::PixelType::L_F32:
-                    case image::PixelType::LA_F16:
-                    case image::PixelType::LA_F32:
-                        return;
+                    case image::PixelType::RGB_F16:
+                    case image::PixelType::RGBA_F16:
+                        convertYCT(
+                            reinterpret_cast<half*>(data), n, layer, width, height);
+                        break;
+                    case image::PixelType::RGB_F32:
+                    case image::PixelType::RGBA_F32:
+                        convertYCT(
+                            reinterpret_cast<float*>(data), n, layer, width, height);
+                        break;
                     default:
                         break;
                     }
+                }
 
-                    const size_t channels =
-                        image::getChannelCount(info.pixelType);
-                    const size_t channelByteCount =
-                        image::getBitDepth(info.pixelType) / 8;
-                    const size_t cb = channels * channelByteCount;
-
-                    uint8_t* p = inout->getData();
-
-                    Imf::Chromaticities rec709;
-                    Imath::M44f M =
-                        RGBtoXYZ(_chromaticities, 1) * XYZtoRGB(rec709, 1);
-                    Imath::V3f in;
-                    Imath::V3f out;
-                    for (int y = minY; y <= maxY; ++y)
+                template <typename T>
+                static void transformRGB(
+                    T* p, size_t pixels, size_t numChannels, const Imath::M44f& M)
+                {
+                    for (size_t i = 0; i < pixels; ++i, p += numChannels)
                     {
-                        for (int x = minX; x <= maxX; ++x)
-                        {
-                            switch (info.pixelType)
-                            {
-                            case image::PixelType::RGB_F16:
-                            case image::PixelType::RGBA_F16:
-                            {
-                                half* values = reinterpret_cast<half*>(p);
-                                in =
-                                    Imath::V3f(values[0], values[1], values[2]);
-                                out = in * M;
-                                values[0] = out[0];
-                                values[1] = out[1];
-                                values[2] = out[2];
-                                break;
-                            }
-                            case image::PixelType::RGB_F32:
-                            case image::PixelType::RGBA_F32:
-                            {
-                                Imath::V3f* values =
-                                    reinterpret_cast<Imath::V3f*>(p);
-                                in = *values;
-                                out = in * M;
-                                in[0] = out[0];
-                                in[1] = out[1];
-                                in[2] = out[2];
-                                break;
-                            }
-                            default:
-                                break;
-                            }
-                            p += cb;
-                        }
+                        const Imath::V3f out =
+                            Imath::V3f(
+                                static_cast<float>(p[0]), static_cast<float>(p[1]),
+                                static_cast<float>(p[2])) *
+                            M;
+                        p[0] = out[0];
+                        p[1] = out[1];
+                        p[2] = out[2];
                     }
                 }
 
-                bool readTiled(
-                    io::VideoData& out, const int layer, const int minX,
-                    const int maxX, const int minY, const int maxY,
-                    Imf::TiledInputPart& tiledInputPart)
+                // Convert the whole image from the file's primaries to
+                // Rec. 709. Pixels outside the file's data are zero, which
+                // the transform leaves alone.
+                void applyChromaticities(uint8_t* data, const image::Info& info)
                 {
-                    Imf::Header header = tiledInputPart.header();
-
-                    if (_xLevel > 0 || _yLevel > 0)
+                    const Imf::Chromaticities rec709;
+                    const Imath::M44f M =
+                        RGBtoXYZ(_chromaticities, 1) * XYZtoRGB(rec709, 1);
+                    const size_t pixels =
+                        static_cast<size_t>(info.size.w) * info.size.h;
+                    switch (info.pixelType)
                     {
-                        header.dataWindow() =
-                            tiledInputPart.dataWindowForLevel(_xLevel, _yLevel);
-                        header.displayWindow() = header.dataWindow();
-                        parseHeader(header);
+                    case image::PixelType::RGB_F16:
+                        transformRGB(reinterpret_cast<half*>(data), pixels, 3, M);
+                        break;
+                    case image::PixelType::RGBA_F16:
+                        transformRGB(reinterpret_cast<half*>(data), pixels, 4, M);
+                        break;
+                    case image::PixelType::RGB_F32:
+                        transformRGB(reinterpret_cast<float*>(data), pixels, 3, M);
+                        break;
+                    case image::PixelType::RGBA_F32:
+                        transformRGB(reinterpret_cast<float*>(data), pixels, 4, M);
+                        break;
+                    default:
+                        break;
                     }
+                }
 
-                    Imf::LineOrder lineOrder = header.lineOrder();
-
-                    const image::Info& imageInfo = _info.video[layer];
-
-                    image::Info vulkanInfo = imageInfo;
-
-#ifdef VULKAN_BACKEND
-                    float fakeA = 1.F;
-                    if (!_useRGBOnly)
-                    {
-                        if (vulkanInfo.pixelType == image::PixelType::RGB_F16)
-                            vulkanInfo.pixelType = image::PixelType::RGBA_F16;
-                        else if (vulkanInfo.pixelType == image::PixelType::RGB_F32)
-                            vulkanInfo.pixelType = image::PixelType::RGBA_F32;
-                        else if (vulkanInfo.pixelType == image::PixelType::RGB_U32)
-                        {
-                            fakeA = std::numeric_limits<uint32_t>::max();
-                            vulkanInfo.pixelType = image::PixelType::RGBA_U32;
-                        }
-                    }
-#endif
-                    out.image = image::Image::create(vulkanInfo);
-
-                    const size_t vulkanChannels = image::getChannelCount(vulkanInfo.pixelType);
-                    const size_t channels =
-                        image::getChannelCount(imageInfo.pixelType);
-                    const size_t channelByteCount =
-                        image::getBitDepth(imageInfo.pixelType) / 8;
-                    const size_t cb = vulkanChannels * channelByteCount;
-
-                    bool YBYRY = false;
-                    bool needTemp = !_ignoreDisplayWindow && (_displayWindow != _dataWindow);
-
-                    std::shared_ptr<image::Image> tempImage;
-                    size_t tempScb = 0;
-                    math::Box2i tempDataWindow;
-                    image::Info tempInfo;
-
-                    uint8_t* basePtr = nullptr;
-                    size_t scb = 0;
-                    char* sliceBase = nullptr;
-
-                    if (needTemp)
-                    {
-                        tempDataWindow = _dataWindow;
-                        tempInfo = vulkanInfo;
-                        tempInfo.size.w = _dataWindow.w();
-                        tempInfo.size.h = _dataWindow.h();
-                        tempImage = image::Image::create(tempInfo);
-                        tempScb = tempInfo.size.w * cb;
-
-                        basePtr = tempImage->getData();
-                        scb = tempScb;
-                        sliceBase = reinterpret_cast<char*>(basePtr) -
-                                    (_dataWindow.min.y * scb) -
-                                    (_dataWindow.min.x * cb);
-                    }
-                    else
-                    {
-                        basePtr = out.image->getData();
-                        scb = imageInfo.size.w * cb;
-                        sliceBase = reinterpret_cast<char*>(basePtr) -
-                                    (minY * scb) -
-                                    (minX * cb);
-                    }
-
-                    Imf::FrameBuffer frameBuffer;
-                    for (size_t c = 0; c < channels; ++c)
-                    {
-                        const std::string& name =
-                            _layers[layer].channels[c].name;
-                        const math::Vector2i& sampling =
-                            _layers[layer].channels[c].sampling;
-
-                        if (name == "RY" || name == "BY")
-                            YBYRY = true;
-
-                        frameBuffer.insert(
-                            name.c_str(),
-                            Imf::Slice(
-                                _layers[layer].channels[c].pixelType,
-                                sliceBase + (c * channelByteCount),
-                                cb, scb, sampling.x, sampling.y, 0.F));
-                    }
+                // With the Vulkan backend RGB images are padded to RGBA so
+                // they can be tightly packed. Returns true when a constant
+                // alpha channel must be synthesized while reading.
+                bool padToRGBA(
+                    [[maybe_unused]] image::Info& info,
+                    [[maybe_unused]] float& fakeA) const
+                {
 #ifdef VULKAN_BACKEND
                     if (!_useRGBOnly)
                     {
-                        if (channels == 3)
-                        {
-                            frameBuffer.insert(
-                                "fakeA",
-                                Imf::Slice(
-                                    _layers[layer].channels[0].pixelType,
-                                    sliceBase + (3 * channelByteCount),
-                                    cb, scb, 1, 1, fakeA));
-                        }
-                    }
-#endif
-                    tiledInputPart.setFrameBuffer(frameBuffer);
-
-                    int tx = tiledInputPart.numXTiles(_xLevel);
-                    int ty = tiledInputPart.numYTiles(_yLevel);
-
-                    // Read tiles in order for most efficiency.
-                    if (lineOrder == Imf::INCREASING_Y)
-                    {
-                        for (int y = 0; y < ty; ++y)
-                            for (int x = 0; x < tx; ++x)
-                                tiledInputPart.readTile(x, y, _xLevel, _yLevel);
-                    }
-                    else
-                    {
-                        for (int y = ty - 1; y >= 0; --y)
-                            for (int x = 0; x < tx; ++x)
-                                tiledInputPart.readTile(x, y, _xLevel, _yLevel);
-                    }
-
-                    if (needTemp)
-                    {
-                        if (YBYRY)
-                        {
-                            uint8_t* tempPtr = tempImage->getData();
-                            int tempWidth = tempInfo.size.w;
-                            int tempHeight = tempInfo.size.h;
-
-                            for (int c = 0; c < channels; ++c)
-                            {
-                                const std::string& name =
-                                    _layers[layer].channels[c].name;
-                                const math::Vector2i& sampling =
-                                    _layers[layer].channels[c].sampling;
-
-                                if ((name == "RY" || name == "BY") &&
-                                    sampling.x == 2 && sampling.y == 2)
-                                {
-                                    switch (tempInfo.pixelType)
-                                    {
-                                    case image::PixelType::RGB_F16:
-                                    case image::PixelType::RGBA_F16:
-                                    {
-                                        half* src =
-                                            reinterpret_cast<half*>(tempPtr);
-                                        upscaleRYBY(
-                                            src, c, channels, tempWidth,
-                                            tempHeight);
-                                        break;
-                                    }
-                                    case image::PixelType::RGB_F32:
-                                    case image::PixelType::RGBA_F32:
-                                    {
-                                        float* src =
-                                            reinterpret_cast<float*>(tempPtr);
-                                        upscaleRYBY(
-                                            src, c, channels, tempWidth,
-                                            tempHeight);
-                                        break;
-                                    }
-                                    default:
-                                        break;
-                                    }
-                                }
-                            }
-
-                            switch (tempInfo.pixelType)
-                            {
-                            case image::PixelType::RGB_F16:
-                            case image::PixelType::RGBA_F16:
-                            {
-                                half* src = reinterpret_cast<half*>(tempPtr);
-                                ycToRgb(src, channels, tempWidth, tempHeight);
-                                break;
-                            }
-                            case image::PixelType::RGB_F32:
-                            case image::PixelType::RGBA_F32:
-                            {
-                                float* src = reinterpret_cast<float*>(tempPtr);
-                                ycToRgb(src, channels, tempWidth, tempHeight);
-                                break;
-                            }
-                            default:
-                                break;
-                            }
-                        }
-
-                        // Copy intersection from temp to out.image, zero the rest
-                        uint8_t* outPtr = out.image->getData();
-                        size_t outScb = imageInfo.size.w * cb;
-                        int outHeight = imageInfo.size.h;
-
-                        int dispMinX = _displayWindow.min.x;
-                        int dispMinY = _displayWindow.min.y;
-                        int dataMinX = _dataWindow.min.x;
-                        int dataMinY = _dataWindow.min.y;
-                        int interMinX = _intersectedWindow.min.x;
-                        int interMinY = _intersectedWindow.min.y;
-                        int interMaxX = _intersectedWindow.max.x;
-                        int interMaxY = _intersectedWindow.max.y;
-
-                        for (int outY = 0; outY < outHeight; ++outY)
-                        {
-                            int y = dispMinY + outY;
-                            uint8_t* linePtr = outPtr + outY * outScb;
-
-                            if (y < interMinY || y > interMaxY)
-                            {
-                                std::memset(linePtr, 0, outScb);
-                                continue;
-                            }
-
-                            // Zero left
-                            int leftZeroW = interMinX - dispMinX;
-                            size_t leftZeroSize = leftZeroW * cb;
-                            std::memset(linePtr, 0, leftZeroSize);
-
-                            // Copy intersection
-                            int copyW = _intersectedWindow.w();
-                            size_t copySize = copyW * cb;
-                            uint8_t* copyTo = linePtr + leftZeroSize;
-
-                            int tempOffX = interMinX - dataMinX;
-                            int tempOffY = y - dataMinY;
-                            uint8_t* copyFrom = tempImage->getData() + tempOffY * tempScb + tempOffX * cb;
-                            std::memcpy(copyTo, copyFrom, copySize);
-
-                            // Zero right
-                            uint8_t* rightPtr = copyTo + copySize;
-                            std::memset(rightPtr, 0, (linePtr + outScb) - rightPtr);
-                        }
-                    }
-                    else if (YBYRY)
-                    {
-                        // Existing YBYRY handling on out.image
-                        uint8_t* origPtr = out.image->getData();
-                        int dstWidth = maxX - minX + 1;
-                        int dstHeight = maxY - minY + 1;
-
-                        for (int c = 0; c < channels; ++c)
-                        {
-                            const std::string& name =
-                                _layers[layer].channels[c].name;
-                            const math::Vector2i& sampling =
-                                _layers[layer].channels[c].sampling;
-
-                            if ((name == "RY" || name == "BY") &&
-                                sampling.x == 2 && sampling.y == 2)
-                            {
-
-                                switch (imageInfo.pixelType)
-                                {
-                                case image::PixelType::RGB_F16:
-                                case image::PixelType::RGBA_F16:
-                                {
-                                    half* src =
-                                        reinterpret_cast<half*>(origPtr);
-                                    upscaleRYBY(
-                                        src, c, channels, dstWidth,
-                                        dstHeight);
-                                    break;
-                                }
-                                case image::PixelType::RGB_F32:
-                                case image::PixelType::RGBA_F32:
-                                {
-                                    float* src =
-                                        reinterpret_cast<float*>(origPtr);
-                                    upscaleRYBY(
-                                        src, c, channels, dstWidth,
-                                        dstHeight);
-                                    break;
-                                }
-                                default:
-                                    break;
-                                }
-                            }
-                        }
-
-                        switch (vulkanInfo.pixelType)
+                        switch (info.pixelType)
                         {
                         case image::PixelType::RGB_F16:
-                        case image::PixelType::RGBA_F16:
-                        {
-                            half* src = reinterpret_cast<half*>(origPtr);
-                            ycToRgb(src, channels, dstWidth, dstHeight);
-                            break;
-                        }
+                            info.pixelType = image::PixelType::RGBA_F16;
+                            return true;
                         case image::PixelType::RGB_F32:
-                        case image::PixelType::RGBA_F32:
-                        {
-                            float* src = reinterpret_cast<float*>(origPtr);
-                            ycToRgb(src, channels, dstWidth, dstHeight);
-                            break;
-                        }
+                            info.pixelType = image::PixelType::RGBA_F32;
+                            return true;
+                        case image::PixelType::RGB_U32:
+                            info.pixelType = image::PixelType::RGBA_U32;
+                            fakeA = std::numeric_limits<uint32_t>::max();
+                            return true;
                         default:
                             break;
                         }
                     }
-                    return YBYRY;
+#endif
+                    return false;
+                }
+
+                // Build the frame buffer for a layer. "data" is the first
+                // pixel of the target image and "origin" the file coordinate
+                // that pixel stands for. OpenEXR addresses pixel (x, y) from
+                // (0, 0), so the base is shifted by the origin (divided by
+                // the sampling for sub-sampled channels).
+                static Imf::FrameBuffer makeFrameBuffer(
+                    const Layer& layer, uint8_t* data,
+                    const math::Vector2i& origin, size_t cb, size_t scb,
+                    size_t channelByteCount, bool fakeAlpha, float fakeA)
+                {
+                    const ptrdiff_t xStride = static_cast<ptrdiff_t>(cb);
+                    const ptrdiff_t yStride = static_cast<ptrdiff_t>(scb);
+                    Imf::FrameBuffer out;
+                    for (size_t c = 0; c < layer.channels.size(); ++c)
+                    {
+                        const Channel& channel = layer.channels[c];
+                        char* base = reinterpret_cast<char*>(data) +
+                                     static_cast<ptrdiff_t>(c * channelByteCount) -
+                                     floorDiv(origin.x, channel.sampling.x) * xStride -
+                                     floorDiv(origin.y, channel.sampling.y) * yStride;
+                        out.insert(
+                            channel.name.c_str(),
+                            Imf::Slice(
+                                channel.pixelType, base, cb, scb,
+                                channel.sampling.x, channel.sampling.y, 0.F));
+                    }
+                    if (fakeAlpha)
+                    {
+                        char* base = reinterpret_cast<char*>(data) +
+                                     static_cast<ptrdiff_t>(3 * channelByteCount) -
+                                     origin.x * xStride - origin.y * yStride;
+                        out.insert(
+                            "fakeA",
+                            Imf::Slice(
+                                layer.channels[0].pixelType, base, cb, scb, 1, 1,
+                                fakeA));
+                    }
+                    return out;
+                }
+
+                // Zero the part of the output that the file doesn't cover.
+                static void zeroMargins(
+                    uint8_t* data, size_t scb, int height,
+                    const math::Vector2i& origin, const math::Box2i& region,
+                    size_t cb)
+                {
+                    const size_t left = (region.min.x - origin.x) * cb;
+                    const size_t right = left + region.w() * cb;
+                    for (int y = 0; y < height; ++y)
+                    {
+                        uint8_t* row = data + y * scb;
+                        const int fileY = origin.y + y;
+                        if (fileY < region.min.y || fileY > region.max.y)
+                        {
+                            std::memset(row, 0, scb);
+                        }
+                        else
+                        {
+                            std::memset(row, 0, left);
+                            std::memset(row + right, 0, scb - right);
+                        }
+                    }
+                }
+
+                // Decode into the frame buffer: all the tiles of the level,
+                // or the scanlines minY to maxY.
+                void readPixels(
+                    const Layer& layer, Imf::TiledInputPart* tiled,
+                    const Imf::FrameBuffer& frameBuffer, int minY, int maxY)
+                {
+                    if (tiled)
+                    {
+                        const int xLevel = std::max(_xLevel, 0);
+                        const int yLevel = std::max(_yLevel, 0);
+                        tiled->setFrameBuffer(frameBuffer);
+                        // One call lets OpenEXR spread the tiles over its
+                        // thread pool.
+                        tiled->readTiles(
+                            0, tiled->numXTiles(xLevel) - 1, 0,
+                            tiled->numYTiles(yLevel) - 1, xLevel, yLevel);
+                    }
+                    else
+                    {
+                        Imf::InputPart in(*_f, layer.partNumber);
+                        in.setFrameBuffer(frameBuffer);
+                        in.readPixels(minY, maxY);
+                    }
                 }
 
                 io::VideoData read(
@@ -1012,29 +808,23 @@ namespace tl
                     auto i = options.find("Layer");
                     if (i != options.end())
                     {
-                        // Clamp to a valid range on both ends -- an
-                        // out-of-range or negative "Layer" option (e.g.
-                        // from bad/adversarial input) would otherwise
-                        // index _layers[] out of bounds below.
+                        // Clamp to a valid range on both ends: an
+                        // out-of-range or negative "Layer" option would
+                        // otherwise index _layers[] out of bounds.
                         layer = std::max(
                             0,
                             std::min(
                                 std::atoi(i->second.c_str()),
                                 static_cast<int>(_info.video.size()) - 1));
                     }
+                    const Layer& layerInfo = _layers[layer];
+                    const Imf::Header& header = _f->header(layerInfo.partNumber);
 
-                    // 1. Get header for the current part.
-                    Imf::Header header;
-                    if (_layers.empty())
-                        header = _f->header(0);
-                    else
-                        header = _f->header(_layers[layer].partNumber);
-
-                    // 2. Update window info if not a mipmap read (it was set for mipmap in constructor).
+                    // Update the window info unless this is a mipmap read
+                    // (those were set in the constructor). The windows can
+                    // change from frame to frame.
                     if (!_t_part)
                     {
-                        // Get the display and data windows which can change
-                        // from frame to frame.
                         const auto& displayWindow = header.displayWindow();
                         const auto& dataWindow = header.dataWindow();
 
@@ -1047,284 +837,154 @@ namespace tl
                         _info.tags["Data Window"] = serialize(dataWindow);
                     }
 
-                    int minY =
-                        std::min(_dataWindow.min.y, _displayWindow.min.y);
-                    int minX =
-                        std::min(_dataWindow.min.x, _displayWindow.min.x);
-                    int maxY =
-                        std::max(_dataWindow.max.y, _displayWindow.max.y);
-                    int maxX =
-                        std::max(_dataWindow.max.x, _displayWindow.max.x);
+                    // The image that is returned.
+                    const image::Info& imageInfo = _info.video[layer];
+                    image::Info outInfo = imageInfo;
+                    float fakeA = 1.F;
+                    const bool fakeAlpha = padToRGBA(outInfo, fakeA);
+                    out.image = image::Image::create(outInfo);
+                    const int outW = outInfo.size.w;
+                    const int outH = outInfo.size.h;
+                    const size_t channelByteCount =
+                        image::getBitDepth(imageInfo.pixelType) / 8;
+                    const size_t cb =
+                        image::getChannelCount(outInfo.pixelType) * channelByteCount;
+                    const size_t scb = outW * cb;
+                    uint8_t* outData = out.image->getData();
 
-                    image::Info imageInfo = _info.video[layer];
+                    // File coordinate of the output's first pixel, and the
+                    // part of the output that the file's pixels cover.
+                    const math::Vector2i origin =
+                        _ignoreDisplayWindow ? _dataWindow.min
+                                             : _displayWindow.min;
+                    const math::Box2i region =
+                        _ignoreDisplayWindow ? _dataWindow : _intersectedWindow;
+                    const bool empty = region.max.x < region.min.x ||
+                                       region.max.y < region.min.y;
 
-                    // 3. Determine Tiled status and prepare TiledInputPart if necessary
-                    bool isTiled = false;
-                    std::unique_ptr<Imf::TiledInputPart> tiledPartForRead;
-                    bool YBYRY = false;
-                    if (_t_part)
+                    Imf::TiledInputPart* tiled = _t_part.get();
+                    std::unique_ptr<Imf::TiledInputPart> tiledPart;
+                    if (!tiled && header.hasTileDescription())
                     {
-                        // Case 1: Mipmap read (tiled data, _t_part is set from constructor)
-                        isTiled = true;
-                        readTiled(out, layer, minX, maxX, minY, maxY, *_t_part);
+                        tiledPart.reset(
+                            new Imf::TiledInputPart(*_f, layerInfo.partNumber));
+                        tiled = tiledPart.get();
                     }
-                    else if (header.hasTileDescription())
+                    const bool yc = hasChroma(layerInfo);
+                    bool subsampled = false;
+                    for (const auto& c : layerInfo.channels)
                     {
-                        // Case 2: Base level tiled read (tiledPartForRead was created above)
-                        isTiled = true;
-                        tiledPartForRead.reset(new Imf::TiledInputPart(*_f, _layers[layer].partNumber));
-                        YBYRY = readTiled(out, layer, minX, maxX, minY, maxY, *tiledPartForRead);
+                        if (c.sampling.x != 1 || c.sampling.y != 1)
+                            subsampled = true;
+                    }
+
+                    // Decode straight into the output when the data window
+                    // fits (tiles can't be clipped to the rows, scanlines
+                    // can). Chroma up-scaling needs a tightly packed image.
+                    const bool whole =
+                        origin.x == _dataWindow.min.x &&
+                        origin.y == _dataWindow.min.y &&
+                        outW == _dataWindow.w() && outH == _dataWindow.h();
+                    const bool columnsInside =
+                        _dataWindow.min.x >= origin.x &&
+                        _dataWindow.max.x - origin.x < outW;
+                    const bool rowsInside =
+                        _dataWindow.min.y >= origin.y &&
+                        _dataWindow.max.y - origin.y < outH;
+                    const bool direct =
+                        columnsInside && (!tiled || rowsInside) && (!yc || whole);
+
+                    if (empty)
+                    {
+                        std::memset(outData, 0, scb * outH);
+                    }
+                    else if (direct)
+                    {
+                        if (!whole)
+                            zeroMargins(outData, scb, outH, origin, region, cb);
+                        readPixels(
+                            layerInfo, tiled,
+                            makeFrameBuffer(
+                                layerInfo, outData, origin, cb, scb,
+                                channelByteCount, fakeAlpha, fakeA),
+                            region.min.y, region.max.y);
+                        if (yc)
+                            convertYC(outData, outInfo, layerInfo, outW, outH);
+                    }
+                    else if (!tiled && !yc && !subsampled)
+                    {
+                        // Scanlines that must be cropped: decode a strip at
+                        // a time into a small, cache-friendly buffer.
+                        zeroMargins(outData, scb, outH, origin, region, cb);
+                        constexpr int strip = 64;
+                        const int stripRows = std::min(strip, region.h());
+                        const size_t stripScb = _dataWindow.w() * cb;
+                        std::vector<uint8_t> buf(stripScb * stripRows);
+                        const size_t copySize = region.w() * cb;
+                        for (int y0 = region.min.y; y0 <= region.max.y;
+                             y0 += strip)
+                        {
+                            const int y1 = std::min(y0 + strip - 1, region.max.y);
+                            readPixels(
+                                layerInfo, nullptr,
+                                makeFrameBuffer(
+                                    layerInfo, buf.data(),
+                                    math::Vector2i(_dataWindow.min.x, y0), cb,
+                                    stripScb, channelByteCount, fakeAlpha,
+                                    fakeA),
+                                y0, y1);
+                            for (int y = y0; y <= y1; ++y)
+                            {
+                                std::memcpy(
+                                    outData + (y - origin.y) * scb +
+                                        (region.min.x - origin.x) * cb,
+                                    buf.data() + (y - y0) * stripScb +
+                                        (region.min.x - _dataWindow.min.x) * cb,
+                                    copySize);
+                            }
+                        }
                     }
                     else
                     {
-                        // Case 3: Scanline read
-                        const size_t channels =
-                            image::getChannelCount(imageInfo.pixelType);  // Real channels in file
+                        // Tiles, or chroma that needs the whole image: decode
+                        // the whole data window, then copy the part that is
+                        // inside the output.
+                        image::Info tmpInfo = outInfo;
+                        tmpInfo.size.w = _dataWindow.w();
+                        tmpInfo.size.h = _dataWindow.h();
+                        auto tmp = image::Image::create(tmpInfo);
+                        uint8_t* tmpData = tmp->getData();
+                        const size_t tmpScb = tmpInfo.size.w * cb;
+                        readPixels(
+                            layerInfo, tiled,
+                            makeFrameBuffer(
+                                layerInfo, tmpData, _dataWindow.min, cb, tmpScb,
+                                channelByteCount, fakeAlpha, fakeA),
+                            _dataWindow.min.y, _dataWindow.max.y);
+                        if (yc)
+                            convertYC(
+                                tmpData, tmpInfo, layerInfo, tmpInfo.size.w,
+                                tmpInfo.size.h);
 
-                        image::Info vulkanInfo = imageInfo;
-
-#ifdef VULKAN_BACKEND
-                        float fakeA = 1.F;
-                        if (!_useRGBOnly)
+                        zeroMargins(outData, scb, outH, origin, region, cb);
+                        const size_t copySize = region.w() * cb;
+                        for (int y = region.min.y; y <= region.max.y; ++y)
                         {
-                            // Use RGBA_* channels for tighly packing in Vulkan
-                            if (vulkanInfo.pixelType == image::PixelType::RGB_F16)
-                                vulkanInfo.pixelType = image::PixelType::RGBA_F16;
-                            else if (vulkanInfo.pixelType == image::PixelType::RGB_F32)
-                                vulkanInfo.pixelType = image::PixelType::RGBA_F32;
-                            else if (vulkanInfo.pixelType == image::PixelType::RGB_U32)
-                            {
-                                vulkanInfo.pixelType = image::PixelType::RGBA_U32;
-                                fakeA = std::numeric_limits<uint32_t>::max();
-                            }
+                            std::memcpy(
+                                outData + (y - origin.y) * scb +
+                                    (region.min.x - origin.x) * cb,
+                                tmpData + (y - _dataWindow.min.y) * tmpScb +
+                                    (region.min.x - _dataWindow.min.x) * cb,
+                                copySize);
                         }
-#endif
+                    }
 
-                        out.image = image::Image::create(vulkanInfo);  // Vulkan channels in used image
-
-                        const size_t vulkanChannels = image::getChannelCount(vulkanInfo.pixelType);
-                        const size_t channelByteCount =
-                            image::getBitDepth(imageInfo.pixelType) / 8;
-                        const size_t cb = vulkanChannels * channelByteCount;
-                        const size_t scb =
-                            vulkanInfo.size.w * vulkanChannels * channelByteCount;
-
-                        if (_fast)
-                        {
-                            Imf::FrameBuffer frameBuffer;
-                            for (size_t c = 0; c < channels; ++c)
-                            {
-                                const std::string& name =
-                                    _layers[layer].channels[c].name;
-                                const math::Vector2i& sampling =
-                                    _layers[layer].channels[c].sampling;
-                                if (name == "RY" || name == "BY")
-                                    YBYRY = true;
-
-                                frameBuffer.insert(
-                                    name.c_str(),
-                                    Imf::Slice(
-                                        _layers[layer].channels[c].pixelType,
-                                        reinterpret_cast<char*>(
-                                            out.image->getData()) +
-                                            (c * channelByteCount),
-                                        cb, scb, sampling.x, sampling.y, 0.F));
-                            }
-#ifdef VULKAN_BACKEND
-                            if (!_useRGBOnly)
-                            {
-                                if (channels == 3)
-                                {
-                                    frameBuffer.insert(
-                                        "fakeA",
-                                        Imf::Slice(
-                                            _layers[layer].channels[0].pixelType,
-                                            reinterpret_cast<char*>(
-                                                out.image->getData()) +
-                                            (3 * channelByteCount),
-                                            cb, scb, 1, 1, fakeA));
-                                }
-                            }
-#endif
-                            Imf::InputPart in(
-                                *_f.get(), _layers[layer].partNumber);
-                            in.setFrameBuffer(frameBuffer);
-                            in.readPixels(
-                                _displayWindow.min.y, _displayWindow.max.y);
-                        }
-                        else
-                        {
-                            Imf::FrameBuffer frameBuffer;
-                            std::vector<char> buf(_dataWindow.w() * cb);
-                            for (int c = 0; c < channels; ++c)
-                            {
-                                const std::string& name =
-                                    _layers[layer].channels[c].name;
-                                const math::Vector2i& sampling =
-                                    _layers[layer].channels[c].sampling;
-                                if (name == "RY" || name == "BY")
-                                    YBYRY = true;
-
-                                frameBuffer.insert(
-                                    name.c_str(),
-                                    Imf::Slice(
-                                        _layers[layer].channels[c].pixelType,
-                                        buf.data() - (_dataWindow.min.x * cb) +
-                                            (c * channelByteCount),
-                                        cb, 0, sampling.x, sampling.y, 0.F));
-                            }
-#ifdef VULKAN_BACKEND
-                            if (!_useRGBOnly)
-                            {
-                                if (channels == 3)
-                                {
-                                    frameBuffer.insert(
-                                        "fakeA",
-                                        Imf::Slice(
-                                            _layers[layer].channels[0].pixelType,
-                                            reinterpret_cast<char*>(
-                                                out.image->getData()) +
-                                            (3 * channelByteCount),
-                                            cb, scb, 1, 1, fakeA));
-                                }
-                            }
-#endif
-                            Imf::InputPart in(
-                                *_f.get(), _layers[layer].partNumber);
-                            in.setFrameBuffer(frameBuffer);
-
-                            // Composite into the display window unless the
-                            // caller explicitly asked to ignore it.
-                            if (!_ignoreDisplayWindow)
-                            {
-                                for (int y = _displayWindow.min.y;
-                                     y <= _displayWindow.max.y; ++y)
-                                {
-                                    uint8_t* p =
-                                        out.image->getData() +
-                                        ((y - _displayWindow.min.y) * scb);
-                                    uint8_t* end = p + scb;
-                                    if (y >= _intersectedWindow.min.y &&
-                                        y <= _intersectedWindow.max.y)
-                                    {
-                                        size_t size =
-                                            (_intersectedWindow.min.x -
-                                             _displayWindow.min.x) *
-                                            cb;
-                                        std::memset(p, 0, size);
-                                        p += size;
-                                        size = _intersectedWindow.w() * cb;
-                                        in.readPixels(y, y);
-                                        std::memcpy(
-                                            p,
-                                            buf.data() +
-                                                std::max(
-                                                    _displayWindow.min.x -
-                                                        _dataWindow.min.x,
-                                                    0) *
-                                                    cb,
-                                            size);
-                                        p += size;
-                                    }
-                                    std::memset(p, 0, end - p);
-                                }
-
-                                minY = _displayWindow.min.y;
-                                maxY = _displayWindow.max.y;
-                                minX = _intersectedWindow.min.x;
-                                maxX = _intersectedWindow.max.x;
-                            }
-                            else
-                            {
-                                // Always read full data window when ignoring display
-                                minY = _dataWindow.min.y;
-                                maxY = _dataWindow.max.y;
-                                minX = _dataWindow.min.x;
-                                maxX = _dataWindow.max.x;
-
-                                const size_t size = _dataWindow.w() * cb;
-                                for (int y = minY; y <= maxY; ++y)
-                                {
-                                    uint8_t* p =
-                                        out.image->getData() + (y - minY) * scb;
-                                    in.readPixels(y, y);
-                                    std::memcpy(p, buf.data(), size);
-                                }
-                            }
-                        }
-
-                        if (YBYRY)
-                        {
-                            uint8_t* origPtr = out.image->getData();
-                            int dstWidth = maxX - minX + 1;
-                            int dstHeight = maxY - minY + 1;
-
-                            for (int c = 0; c < channels; ++c)
-                            {
-                                const std::string& name =
-                                    _layers[layer].channels[c].name;
-                                const math::Vector2i& sampling =
-                                    _layers[layer].channels[c].sampling;
-
-                                if ((name == "RY" || name == "BY") &&
-                                    sampling.x == 2 && sampling.y == 2)
-                                {
-
-                                    switch (vulkanInfo.pixelType)
-                                    {
-                                    case image::PixelType::RGB_F16:
-                                    case image::PixelType::RGBA_F16:
-                                    {
-                                        half* src =
-                                            reinterpret_cast<half*>(origPtr);
-                                        upscaleRYBY(
-                                            src, c, vulkanChannels, dstWidth,
-                                            dstHeight);
-                                        break;
-                                    }
-                                    case image::PixelType::RGB_F32:
-                                    case image::PixelType::RGBA_F32:
-                                    {
-                                        float* src =
-                                            reinterpret_cast<float*>(origPtr);
-                                        upscaleRYBY(
-                                            src, c, vulkanChannels, dstWidth,
-                                            dstHeight);
-                                        break;
-                                    }
-                                    default:
-                                        break;
-                                    }
-                                }
-                            }
-
-
-                            switch (vulkanInfo.pixelType)
-                            {
-                            case image::PixelType::RGB_F16:
-                            case image::PixelType::RGBA_F16:
-                            {
-                                half* src = reinterpret_cast<half*>(origPtr);
-                                ycToRgb(src, vulkanChannels, dstWidth, dstHeight);
-                                break;
-                            }
-                            case image::PixelType::RGB_F32:
-                            case image::PixelType::RGBA_F32:
-                            {
-                                float* src = reinterpret_cast<float*>(origPtr);
-                                ycToRgb(src, vulkanChannels, dstWidth, dstHeight);
-                                break;
-                            }
-                            default:
-                                break;
-                            }
-                        }
-
-                        if (!_ignoreChromaticities && useChromaticities())
-                        {
-                            applyChromaticities(
-                                out.image, vulkanInfo, minX, maxX, minY, maxY);
-                        }
+                    // NOTE: Only the scanline path applies the chromaticities
+                    // (tiled images never did).
+                    if (!empty && !tiled && !_ignoreChromaticities &&
+                        useChromaticities())
+                    {
+                        applyChromaticities(outData, outInfo);
                     }
 
                     if (_ignoreDisplayWindow &&
@@ -1333,8 +993,6 @@ namespace tl
                          _dataWindow.min.y < _displayWindow.min.y ||
                          _dataWindow.max.y > _displayWindow.max.y))
                     {
-                        const Imf::Header& header = _f->header(_layers[layer].partNumber);
-
                         // Get the display and data windows which can
                         // change from frame to frame.
                         auto display = header.displayWindow();
@@ -1349,17 +1007,19 @@ namespace tl
                         data.max.x += -data.min.x;
                         data.min.x = 0;
 
-                        _info.tags["Display Window"] =
-                            serialize(display);
+                        _info.tags["Display Window"] = serialize(display);
                         _info.tags["Data Window"] = serialize(data);
                     }
 
-                    if (_autoNormalize)
+                    if (_autoNormalize && !empty)
                     {
+                        // The part of the image that holds file pixels, in
+                        // image coordinates.
                         math::Vector4f minimum, maximum;
                         io::normalizeImage(
-                            minimum, maximum, out.image, imageInfo, minX, maxX,
-                            minY, maxY);
+                            minimum, maximum, out.image, imageInfo,
+                            region.min.x - origin.x, region.max.x - origin.x,
+                            region.min.y - origin.y, region.max.y - origin.y);
 
                         _info.tags["Autonormalize Minimum"] =
                             io::serialize(minimum);
@@ -1390,7 +1050,6 @@ namespace tl
                 math::Box2i _dataWindow;
                 math::Box2i _intersectedWindow;
                 std::vector<Layer> _layers;
-                bool _fast = false;
                 io::Info _info;
             };
         } // namespace
