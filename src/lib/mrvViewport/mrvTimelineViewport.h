@@ -453,6 +453,43 @@ namespace mrv
         protected:
             void _init();
 
+            // --- Event handling (mrvTimelineViewportEvents.cpp) ---
+
+            //! Dispatch a left button push / drag to the active compare mode.
+            int _handleCompare() noexcept;
+
+            int _handleMouseEnter(bool pen);
+            int _handleMouseLeave();
+            int _handleMousePush();
+            int _handleMouseMove();
+            int _handleMouseDrag();
+            int _handleMouseRelease(bool pen);
+            int _handleMouseWheel();
+
+            int _handlePenTouch();
+            int _handlePenDraw();
+
+            int _handleKeyboard(int fallback);
+            bool _handleVoiceOverKey(unsigned rawkey);
+
+            int _handleVoicePush() noexcept;
+            void _handleReleaseScrub(bool pen);
+            int _handleReleaseDrawing();
+
+            //! Remember the playback mode so a scrub / pan can restore it.
+            void _storePlaybackMode() noexcept;
+
+            //! Size multiplier of the voice over / link buttons.
+            float _getButtonScale() noexcept;
+
+            void _updateLinkTooltip();
+            void _hideLinkTooltip();
+
+#ifdef VULKAN_BACKEND
+            bool _handleMultilineEvent(int event, int& ret);
+            bool _handleMultilineClick(int event, int& ret);
+#endif
+
             void _updateActionMode(const ActionMode mode);
 
             void _updateDevices() const noexcept;
