@@ -32,7 +32,7 @@ ChangeLog
 
 - Core: Fixed a potential crashing of closing the window with the tablet when clicking on the X of the window.
 
-- Core: Improved the performance of OpenEXR reading.
+- Core: Improved the performance of OpenEXR reading and fixed some crashing bugs.
 
 Fixes
 -----
