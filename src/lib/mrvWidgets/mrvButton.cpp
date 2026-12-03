@@ -2,8 +2,6 @@
 // mrv2
 // Copyright Contributors to the mrv2 Project. All rights reserved.
 
-#include <iostream>
-
 #include <FL/Fl_Window.H>
 #include <FL/names.h>
 
@@ -16,6 +14,12 @@ namespace mrv
         Fl_Button(X, Y, W, H, L)
     {
         default_color = color();
+
+#ifndef __APPLE__
+#    if FLTK_HAVE_PEN_SUPPORT
+        Fl::Pen::subscribe(this);
+#    endif
+#endif
     }
 
     void Button::set_cursor(Fl_Cursor e)

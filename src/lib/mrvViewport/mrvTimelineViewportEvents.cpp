@@ -624,7 +624,8 @@ namespace mrv
         //
         // Barrel buttons (Fl_Wayland_Pen_Driver):
         //   BUTTON1 = BTN_STYLUS  -> pan (like the middle mouse button)
-        //   BUTTON0 = BTN_STYLUS2 -> Alt + BUTTON0 zooms (like Alt + RMB)
+        //   BUTTON0/1/2 = BTN_STYLUS2 -> Alt + BUTTON1/2/3 zooms
+        //                                (like Alt + RMB)
         // The driver sends no mouse fallback for barrel buttons, so only the
         // pen state is looked at: Fl::e_state mouse bits can be stale.
         // ---------------------------------------------------------------

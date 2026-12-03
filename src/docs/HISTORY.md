@@ -5,6 +5,13 @@ ChangeLog
 ---------
 
 - UI/Tablet/Wayland:  Scrubbing now properly continues from the last point the pen was lifted instead of resetting to an absolute position in the timeline.
+- UI/Tablet: Pressing on the first pen button allows panning the view.
+- UI/Tablet: Pressing Alt and any pen button allows zooming the view.
+
+Fixes
+-----
+
+- UI/Tablet/macOS: Fixed selecting of the drawing tools with the pen had gotten broken.
 
 Libraries
 ---------
