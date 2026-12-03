@@ -15,6 +15,7 @@
 //
 
 // #define DEBUG_EVENTS 1
+// #define DEBUG_PEN 1
 
 #include "mrvWidgets/mrViewer.h"
 
@@ -144,6 +145,25 @@ namespace mrv
             return mode != ActionMode::kScrub &&
                    mode != ActionMode::kSelection &&
                    mode != ActionMode::kText;
+        }
+
+        //! Which view gesture the pen barrel buttons are currently driving.
+        enum class PenGesture
+        {
+            kNone,
+            kPan,
+            kZoom
+        };
+        PenGesture sPenGesture = PenGesture::kNone;
+
+        //! True while an Alt key is held, as seen by key events.
+        //! The Wayland pen driver does not refresh the modifier bits of
+        //! Fl::e_state for pen events, so Fl::event_alt() can be stale.
+        bool sAltKeyDown = false;
+
+        inline bool isAltDown()
+        {
+            return Fl::event_alt() || sAltKeyDown;
         }
 
         //! Current event key, normalized for Wayland which reports capitals.
@@ -598,6 +618,119 @@ namespace mrv
 
             p.playbackMode = p.player ? p.player->playback()
                                       : timeline::Playback::Stop;
+        }
+// ---------------------------------------------------------------
+        // Wayland pen pan / zoom helpers
+        //
+        // Barrel buttons (Fl_Wayland_Pen_Driver):
+        //   BUTTON1 = BTN_STYLUS  -> pan (like the middle mouse button)
+        //   BUTTON0 = BTN_STYLUS2 -> Alt + BUTTON0 zooms (like Alt + RMB)
+        // The driver sends no mouse fallback for barrel buttons, so only the
+        // pen state is looked at: Fl::e_state mouse bits can be stale.
+        // ---------------------------------------------------------------
+
+        bool TimelineViewport::_isPenMiddlePanActive() const noexcept
+        {
+#if FLTK_HAVE_PEN_SUPPORT
+            return Fl::Pen::event_state(Fl::Pen::State::BUTTON1);
+#else
+            return false;
+#endif
+        }
+
+        bool TimelineViewport::_isPenAltZoomActive() const noexcept
+        {
+#if FLTK_HAVE_PEN_SUPPORT
+            return isAltDown() &&
+                Fl::Pen::event_state(Fl::Pen::State::BUTTON2 |
+                                     Fl::Pen::State::BUTTON1 |
+                                     Fl::Pen::State::BUTTON0);
+#else
+            return false;
+#endif
+        }
+
+        //! Anchor a pan / zoom gesture at the current pen position.
+        void TimelineViewport::_beginPenViewGesture() noexcept
+        {
+            TLRENDER_P();
+            p.mousePos = _getFocus();
+            p.mousePress = p.mousePos;
+            p.viewPosMousePress = p.viewPos;
+            p.last_x = p.event_x;
+            _storePlaybackMode();
+        }
+
+        int TimelineViewport::_handlePenAltZoom() noexcept
+        {
+            TLRENDER_P();
+
+            const float speed = _getZoomSpeedValue() / 4.0F / kZoomDragStep;
+            const int dx = p.last_x - p.event_x;
+            if (std::abs(dx) < kZoomDragStep)
+                return 1;
+
+            p.last_x = p.event_x;
+
+            const float zoom = clampZoom(viewZoom() * zoomFactor(dx, speed));
+            setViewZoom(zoom, p.mousePress);
+            updateCoords();
+            redrawWindows();
+            return 1;
+        }
+
+        //! Run the pan / zoom gesture selected by the barrel buttons, if any.
+        //! Works while hovering as well as while touching.  The gesture is
+        //! anchored whenever it starts (button or Alt pressed), so the view
+        //! never jumps from a stale anchor.  Returns 0 if no gesture is
+        //! active.
+        int TimelineViewport::_handlePenViewGesture() noexcept
+        {
+            PenGesture gesture = PenGesture::kNone;
+            if (_isPenAltZoomActive())
+                gesture = PenGesture::kZoom;
+            else if (_isPenMiddlePanActive())
+                gesture = PenGesture::kPan;
+
+            if (gesture != sPenGesture)
+            {
+#ifdef DEBUG_PEN
+                LOG_INFO(
+                    "pen gesture " << (int)sPenGesture << " -> " << (int)gesture
+                                   << " alt=" << isAltDown() << " fl_alt="
+                                   << Fl::event_alt() << " key_alt="
+                                   << sAltKeyDown);
+#endif
+                sPenGesture = gesture;
+                if (gesture != PenGesture::kNone)
+                    _beginPenViewGesture();
+            }
+
+            switch (gesture)
+            {
+            case PenGesture::kPan:
+                return _handleDragMiddleMouseButton();
+            case PenGesture::kZoom:
+                return _handlePenAltZoom();
+            default:
+                return 0;
+            }
+        }
+
+        //! Barrel button pressed / released.
+        int TimelineViewport::_handlePenButton(const bool pressed)
+        {
+            TLRENDER_P();
+
+            // (Re)start or stop the gesture right at the button event.
+            _handlePenViewGesture();
+
+            if (!pressed && sPenGesture == PenGesture::kNone)
+            {
+                p.lastCursor = FL_CURSOR_NONE;
+                _updateCursor();
+            }
+            return 1;
         }
 
         // ---------------------------------------------------------------
@@ -1348,6 +1481,10 @@ namespace mrv
         {
             TLRENDER_P();
 
+            p.mousePos = _getFocus();
+            if (_handlePenViewGesture())
+                return 1;
+
 #if FLTK_HAVE_PEN_SUPPORT
             // A pen button (or Ctrl) acts like a right click.
             if (Fl::event_state(FL_CTRL) ||
@@ -1388,6 +1525,15 @@ namespace mrv
         {
             TLRENDER_P();
 
+            const math::Vector2i oldPos = p.mousePos;
+            p.mousePos = _getFocus();
+
+            if (const int ret = _handlePenViewGesture())
+            {
+                _updatePixelBar();
+                return ret;
+            }
+
             const float oldPressure = p.pressure;
 #if FLTK_HAVE_PEN_SUPPORT
             const float pressure = Fl::Pen::event_pressure();
@@ -1397,9 +1543,6 @@ namespace mrv
 #else
             p.pressure = 1.F;
 #endif
-
-            const math::Vector2i oldPos = p.mousePos;
-            p.mousePos = _getFocus();
 
             // On tiny movements keep the previous pressure if it was higher,
             // so the stroke width does not flicker.
@@ -1541,6 +1684,14 @@ namespace mrv
             TLRENDER_P();
 
             p.mousePos = _getFocus();
+
+            if (_handlePenViewGesture())
+            {
+                _updatePixelBar();
+                updateCoords();
+                return 1;
+            }
+
             p.lastCursor = FL_CURSOR_NONE;
             _updateCursor();
             updateCoords();
@@ -2123,6 +2274,18 @@ namespace mrv
 
             int ret = BACKEND_SUPER_CLASS::handle(event);
 
+            // Track Alt ourselves, see sAltKeyDown.
+            if (event == FL_KEYBOARD || event == FL_KEYUP)
+            {
+                const int key = Fl::event_key();
+                if (key == FL_Alt_L || key == FL_Alt_R)
+                    sAltKeyDown = (event == FL_KEYBOARD);
+            }
+            else if (event == FL_UNFOCUS)
+            {
+                sAltKeyDown = false;
+            }
+
             // Keys, and clicks already taken by a child, only matter to us
             // when we own the keyboard focus.  (FL_KEYDOWN == FL_KEYBOARD.)
             if ((event == FL_KEYBOARD || event == FL_KEYUP ||
@@ -2163,6 +2326,10 @@ namespace mrv
             case Fl::Pen::HOVER:
             case FL_MOVE:
                 return _handleMouseMove();
+            case Fl::Pen::BUTTON_PUSH:
+                return _handlePenButton(true);
+            case Fl::Pen::BUTTON_RELEASE:
+                return _handlePenButton(false);
             case Fl::Pen::LIFT:
                 return _handleMouseRelease(true);
             case FL_RELEASE:

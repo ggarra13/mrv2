@@ -453,6 +453,13 @@ namespace mrv
         protected:
             void _init();
 
+            bool _isPenMiddlePanActive() const noexcept;
+            bool _isPenAltZoomActive() const noexcept;
+            void _beginPenViewGesture() noexcept;
+            int _handlePenAltZoom() noexcept;
+            int _handlePenViewGesture() noexcept;
+            int _handlePenButton(bool pressed);
+
             // --- Event handling (mrvTimelineViewportEvents.cpp) ---
 
             //! Dispatch a left button push / drag to the active compare mode.
