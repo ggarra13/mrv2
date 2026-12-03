@@ -2,9 +2,12 @@
 // mrv2
 // Copyright Contributors to the mrv2 Project. All rights reserved.
 
-#include <FL/Fl_Window.H>
+#include <iostream>
 
-#include "mrvButton.h"
+#include <FL/Fl_Window.H>
+#include <FL/names.h>
+
+#include "mrvWidgets/mrvButton.h"
 
 namespace mrv
 {
@@ -13,16 +16,12 @@ namespace mrv
         Fl_Button(X, Y, W, H, L)
     {
         default_color = color();
-
-#if FLTK_HAVE_PEN_SUPPORT
-        Fl::Pen::subscribe(this);
-#endif
     }
 
     void Button::set_cursor(Fl_Cursor e)
     {
-        if (window())
-            window()->cursor(e);
+        if (top_window())
+            top_window()->cursor(e);
     }
 
     int Button::handle(int e)
