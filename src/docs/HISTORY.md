@@ -8,6 +8,8 @@ ChangeLog
 - UI/Tablet: Pressing on the first pen button allows panning the view.
 - UI/Tablet: Pressing Alt and any pen button allows zooming the view.
 
+- Core: cleaned up and refactored mrvEditCallbacks.cpp.
+
 - Core: Made decoding of truncated movies more reliable.
 
 Fixes

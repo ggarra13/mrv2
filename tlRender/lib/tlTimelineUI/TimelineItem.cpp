@@ -981,11 +981,13 @@ namespace tl
             for (const auto& item : p.mouse.items)
             {
                 if (!dynamic_cast<VideoClipItem*>(item->p.get()) &&
-                    !dynamic_cast<AudioClipItem*>(item->p.get()))
+                    !dynamic_cast<AudioClipItem*>(item->p.get()) &&
+                    !dynamic_cast<GapItem*>(item->p.get()))
                     continue;
                 timeline::MoveData move;
                 move.fromTrack = move.toTrack = item->track;
-                move.fromIndex = move.toIndex = item->index;
+                Private::Track track = p.tracks[item->track];
+                move.fromIndex = move.toIndex = track.otioIndexes[item->index];
                 out.push_back(move);
             }
             return out;
@@ -1003,7 +1005,8 @@ namespace tl
                     continue;
                 timeline::MoveData move;
                 move.fromTrack = move.toTrack = item->track;
-                move.fromIndex = move.toIndex = item->index;
+                Private::Track track = p.tracks[item->track];
+                move.fromIndex = move.toIndex = track.otioIndexes[item->index];
                 out.push_back(move);
             }
             return out;

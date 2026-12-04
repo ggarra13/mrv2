@@ -6,9 +6,9 @@
 #, fuzzy
 msgid ""
 msgstr ""
-"Project-Id-Version: mrv2 v1.8.6\n"
+"Project-Id-Version: mrv2 v1.8.8\n"
 "Report-Msgid-Bugs-To: ggarra13@gmail.com\n"
-"POT-Creation-Date: 2026-11-03 19:24-0300\n"
+"POT-Creation-Date: 2026-12-04 15:00-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -3126,11 +3126,11 @@ msgstr ""
 msgid "Could not get current path."
 msgstr ""
 
-msgid "Unzipping"
-msgstr ""
-
 #, c++-format
 msgid "EDL item '{0}' no longer loaded.  Cannot undo or redo."
+msgstr ""
+
+msgid "Unzipping"
 msgstr ""
 
 msgid "Copy a Frame."
@@ -3164,9 +3164,6 @@ msgstr ""
 msgid "Remove audio clips at the current time."
 msgstr ""
 
-msgid "Remove selected items."
-msgstr ""
-
 msgid "Remove audio gap(s) at the current time."
 msgstr ""
 
@@ -3176,11 +3173,14 @@ msgstr ""
 msgid "Remove video gap(s) at current time."
 msgstr ""
 
+msgid "Remove selected items."
+msgstr ""
+
 msgid "Items selected must be on the same track."
 msgstr ""
 
 #, c++-format
-msgid "Items selected must be contiguous on the track. Left {0}.  Right {0}."
+msgid "Items selected must be contiguous on the track. Left {0}.  Right {1}."
 msgstr ""
 
 msgid "Add transition between 2 or 4 selected and contiguous items."
@@ -6252,15 +6252,6 @@ msgstr ""
 msgid "ViewGroup"
 msgstr ""
 
-msgid "Clip Selection Tool."
-msgstr ""
-
-msgid "Undo Last Edit."
-msgstr ""
-
-msgid "Redo Previous Edit."
-msgstr ""
-
 msgid "Eraser Tool"
 msgstr ""
 
@@ -6283,6 +6274,15 @@ msgid "Undo Last Shape Drawn in Current Frame."
 msgstr ""
 
 msgid "Redo Previous Shape Drawn in Current Frame."
+msgstr ""
+
+msgid "Clip Selection Tool."
+msgstr ""
+
+msgid "Undo Last Edit."
+msgstr ""
+
+msgid "Redo Previous Edit."
 msgstr ""
 
 msgid "Main Viewport"
@@ -8041,9 +8041,6 @@ msgstr ""
 msgid "Divide"
 msgstr ""
 
-msgid "@B12@C7@b@.Remote\t@B12@C7@b@.Local"
-msgstr ""
-
 #, c++-format
 msgid "Unknown licese plan '{0}'"
 msgstr ""
@@ -8118,6 +8115,9 @@ msgstr ""
 
 #, c++-format
 msgid "Your {0} license will expire on {1}."
+msgstr ""
+
+msgid "@B12@C7@b@.Remote\t@B12@C7@b@.Local"
 msgstr ""
 
 msgid "Open Directory"
