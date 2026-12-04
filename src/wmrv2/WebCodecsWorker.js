@@ -1208,7 +1208,9 @@ function request(R, seq)
             key = i;
         }
     }
-    var floorTs = R.queue.length ? R.queue[0].ts : R.floor;
+    var floorTs = R.queue.length ?
+        R.queue[0].ts :
+        (R.floot >= 0 ? R.floor + r.frameDur : R.floor);
     if (t < floorTs || key > R.next || modeChanged)
     {
         R.next = key;

@@ -198,6 +198,11 @@ namespace mrv
 #endif // TLRENDER_USD
     };
 
+#ifdef __EMSCRIPTEN__
+    #undef MRV2_PY_LOCAL
+    #define MRV2_PY_LOCAL
+#endif
+
     struct MRV2_PY_LOCAL App::Private
     {
         Options options;
