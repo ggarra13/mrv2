@@ -245,15 +245,27 @@ namespace tl
 
             //! Draws an image to the internal FBO.
             void drawImage(
-                const std::shared_ptr<image::Image>&, const math::Box2i&,
+                const std::shared_ptr<image::Image>&,
+                const math::Box2i&,
                 const image::Color4f& = image::Color4f(1.F, 1.F, 1.F),
                 const timeline::ImageOptions& =
-                    timeline::ImageOptions()) override;
+                timeline::ImageOptions()) override {};
+
+            //! Draws an image to the internal FBO.
+            void drawImage(
+                const std::shared_ptr<image::Image>&,
+                const std::shared_ptr<wgpu::Texture>& wgpuFrame,
+                const math::Box2i&,
+                const image::Color4f& = image::Color4f(1.F, 1.F, 1.F),
+                const timeline::ImageOptions& =
+                    timeline::ImageOptions());
 
             //! Draws an image to a provided FBO.
             void drawImage(
                 const std::shared_ptr<wgpu::OffscreenBuffer>& fbo,
-                const std::shared_ptr<image::Image>&, const math::Box2i&,
+                const std::shared_ptr<image::Image>&,
+                const std::shared_ptr<wgpu::Texture>& wgpuFrame,
+                const math::Box2i&,
                 const image::Color4f& = image::Color4f(1.F, 1.F, 1.F),
                 const timeline::ImageOptions& = timeline::ImageOptions(),
                 const bool clearRenderPass = true);
@@ -306,6 +318,7 @@ namespace tl
             void _drawImageCommon(
                 const std::shared_ptr<wgpu::OffscreenBuffer>& fbo,
                 const std::shared_ptr<image::Image>& image,
+                const std::shared_ptr<wgpu::Texture>& wgpuFrame,
                 const math::Box2i& box,
                 const image::Color4f& color,
                 const timeline::ImageOptions& imageOptions,

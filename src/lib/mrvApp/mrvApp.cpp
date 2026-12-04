@@ -1988,8 +1988,8 @@ namespace mrv
         io::Options out;
 
 #ifdef TLRENDER_WEBCODECS
-        // \@bug: sometimes decodes black frames.
-        //out["WebCodecs/Textures"] = "1";
+        // \@bug: using textures would decode black every 10 seconds or so.
+        // out["WebCodecs/Textures"] = "1";
 #endif
 
         out["SequenceIO/ThreadCount"] = string::Format("{0}").arg(

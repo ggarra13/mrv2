@@ -1081,6 +1081,10 @@ namespace tl
             p.renderOptions = renderOptions;
             p.textureCache->setMax(renderOptions.textureCacheByteCount);
 
+            // Keep only 8 gpu frames alive.
+            while(p.heldGpuFrames.size() > 8)
+                p.heldGpuFrames.pop_front();
+
             WGPUDevice device = ctx.device;
 
             // Destroy old pipelines that are no longer used.

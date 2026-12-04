@@ -187,6 +187,7 @@ namespace tl
             };
             std::map<std::string, ImageSlot> imageSlots;
             std::map<const void*, int> imageOrdinal;
+            std::list<std::shared_ptr<void> > heldGpuFrames;
 
             //! Variable to cache source code to avoid recreation of shader
             //! when possible

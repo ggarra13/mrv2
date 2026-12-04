@@ -1184,6 +1184,7 @@ namespace tl
                     {
                         const io::VideoData data = i.image.get();
                         layer.image = data.image;
+                        layer.gpuFrame = data.gpuFrame;
                         layer.missing = data.missing;
                         layer.heldFrom = data.heldFrom;
                         layer.declined = data.declined;
@@ -1192,6 +1193,7 @@ namespace tl
                     {
                         const io::VideoData dataB = i.imageB.get();
                         layer.imageB = dataB.image;
+                        layer.gpuFrameB = dataB.gpuFrame;
                         layer.declined |= dataB.declined;
                     }
                 }
