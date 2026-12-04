@@ -168,7 +168,8 @@ namespace
         }
         paths.emplace_back("/System/Library/Fonts/");
         paths.emplace_back("/Library/Fonts/");
-
+#elif __EMSCRIPTEN__
+        paths.emplace_back(".");
 #else  // Linux / Unix
         const char* home = getenv("HOME");
         if (home) {

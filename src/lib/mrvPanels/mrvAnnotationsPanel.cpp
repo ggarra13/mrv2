@@ -138,10 +138,15 @@ namespace mrv
 #endif
 
 #ifdef WEBGPU_BACKEND
-            const std::vector<std::string>& fontList = fonts::list();
+            const std::vector<fs::path>& fontList = image::discoverSystemFonts();
             for (const auto& font : fontList)
             {
-                c->add(font.c_str());
+                auto u8 = font.filename().u8string();
+                std::string fileName = std::string(u8.begin(), u8.end());
+                file::Path path(fileName);
+                std::string fontName = path.getBaseName() + path.getNumber() +
+                                       path.getSuffix();
+                c->add(fontName.c_str());
             }
 #endif
 

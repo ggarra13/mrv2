@@ -1,4 +1,5 @@
 set(UPLOAD_FILE ${CMAKE_CURRENT_LIST_DIR}/BART.m4v@BART.m4v)
+set(FONT_FILE ${CMAKE_CURRENT_LIST_DIR}/NotoSans-Regular.ttf@NotoSans-Regular.ttf)
 
 #set(AUDIO_OPTS "-sAUDIO_WORKLET=1 -sWASM_WORKERS=1")
 set(AUDIO_OPTS "")
@@ -8,7 +9,7 @@ set(ASYNCIFY_OPTS "${AUDIO_OPTS} -sASYNCIFY -sASYNCIFY_STACK_SIZE=65536 -sINCOMI
 # SUPER OPTIMIZED BUILD
 #
 set(EM_DEBUG_FLAGS "-O3 -Wl,--strip-all")
-set(LINK_FLAGS "-sWASM=1 -pthread -sFETCH -sPTHREAD_POOL_SIZE=50 -sALLOW_MEMORY_GROWTH ${ASYNCIFY_OPTS} --bind -sMINIFY_HTML=0 --preload-file ${UPLOAD_FILE} --shell-file ${CMAKE_CURRENT_LIST_DIR}/shell_minimal.html ${EM_DEBUG_FLAGS}")
+set(LINK_FLAGS "-sWASM=1 -pthread -sFETCH -sPTHREAD_POOL_SIZE=50 -sALLOW_MEMORY_GROWTH ${ASYNCIFY_OPTS} --bind -sMINIFY_HTML=0 --preload-file ${UPLOAD_FILE} --preload-file ${FONT_FILE} --shell-file ${CMAKE_CURRENT_LIST_DIR}/shell_minimal.html ${EM_DEBUG_FLAGS}")
 
 #
 # OPTIMIZED but stack trace functions
