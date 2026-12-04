@@ -8,7 +8,6 @@
 
 #include <tlWGPU/WGPU.h>
 #include <tlWGPU/Mesh.h>
-// #include <tlWGPU/Util.h>
 
 #include <tlCore/Math.h>
 #include <tlCore/StringFormat.h>
@@ -432,7 +431,7 @@ namespace tl
                 _vaoDraw("wipe");
 
                 // 2. Video where the stencil equals the reference.
-                p.vbos["video"]->copy(convert(geom::box(boxes[0]),
+                p.vbos["video"]->copy(convert(geom::box(boxes[0], true),
                                               p.vbos["video"]->getType()));
                 {
                     wgpu::StencilFaceStateInfo face;

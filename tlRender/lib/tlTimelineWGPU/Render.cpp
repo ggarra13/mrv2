@@ -1148,8 +1148,8 @@ namespace tl
             {
                 p.shaders["texture"] = wgpu::Shader::create(
                     ctx, vertexSource(), textureFragmentSource(), "texture");
-                p.shaders["texture"]->addTexture("textureSampler");
                 p.shaders["texture"]->addPush("pc", pc, flags);
+                p.shaders["texture"]->addTexture("textureSampler");
 
                 _createBindingSet(p.shaders["texture"]);
             }
