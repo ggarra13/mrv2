@@ -212,7 +212,9 @@ namespace mrv
 
         fl_push_clip(r.x(), r.y(), r.w(), r.h());
 
+#ifndef __EMSCRIPTEN__
         if (Preferences::schemes.name == "Black")
+#endif
             m_tickColor = fl_rgb_color(70, 70, 70);
         const Fl_Color lineColor = m_tickColor;
         const Fl_Color textColor = labelcolor();
