@@ -406,7 +406,7 @@ namespace mrv
                 break;
             case ActionMode::kManipulator:
                 p.ui->uiManipulator->value(1);
-                p.ui->uiStatus->copy_label(_("Manipulator"));
+                p.ui->uiStatus->copy_label(_("Manipulate"));
                 break;
             case ActionMode::kDraw:
                 p.ui->uiDraw->value(1);

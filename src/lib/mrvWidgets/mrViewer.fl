@@ -1229,13 +1229,13 @@ if (Fl::event_clicks() >= 1)
                 }
                 Fl_Button uiManipulator {
                   user_data this user_data_type {ViewerUI*}
-                  callback {uiView->setActionMode( mrv::ActionMode::kDrawSelection );
+                  callback {uiView->setActionMode( mrv::ActionMode::kManipulator );
 
 if (Fl::event_clicks() >= 1)
 {
    mrv::panel::annotations_panel_cb( nullptr, v);
    Fl::event_clicks(0);
-}}
+}} selected
                   tooltip {Selection of Drawings.} image {../../icons/SelectArrow.svg} compress_image 1 xywh {7 122 30 30} down_box DOWN_BOX selection_color 14
                   class {mrv::Button}
                 }
@@ -1522,7 +1522,7 @@ settings->setValue( mrv::kPenColorA, a);}
               }
             }
             Fl_Group uiView {
-              label {Main Viewport} open selected
+              label {Main Viewport} open
               xywh {42 59 622 501} color 56 labeltype NO_LABEL resizable
               code3 {o->main( this );}
               class MyViewport
