@@ -4,8 +4,10 @@ v1.8.8
 ChangeLog
 ---------
 
-- UI/Tablet/Wayland:  Scrubbing now properly continues from the last point the pen was lifted instead of resetting to an absolute position in the timeline.
+- UI/Tablet:  Scrubbing now properly continues from the last point the pen was lifted instead of resetting to an absolute position in the timeline.
+
 - UI/Tablet: Pressing on the first pen button allows panning the view.
+
 - UI/Tablet: Pressing Alt and any pen button allows zooming the view.
 
 - Core: cleaned up and refactored mrvEditCallbacks.cpp.

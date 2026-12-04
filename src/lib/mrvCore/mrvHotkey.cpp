@@ -160,6 +160,7 @@ namespace mrv
     Hotkey kClearCache(false, false, false, false, 0);
     Hotkey kUpdateVideoFrame(false, false, false, true, 'u');
 
+    Hotkey kDrawSelection(false, false, false, false, 0);
     Hotkey kDrawMode(false, false, false, true, 'd');
     Hotkey kEraseMode(false, false, false, true, 'e');
     Hotkey kScrubMode(false, false, false, true, 's');

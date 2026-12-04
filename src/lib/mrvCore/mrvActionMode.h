@@ -11,6 +11,7 @@ namespace mrv
     enum class ActionMode {
         kScrub,
         kSelection,
+        kManipulator,
         kDraw,
         kErase,
         kPolygon,

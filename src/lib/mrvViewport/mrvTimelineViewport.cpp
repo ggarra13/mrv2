@@ -379,6 +379,7 @@ namespace mrv
             //! Turn off all buttons
             p.ui->uiScrub->value(0);
             p.ui->uiSelection->value(0);
+            p.ui->uiManipulator->value(0);
             p.ui->uiDraw->value(0);
             p.ui->uiErase->value(0);
             p.ui->uiPolygon->bind_image(MRV2_LOAD_SVG(Polygon));
@@ -403,6 +404,10 @@ namespace mrv
                 p.ui->uiSelection->value(1);
                 p.ui->uiStatus->copy_label(_("Selection"));
                 break;
+            case ActionMode::kManipulator:
+                p.ui->uiManipulator->value(1);
+                p.ui->uiStatus->copy_label(_("Manipulator"));
+                break;
             case ActionMode::kDraw:
                 p.ui->uiDraw->value(1);
                 p.ui->uiStatus->copy_label(_("Draw"));
@@ -412,12 +417,6 @@ namespace mrv
                 p.ui->uiStatus->copy_label(_("Erase"));
                 break;
             case ActionMode::kCircle:
-                if (!mrv::feature_needs_solo_or_later())
-                {
-                    p.actionMode = ActionMode::kScrub;
-                    p.ui->uiScrub->value(1);
-                    return;
-                }
                 p.ui->uiCircle->value(1);
                 p.ui->uiCircle->bind_image(MRV2_LOAD_SVG(OutlineCircle));
                 p.ui->uiStatus->copy_label(_("Circle"));
@@ -434,12 +433,6 @@ namespace mrv
                 p.ui->uiStatus->copy_label(_("Filled Circle"));
                 break;
             case ActionMode::kRectangle:
-                if (!mrv::feature_needs_solo_or_later())
-                {
-                    p.actionMode = ActionMode::kScrub;
-                    p.ui->uiScrub->value(1);
-                    return;
-                }
                 p.ui->uiRectangle->value(1);
                 p.ui->uiRectangle->bind_image(MRV2_LOAD_SVG(OutlineRectangle));
                 p.ui->uiStatus->copy_label(_("Rectangle"));
@@ -456,27 +449,15 @@ namespace mrv
                 p.ui->uiStatus->copy_label(_("Filled Rectangle"));
                 break;
             case ActionMode::kArrow:
-                if (!mrv::feature_needs_solo_or_later())
-                {
-                    p.actionMode = ActionMode::kScrub;
-                    p.ui->uiScrub->value(1);
-                    return;
-                }
                 p.ui->uiArrow->value(1);
                 p.ui->uiStatus->copy_label(_("Arrow"));
                 break;
             case ActionMode::kText:
-                if (!mrv::feature_needs_solo_or_later())
-                {
-                    p.actionMode = ActionMode::kScrub;
-                    p.ui->uiScrub->value(1);
-                    return;
-                }
                 p.ui->uiText->value(1);
                 p.ui->uiStatus->copy_label(_("Text"));
                 break;
             case ActionMode::kVoice:
-                if (!mrv::feature_needs_solo_or_later())
+                if (!mrv::feature_needs_pro_or_later())
                 {
                     p.actionMode = ActionMode::kScrub;
                     p.ui->uiScrub->value(1);
@@ -495,12 +476,6 @@ namespace mrv
                 p.ui->uiStatus->copy_label(_("Rotate"));
                 break;
             case ActionMode::kPolygon:
-                if (!mrv::feature_needs_solo_or_later())
-                {
-                    p.actionMode = ActionMode::kScrub;
-                    p.ui->uiScrub->value(1);
-                    return;
-                }
                 p.ui->uiPolygon->value(1);
                 p.ui->uiPolygon->bind_image(MRV2_LOAD_SVG(OutlinePolygon));
                 p.ui->uiStatus->copy_label(_("Polygon"));
@@ -517,7 +492,7 @@ namespace mrv
                 p.ui->uiStatus->copy_label(_("Filled Polygon"));
                 break;
             case ActionMode::kLink:
-                if (!mrv::feature_needs_solo_or_later())
+                if (!mrv::feature_needs_pro_or_later())
                 {
                     p.actionMode = ActionMode::kScrub;
                     p.ui->uiScrub->value(1);
