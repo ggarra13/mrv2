@@ -492,7 +492,7 @@ namespace mrv
             void _updateLinkTooltip();
             void _hideLinkTooltip();
 
-#ifdef VULKAN_BACKEND
+#if defined(VULKAN_BACKEND) || defined(WEBGPU_BACKEND)
             bool _handleMultilineEvent(int event, int& ret);
             bool _handleMultilineClick(int event, int& ret);
 #endif

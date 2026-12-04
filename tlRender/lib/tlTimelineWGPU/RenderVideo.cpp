@@ -579,7 +579,7 @@ namespace tl
 
                     if (p.vbos["video"] && !boxes.empty())
                     {
-                        p.vbos["video"]->copy(convert(geom::box(boxes[0]),
+                        p.vbos["video"]->copy(convert(geom::box(boxes[0], true),
                                                       p.vbos["video"]->getType()));
                     }
                     _vaoDraw("video");

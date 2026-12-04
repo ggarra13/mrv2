@@ -31,6 +31,10 @@
 #    include "mrvGL/mrvGLShape.h"
 #endif
 
+#ifdef WEBGPU_BACKEND
+#    include "mrvWGPU/mrvWGPUShape.h"
+#endif
+
 #include "mrvFl/mrvTimelinePlayer.h"
 #include "mrvFl/mrvLaserFadeData.h"
 
@@ -212,14 +216,36 @@ namespace mrv
             settings->setValue(kPenSize, size + delta);
         }
 
+        //! Convert a mouse position from raster space (Y-down) to the space
+        //! the multiline text widget (its pts and box) lives in.  The
+        //! WebGPU annotation space is Y-up, so flip Y around the render
+        //! height.  Other backends are unchanged.
+        inline math::Vector2i multilinePos(
+            const math::Vector2i& raster, [[maybe_unused]] const int renderHeight)
+        {
+#if defined(WEBGPU_BACKEND)
+            return math::Vector2i(raster.x, renderHeight - raster.y);
+#else
+            return raster;
+#endif
+        }
+
         //! True if pos is in the top left "accept" corner of a text box.
         template <typename Box, typename Vector>
         inline bool isInAcceptCorner(const Box& box, const Vector& pos)
         {
-            return pos.x >= box.min.x &&
-                   pos.x <= box.min.x + kMultilineAcceptSize &&
-                   pos.y >= box.min.y &&
-                   pos.y <= box.min.y + kMultilineAcceptSize;
+#if defined(VULKAN_BACKEND)
+            return (pos.x >= box.min.x &&
+                    pos.x <= box.min.x + kMultilineAcceptSize &&
+                    pos.y >= box.min.y &&
+                    pos.y <= box.min.y + kMultilineAcceptSize);
+#elif defined(WEBGPU_BACKEND)
+    // WebGPU annotation space is Y-up: the top of the box is max.y.
+            return (pos.x >= box.min.x &&
+                    pos.x <= box.min.x + kMultilineAcceptSize &&
+                    pos.y <= box.max.y &&
+                    pos.y >= box.max.y - kMultilineAcceptSize);
+#endif
         }
 
     } // namespace
@@ -233,6 +259,8 @@ namespace mrv
             using LinkShape = VKLinkShape;
 #elif defined(OPENGL_BACKEND)
             using LinkShape = GLLinkShape;
+#elif defined(WEBGPU_BACKEND)
+            using LinkShape = WGPULinkShape;
 #endif
 
             void link_open_cb(
@@ -1345,10 +1373,10 @@ namespace mrv
         }
 
         // ---------------------------------------------------------------
-        // Multiline text (Vulkan only)
+        // Multiline text (Vulkan/WGPU only)
         // ---------------------------------------------------------------
 
-#ifdef VULKAN_BACKEND
+#if defined(VULKAN_BACKEND) || defined(WEBGPU_BACKEND)
         //! Handle a click inside the multiline text widget or on its accept
         //! corner.  Returns true if the event was consumed (value in ret).
         bool TimelineViewport::_handleMultilineClick(int event, int& ret)
@@ -1358,7 +1386,8 @@ namespace mrv
             if (!p.multilineText)
                 return false;
 
-            const math::Vector2i pos = _getRaster();
+            const math::Vector2i pos =
+                multilinePos(_getRaster(), getRenderSize().h);
             if (isInAcceptCorner(p.multilineText->box, pos))
             {
                 ret = acceptMultilineInput();
@@ -1382,7 +1411,8 @@ namespace mrv
             TLRENDER_P();
 
             p.mousePos = _getFocus();
-            const math::Vector2i pos = _getRaster();
+            const math::Vector2i pos =
+                multilinePos(_getRaster(), getRenderSize().h);
             const auto& box = p.multilineText->box;
 
             switch (event)
@@ -1508,7 +1538,7 @@ namespace mrv
             p.mousePos = _getFocus();
             p.mousePress = p.mousePos;
 
-#ifdef VULKAN_BACKEND
+#if defined(VULKAN_BACKEND) || defined(WEBGPU_BACKEND)
             if (p.multilineText)
             {
                 int ret = 0;
@@ -1624,7 +1654,7 @@ namespace mrv
 
             p.mousePos = _getFocus();
 
-#ifdef VULKAN_BACKEND
+#if defined(VULKAN_BACKEND) || defined(WEBGPU_BACKEND)
             if (p.multilineText)
             {
                 int ret = 0;
@@ -1726,10 +1756,11 @@ namespace mrv
 
             if (Fl::event_button1())
             {
-#ifdef VULKAN_BACKEND
+#if defined(VULKAN_BACKEND) || defined(WEBGPU_BACKEND)
                 if (p.multilineText)
                 {
-                    const math::Vector2i pos = _getRaster();
+                    const math::Vector2i pos =
+                        multilinePos(_getRaster(), getRenderSize().h);
                     if (math::contains(p.multilineText->box, pos))
                     {
                         const int ret =
@@ -2299,7 +2330,7 @@ namespace mrv
             p.event_x = Fl::event_x();
             p.event_y = Fl::event_y();
 
-#ifdef VULKAN_BACKEND
+#if defined(VULKAN_BACKEND) || defined(WEBGPU_BACKEND)
             // The base class result is ignored on Vulkan.
             ret = 0;
             if (p.multilineText && _handleMultilineEvent(event, ret))
