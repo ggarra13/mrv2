@@ -486,6 +486,7 @@ namespace mrv
             int _handleVoicePush() noexcept;
             void _handleReleaseScrub(bool pen);
             int _handleReleaseDrawing();
+            int _handleReleaseManipulator();
 
             //! Remember the playback mode so a scrub / pan can restore it.
             void _storePlaybackMode() noexcept;

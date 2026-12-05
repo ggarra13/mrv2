@@ -192,6 +192,29 @@ namespace mrv
             return _p->videoData;
         }
 
+        namespace
+        {
+            //! Keep the selection pointing at the shape that is live in the
+            //! annotation.
+            void remapSelection(std::shared_ptr<draw::Shape>& selected,
+                                const draw::Annotation::Swap& swap)
+            {
+                if (!selected || !swap.from || selected != swap.from)
+                    return;
+
+                swap.from->selected = false;
+                if (swap.to)
+                {
+                    swap.to->selected = true;
+                    selected = swap.to;
+                }
+                else
+                {
+                    selected.reset();      // the selected shape was removed
+                }
+            }
+        }
+
         void TimelineViewport::undo()
         {
             TLRENDER_P();
@@ -199,7 +222,8 @@ namespace mrv
             if (!p.player)
                 return;
 
-            p.player->undoAnnotation();
+            const auto swap = p.player->undoAnnotation();
+            remapSelection(p.selectedShape, swap);
 
 #ifdef MRV2_NETWORK
             tcp->pushMessage("undo", 0);
@@ -218,7 +242,8 @@ namespace mrv
             if (!p.player)
                 return;
 
-            p.player->redoAnnotation();
+            const auto swap = p.player->redoAnnotation();
+            remapSelection(p.selectedShape, swap);
 
 #ifdef MRV2_NETWORK
             tcp->pushMessage("redo", 0);

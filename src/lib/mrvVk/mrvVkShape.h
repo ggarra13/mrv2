@@ -57,6 +57,8 @@ namespace mrv
             radius(1.0) {};
         virtual ~VKCircleShape() {};
 
+        TL_DRAW_CLONE(VKCircleShape);
+
         virtual void draw(
             const std::shared_ptr<timeline_vlk::Render>&,
             const std::shared_ptr<vulkan::Lines> lines) override;
@@ -74,6 +76,8 @@ namespace mrv
     class VKFilledCircleShape : public VKCircleShape
     {
     public:
+        TL_DRAW_CLONE(VKFilledCircleShape);
+
         virtual void draw(
             const std::shared_ptr<timeline_vlk::Render>&,
             const std::shared_ptr<vulkan::Lines> lines) override;
@@ -88,6 +92,8 @@ namespace mrv
         VKPathShape() :
             draw::PathShape() {};
         virtual ~VKPathShape() {};
+
+        TL_DRAW_CLONE(VKPathShape);
 
         virtual void draw(
             const std::shared_ptr<timeline_vlk::Render>&,
@@ -109,6 +115,8 @@ namespace mrv
             VKPathShape() {};
         virtual ~VKPolygonShape() {};
 
+        TL_DRAW_CLONE(VKPolygonShape);
+
         virtual void draw(
             const std::shared_ptr<timeline_vlk::Render>&,
             const std::shared_ptr<vulkan::Lines> lines) override;
@@ -120,6 +128,8 @@ namespace mrv
     class VKFilledPolygonShape : public VKPolygonShape
     {
     public:
+        TL_DRAW_CLONE(VKFilledPolygonShape);
+
         virtual void draw(
             const std::shared_ptr<timeline_vlk::Render>&,
             const std::shared_ptr<vulkan::Lines> lines) override;
@@ -135,6 +145,8 @@ namespace mrv
             VKPathShape() {};
         virtual ~VKArrowShape() {};
 
+        TL_DRAW_CLONE(VKArrowShape);
+
         virtual void draw(
             const std::shared_ptr<timeline_vlk::Render>&,
             const std::shared_ptr<vulkan::Lines> lines) override;
@@ -149,6 +161,9 @@ namespace mrv
         VKRectangleShape() :
             VKPathShape() {};
         virtual ~VKRectangleShape() {};
+
+        TL_DRAW_CLONE(VKRectangleShape);
+
         virtual void draw(
             const std::shared_ptr<timeline_vlk::Render>&,
             const std::shared_ptr<vulkan::Lines> lines) override;
@@ -160,6 +175,8 @@ namespace mrv
     class VKFilledRectangleShape : public VKRectangleShape
     {
     public:
+        TL_DRAW_CLONE(VKFilledRectangleShape);
+
         virtual void draw(
             const std::shared_ptr<timeline_vlk::Render>&,
             const std::shared_ptr<vulkan::Lines> lines) override;
@@ -177,6 +194,8 @@ namespace mrv
             {
             };
         virtual ~VKTextShape() {};
+
+        TL_DRAW_CLONE(VKTextShape);
 
         int accept();
 
@@ -244,6 +263,8 @@ namespace mrv
             VKPathShape() {};
         virtual ~VKLinkShape() {};
 
+        TL_DRAW_CLONE(VKLinkShape);
+
         void open();
         bool edit();
         int handle(int event);
@@ -270,6 +291,8 @@ namespace mrv
         VKErasePathShape() :
             VKPathShape() {};
         virtual ~VKErasePathShape() {};
+
+        TL_DRAW_CLONE(VKErasePathShape);
 
         virtual void draw(
             const std::shared_ptr<timeline_vlk::Render>&,

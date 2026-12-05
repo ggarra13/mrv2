@@ -41,6 +41,7 @@ namespace tl
 
             virtual void draw(const std::shared_ptr<timeline::IRender>&) {};
 
+            virtual std::shared_ptr<Shape> clone() const = 0;   // pure, see note
         public:
             math::Matrix4x4f matrix;
             image::Color4f color;
@@ -51,6 +52,10 @@ namespace tl
             float pen_size;
         };
 
+#define TL_DRAW_CLONE(Class)                                         \
+        std::shared_ptr<tl::draw::Shape> clone() const override      \
+        { return std::make_shared<Class>(*this); }
+
         class PathShape : public Shape
         {
         public:
@@ -59,6 +64,8 @@ namespace tl
             virtual ~PathShape() {};
 
             virtual void draw(const std::shared_ptr<timeline::IRender>&) {};
+
+            TL_DRAW_CLONE(PathShape);
 
             PointList pts;
         };
@@ -75,6 +82,8 @@ namespace tl
             Fl_Color circle_color = FL_RED;
             std::string text;
             std::string date = "Today";
+
+            TL_DRAW_CLONE(NoteShape);
         };
 
         void to_json(nlohmann::json&, const Shape&);

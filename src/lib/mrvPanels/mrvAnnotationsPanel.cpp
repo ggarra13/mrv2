@@ -328,7 +328,7 @@ namespace mrv
                 [=, this](auto o)
                 {
                     settings->setValue(kSoftBrush, 0);
-                    redrawWindows();
+                    p.ui->uiView->redrawWindows();
                 });
 
             bt = softBrush = bW = new Widget< Button >(X + 200, Y, 25, 25);
@@ -347,7 +347,7 @@ namespace mrv
                 [=, this](auto o)
                 {
                     settings->setValue(kSoftBrush, 1);
-                    redrawWindows();
+                    p.ui->uiView->redrawWindows();
                 });
 
             pg->resizable(0);

@@ -888,6 +888,7 @@ namespace mrv
                 if (hit.shape) {
                     hit.shape->selected = true;
                     p.selectedShape = hit.shape;
+                    p.beforeShape = p.selectedShape->clone();
                 }
                 else
                 {
@@ -1912,6 +1913,29 @@ namespace mrv
             }
         }
 
+        int TimelineViewport::_handleReleaseManipulator()
+        {
+            TLRENDER_P();
+
+            p.lastEvent = 0;
+
+            auto player = getTimelinePlayer();
+            if (!player)
+                return 0;
+
+            auto annotation = player->getAnnotation();
+            if (!annotation)
+                return 0;
+
+            if (!p.selectedShape || !p.beforeShape)
+                return 0;
+
+            player->commitShapeEdit(annotation, p.selectedShape,
+                                    p.beforeShape);
+
+            return 1;
+        }
+
         int TimelineViewport::_handleReleaseDrawing()
         {
             TLRENDER_P();
@@ -1920,11 +1944,11 @@ namespace mrv
 
             auto player = getTimelinePlayer();
             if (!player)
-                return 1;
+                return 0;
 
             auto annotation = player->getAnnotation();
             if (!annotation)
-                return 1;
+                return 0;
 
             std::shared_ptr<draw::Shape> shape = annotation->lastShape();
 
@@ -1958,6 +1982,9 @@ namespace mrv
 
             switch (p.actionMode)
             {
+            case ActionMode::kManipulator:
+                return _handleReleaseManipulator();
+                return 1;
             case ActionMode::kPolygon:
             case ActionMode::kFilledPolygon:
                 return 1;

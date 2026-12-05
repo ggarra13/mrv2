@@ -278,6 +278,9 @@ namespace mrv
             //! Selected annotation shape if any.
             std::shared_ptr<draw::Shape> selectedShape;
 
+            //! Previous annotation shape before change (at gesture start).
+            std::shared_ptr<draw::Shape> beforeShape;
+
             //! Overlay.
             std::shared_ptr<image::Image> overlayImage;
 

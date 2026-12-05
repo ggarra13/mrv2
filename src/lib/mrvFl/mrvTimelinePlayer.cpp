@@ -92,7 +92,7 @@ namespace mrv
         //! Last annotation undone.
         std::vector<std::shared_ptr<draw::Annotation> > undoAnnotations;
 
-#if defined(TLRENDER_FFMPEG) && !defined(__EMSCRIPTEN__) 
+#if defined(TLRENDER_FFMPEG) && !defined(__EMSCRIPTEN__)
         //! List of voice annotations.
         std::vector<std::shared_ptr<voice::Annotation> > voiceAnnotations;
 
@@ -874,7 +874,7 @@ namespace mrv
 
                 // Clear the local undo buffer since new shapes were added
                 // (Matches the behavior of Annotation::push_back)
-                existingAnnotation->undo_shapes.clear();
+                existingAnnotation->undo_edits.clear();
             }
             else
             {
@@ -928,7 +928,7 @@ namespace mrv
             p.annotations.end());
     }
 
-    void TimelinePlayer::undoAnnotation()
+    draw::Annotation::Swap TimelinePlayer::undoAnnotation()
     {
         TLRENDER_P();
 
@@ -939,21 +939,17 @@ namespace mrv
             {
                 p.annotations = p.undoAnnotations;
                 p.undoAnnotations.clear();
-                return;
             }
-            if (!annotation)
-                return;
+            return {};
         }
 
-        annotation->undo();
+        auto swap = annotation->undo();
         if (annotation->empty())
-        {
-            // If no shapes we remove the annotation too
             removeAnnotation(annotation);
-        }
+        return swap;
     }
 
-    void TimelinePlayer::redoAnnotation()
+    draw::Annotation::Swap TimelinePlayer::redoAnnotation()
     {
         TLRENDER_P();
 
@@ -971,8 +967,8 @@ namespace mrv
             }
         }
         if (!annotation)
-            return;
-        annotation->redo();
+            return {};
+        return annotation->redo();
     }
 
     void
@@ -983,32 +979,19 @@ namespace mrv
 
     bool TimelinePlayer::hasUndo() const
     {
-        TLRENDER_P();
         auto annotation = getAnnotation();
         if (!annotation)
-        {
-            if (p.undoAnnotations.empty())
-                return false;
-        }
-        return true;
+            return !_p->undoAnnotations.empty();
+        return annotation->hasUndo();
     }
 
     bool TimelinePlayer::hasRedo() const
     {
         TLRENDER_P();
-
         auto annotation = getAnnotation();
-        if (!annotation)
-        {
-            if (!p.undoAnnotations.empty())
-            {
-                annotation = getUndoAnnotation();
-            }
-        }
-        if (!annotation)
-            return false;
-
-        return !annotation->undo_shapes.empty();
+        if (!annotation && !p.undoAnnotations.empty())
+            annotation = getUndoAnnotation();
+        return annotation && annotation->hasRedo();
     }
 
 #if defined(TLRENDER_FFMPEG) && !defined(__EMSCRIPTEN__)
@@ -1163,6 +1146,21 @@ namespace mrv
             p.voiceAnnotations.end());
     }
 #endif
+
+    void TimelinePlayer::commitShapeEdit(
+        const std::shared_ptr<draw::Annotation>& annotation,
+        const std::shared_ptr<draw::Shape>& current,
+        const std::shared_ptr<draw::Shape>& before)
+    {
+        TLRENDER_P();
+        if (!annotation)
+            return;
+        annotation->commitModify(current, before);
+        p.undoAnnotations.clear();
+        if (timelineViewport)
+            timelineViewport->updateUndoRedoButtons();
+        // Network: see note below.
+    }
 
     void TimelinePlayer::timerEvent()
     {
