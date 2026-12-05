@@ -96,7 +96,7 @@ namespace mrv
         //! Bounding box of the points, grown by half the pen size, in raster
         //! space.
         //! Returns false if the shape has no points.
-        bool getBBox(math::Vector2f& min, math::Vector2f& max) const override;
+        virtual bool getBBox(math::Vector2f& min, math::Vector2f& max) const;
     };
 
     void to_json(nlohmann::json& json, const VKPathShape& value);

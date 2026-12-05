@@ -363,6 +363,7 @@ namespace mrv
                 [=, this](auto o)
                 {
                     settings->setValue(kPenSize, static_cast<int>(o->value()));
+                    p.ui->uiView->updateSelectedShape();
                     p.ui->uiView->redrawWindows();
                 });
 

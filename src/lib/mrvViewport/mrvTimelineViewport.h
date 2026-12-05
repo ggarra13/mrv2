@@ -291,6 +291,9 @@ namespace mrv
 
             void setPlayback(const timeline::Playback) noexcept;
 
+            //! Update colors and width of selected shape if any.
+            void updateSelectedShape();
+
             //! Set the Annotation previous ghost frames.
             void setGhostPrevious(int);
 

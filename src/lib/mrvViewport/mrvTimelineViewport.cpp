@@ -2089,6 +2089,29 @@ namespace mrv
             c->uiCoord->value(buf);
         }
 
+        void TimelineViewport::updateSelectedShape()
+        {
+            TLRENDER_P();
+
+            if (!p.selectedShape)
+                return;
+
+            float pen_size = _getPenSize();
+            p.selectedShape->pen_size = pen_size;
+
+            uint8_t r, g, b;
+            SettingsObject* settings = p.ui->app->settings();
+            uint32_t fltk_color = p.ui->uiPenColor->color();
+
+            Fl::get_color((Fl_Color)fltk_color, r, g, b);
+            float alpha = p.ui->uiPenOpacity->value();
+            const image::Color4f color(
+                r / 255.F, g / 255.F, b / 255.F, alpha);
+
+            p.selectedShape->color = color;
+            redrawWindows();
+        }
+
         //! Set the Annotation previous ghost frames.
         void TimelineViewport::setGhostPrevious(int x)
         {
