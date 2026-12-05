@@ -29,13 +29,13 @@ namespace mrv
             void drawMesh(const std::shared_ptr<timeline::IRender>& render,
                           const geom::TriangleMesh2& mesh,
                           const image::Color4f& color);
-            
+
             //! Draw a single rectangle in raster coordinates.
             void drawRect(
                 const std::shared_ptr<timeline::IRender>& render,
                 const math::Vector2f& start, const math::Vector2f& end,
                 const image::Color4f& color);
-            
+
             //! Draw a single line in raster coordinates with a mesh.
             void drawLine(
                 const std::shared_ptr<timeline::IRender>& render,
@@ -66,13 +66,14 @@ namespace mrv
                 const std::shared_ptr<timeline::IRender>& render,
                 const math::Vector2f& center, const float radius,
                 const image::Color4f& color, const unsigned sides = 20);
-            
+
             //! Draw drawing cursor (two circles, one white, one black).
             void drawCursor(
                 const std::shared_ptr<timeline::IRender>& render,
                 const math::Vector2f& center, const float radius,
                 const image::Color4f& color);
 
+            void setPickColor(const std::optional<image::Color4f>& c);
         private:
             TLRENDER_PRIVATE();
         };

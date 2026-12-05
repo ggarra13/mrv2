@@ -28,15 +28,21 @@ namespace mrv
             //! OpenGL Offscreen buffers
             image::PixelType colorBufferType = image::PixelType::RGBA_F32;
 
+            // OpenGL Renderers.
             std::shared_ptr<timeline_gl::Render> render;
+
+            // Buffers.
             std::shared_ptr<tl::gl::OffscreenBuffer> buffer;
             std::shared_ptr<tl::gl::OffscreenBuffer> stereoBuffer;
             std::shared_ptr<tl::gl::OffscreenBuffer> annotation;
+            std::shared_ptr<tl::gl::OffscreenBuffer> pickBuffer;
+
+            // Device image.
             std::shared_ptr<tl::image::Image> annotationImage;
-            
+
             // only used on APPLE
             std::shared_ptr<tl::gl::OffscreenBuffer> overlay;
-            
+
             std::shared_ptr<gl::Shader> shader;
             std::shared_ptr<gl::Shader> annotationShader;
 
@@ -48,14 +54,14 @@ namespace mrv
             GLsync overlayFence;
             std::shared_ptr<gl::VBO> vbo;
             std::shared_ptr<gl::VAO> vao;
-            
+
             std::shared_ptr<opengl::Lines> lines;
 
             bool init_debug = false;
         };
 
     }
-    
+
 //! Define a variable, "gl", that references the private implementation.
 #define MRV2_GL() auto& gl = *_gl
 

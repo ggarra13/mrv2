@@ -97,6 +97,7 @@ namespace mrv
             gl.lines.reset();
             gl.buffer.reset();
             gl.annotation.reset();
+            gl.pickBuffer.reset();
             gl.overlay.reset();
             gl.shader.reset();
             gl.annotationShader.reset();

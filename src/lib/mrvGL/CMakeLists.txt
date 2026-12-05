@@ -29,6 +29,7 @@ set(SOURCES
     mrvGLUtil.cpp
     mrvGLViewport.cpp
     mrvGLViewportDraw.cpp
+    mrvGLViewportPick.cpp
     mrvGLViewportPrims.cpp
     mrvGLWindow.cpp
     mrvSaveImage.cpp

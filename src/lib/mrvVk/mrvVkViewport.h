@@ -72,7 +72,15 @@ namespace mrv
             void _retryHDR();
 
         protected:
-            
+
+            //! mx, my in FLTK event coordinates. Returns empty result if
+            //! nothing hit.
+            PickResult _pickShape(
+                int mx, int my, const math::Matrix4x4f& mvp,
+                const OTIO_NS::RationalTime& time,
+                const std::vector<std::shared_ptr<draw::Annotation>>& annotations,
+                int radius) override;
+
             void _afterColorspaceSelected();
             void _updateHDRMetadata();
 

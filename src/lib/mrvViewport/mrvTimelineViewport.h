@@ -38,6 +38,7 @@
 
 #include <tlCore/ValueObserver.h>
 
+#include <tlDraw/Annotation.h>
 #include <tlDraw/Shape.h>
 
 
@@ -640,6 +641,19 @@ namespace mrv
             voice::MouseData currentMouseData;
             std::shared_ptr<voice::VoiceOver> currentVoiceOver;
             std::shared_ptr<tl::draw::Shape>  currentLink;
+
+            struct PickResult
+            {
+                std::shared_ptr<tl::draw::Annotation> annotation;
+                std::shared_ptr<tl::draw::Shape> shape;
+            };
+
+            virtual
+            PickResult _pickShape(
+                int mx, int my, const math::Matrix4x4f& mvp,
+                const OTIO_NS::RationalTime& time,
+                const std::vector<std::shared_ptr<tl::draw::Annotation>>& annotations,
+                int radius = 4) = 0;
 
             TLRENDER_PRIVATE();
         };

@@ -1339,7 +1339,8 @@ namespace mrv
                 p.actionMode == ActionMode::kSelection ||
                 p.actionMode == ActionMode::kRotate ||
                 p.actionMode == ActionMode::kVoice ||
-                p.actionMode == ActionMode::kLink)
+                p.actionMode == ActionMode::kLink ||
+                p.actionMode == ActionMode::kManipulator)
             {
                 set_cursor(FL_CURSOR_CROSS);
             }

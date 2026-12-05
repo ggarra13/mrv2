@@ -109,6 +109,9 @@ namespace tl
             //! Set the HDR options.
             virtual void setHDROptions(const HDROptions&) = 0;
 
+            //! Set the pick color or null
+            virtual void setPickColor(const std::optional<image::Color4f>&);
+
             //! Draw a rectangle.
             virtual void drawRect(
                 const math::Box2i&, const image::Color4f&,
@@ -163,6 +166,7 @@ namespace tl
 
         protected:
             std::weak_ptr<system::Context> _context;
+            std::optional<image::Color4f>  _pickColor;
         };
     } // namespace timeline
 } // namespace tl

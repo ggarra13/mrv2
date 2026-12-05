@@ -34,6 +34,8 @@ namespace mrv
             std::shared_ptr<vlk::Shader> hardShader;
             std::shared_ptr<vlk::VBO> vbo;
             std::shared_ptr<vlk::VAO> vao;
+
+            std::optional<image::Color4f> pickColor;
         };
 
         Lines::Lines(Fl_Vk_Context& vulkan_ctx, VkRenderPass renderPass) :
@@ -45,17 +47,22 @@ namespace mrv
 
         Lines::~Lines() {}
 
+        void Lines::setPickColor(const std::optional<image::Color4f>& c)
+        {
+            _p->pickColor = c;
+        }
+
         void Lines::drawMesh(
             const std::shared_ptr<timeline_vlk::Render>& render,
             const geom::TriangleMesh2& mesh,
-            const image::Color4f& color,
+            const image::Color4f& inColor,
             const bool soft,
             const std::string& pipelineName)
         {
             bool enableBlending = false;
             if (color.a < 0.99F)
                 enableBlending = true;
-        
+
             VkBlendFactor srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA;
             VkBlendFactor dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
             VkBlendFactor srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
@@ -96,7 +103,7 @@ namespace mrv
                 render->setRenderPass(oldRenderPass);
             }
         }
-        
+
         void Lines::drawLines(
             const std::shared_ptr<timeline_vlk::Render>& render,
             const draw::PointList& pts, const image::Color4f& color,
@@ -200,7 +207,7 @@ namespace mrv
                                      mesh, math::Vector2i(0, 0),
                                      color);
         }
-        
+
         void Lines::drawCircle(
             const std::shared_ptr<timeline_vlk::Render>& render,
             const math::Vector2f& center, const float radius, const float width,

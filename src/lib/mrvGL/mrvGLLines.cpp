@@ -37,6 +37,8 @@ namespace mrv
             std::shared_ptr<gl::Shader> hardShader = nullptr;
             std::shared_ptr<gl::VBO> vbo;
             std::shared_ptr<gl::VAO> vao;
+
+            std::optional<image::Color4f> pickColor;
         };
 
         Lines::Lines() :
@@ -45,11 +47,16 @@ namespace mrv
         }
 
         Lines::~Lines() {}
-        
+
+        void Lines::setPickColor(const std::optional<image::Color4f>& c)
+        {
+            _p->pickColor = c;
+        }
+
         void Lines::drawLines(
             const std::shared_ptr<timeline::IRender>& render,
-            const draw::PointList& pts, const image::Color4f& color,
-            const float width, const bool soft,
+            const draw::PointList& pts, const image::Color4f& colorIn,
+            const float width, const bool softIn,
             const draw::Polyline2D::JointStyle jointStyle,
             const draw::Polyline2D::EndCapStyle endStyle,
             const bool catmullRomSpline, const bool allowOverlap)
@@ -74,6 +81,11 @@ namespace mrv
             }
 
             using namespace tl::draw;
+
+            // Picking: flat color, no soft edges (soft shader writes a
+            //                                     falloff alpha).
+            const bool soft = softIn && !p.pickColor;
+            const image::Color4f& color = p.pickColor ? *p.pickColor : colorIn;
 
             Polyline2D path;
             path.setWidth(width);
@@ -184,26 +196,6 @@ namespace mrv
                 CHECK_GL;
                 p.vao->draw(GL_TRIANGLES, 0, p.vbo->getSize());
                 CHECK_GL;
-
-                // #ifndef NDEBUG
-                //             if (!soft)
-                //             {
-                //                 p.wireShader->bind();
-                //                 CHECK_GL;
-                //                 p.wireShader->setUniform("transform.mvp",
-                //                 mvp); CHECK_GL;
-                //                 p.wireShader->setUniform("color",
-                //                 image::Color4f(1, 0, 0, 1)); CHECK_GL;
-                //                 glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
-                //                 CHECK_GL;
-                //                 p.vao->bind();
-                //                 CHECK_GL;
-                //                 p.vao->draw(GL_TRIANGLES, 0,
-                //                 p.vbo->getSize()); CHECK_GL;
-                //                 glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
-                //                 CHECK_GL;
-                //             }
-                // #endif
             }
         }
 
@@ -227,10 +219,16 @@ namespace mrv
         void Lines::drawCircle(
             const std::shared_ptr<timeline::IRender>& render,
             const math::Vector2f& center, const float radius, const float width,
-            const image::Color4f& color, const bool soft)
+            const image::Color4f& colorIn, const bool softIn)
         {
+            TLRENDER_P();
+
             const int triangleAmount = 30;
             const double twoPi = math::pi * 2.0;
+
+            const bool soft = softIn && !p.pickColor;
+            const image::Color4f& color = p.pickColor ? *p.pickColor : colorIn;
+
 
             draw::PointList verts;
             verts.reserve(triangleAmount);
@@ -251,12 +249,16 @@ namespace mrv
         void Lines::drawFilledCircle(
             const std::shared_ptr<timeline::IRender>& render,
             const math::Vector2f& center, const float radius,
-            const image::Color4f& color, const unsigned sides)
+            const image::Color4f& colorIn, const unsigned sides)
         {
+            TLRENDER_P();
+
             auto mesh = geom::circleFilled(center, radius, sides);
+
+            const image::Color4f& color = p.pickColor ? *p.pickColor : colorIn;
             render->drawMesh(mesh, math::Vector2i(0, 0), color);
         }
-        
+
         void Lines::drawCursor(
             const std::shared_ptr<timeline::IRender>& render,
             const math::Vector2f& center, const float radius,

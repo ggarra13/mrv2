@@ -245,6 +245,8 @@ namespace mrv
                     pos.x <= box.min.x + kMultilineAcceptSize &&
                     pos.y <= box.max.y &&
                     pos.y >= box.max.y - kMultilineAcceptSize);
+#elif defined(OPENGL_BACKEND)
+            return false; // we use Fl_Widgets, not custom text drawings.
 #endif
         }
 
@@ -869,6 +871,25 @@ namespace mrv
 
             if (p.actionMode == ActionMode::kVoice)
                 return _handleVoicePush();
+
+            if (p.actionMode == ActionMode::kManipulator)
+            {
+                if (!p.player)
+                    return 0;
+
+                auto currentTime = p.player->currentTime();
+                const auto annotations = p.player->getAllAnnotations();
+
+                const auto mvp = projectionMatrix();
+
+                // e.g. in handle(FL_PUSH) when in a "select" action mode
+                auto hit = _pickShape(Fl::event_x(), Fl::event_y(), mvp,
+                                      currentTime, annotations);
+                if (hit.shape) {
+                    /* select / move / delete / open link */
+                    std::cerr << "hit shape " << hit.shape << std::endl;
+                }
+            }
 
             return _handlePushLeftMouseButtonShapes();
         }

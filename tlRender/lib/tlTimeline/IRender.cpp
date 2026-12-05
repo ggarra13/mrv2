@@ -16,5 +16,10 @@ namespace tl
         IRender::IRender() {}
 
         IRender::~IRender() {}
+
+        void IRender::setPickColor(const std::optional<image::Color4f>& c)
+        {
+            _pickColor = c;
+        }
     } // namespace timeline
 } // namespace tl
