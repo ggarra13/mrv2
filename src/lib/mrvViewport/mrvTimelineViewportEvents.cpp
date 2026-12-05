@@ -824,6 +824,34 @@ namespace mrv
         // Left mouse button: push, drag, selection
         // ---------------------------------------------------------------
 
+        int TimelineViewport::_hitSelectedCorner(const math::Vector2f& r)
+        {
+            TLRENDER_P();
+            math::Vector2f min, max;
+            if (!_getSelectedShapeBBox(min, max))
+                return -1;
+
+            // Tolerance in device pixels -> raster units.
+            const float tol = (12.F * const_cast<TimelineViewport*>(this)->pixels_per_unit())
+                              / p.viewZoom;
+
+            const math::Vector2f c[4] = {
+                {min.x, min.y},
+                {max.x, min.y},
+                {max.x, max.y},
+                {min.x, max.y}};
+
+            int best = -1;
+            float bestD2 = tol * tol;
+            for (int i = 0; i < 4; ++i)
+            {
+                const float dx = r.x - c[i].x, dy = r.y - c[i].y;
+                const float d2 = dx * dx + dy * dy;
+                if (d2 <= bestD2) { bestD2 = d2; best = i; }
+            }
+            return best;
+        }
+
         int TimelineViewport::_handlePushLeftMouseButton() noexcept
         {
             TLRENDER_P();
@@ -877,6 +905,26 @@ namespace mrv
                 if (!p.player)
                     return 0;
 
+                if (p.selectedShape)
+                {
+                    const auto r = _getRasterf();
+                    p.activeCorner = _hitSelectedCorner(r);
+                    if (p.activeCorner >= 0)
+                    {
+                        math::Vector2f min, max;
+                        _getSelectedShapeBBox(min, max);
+                        const math::Vector2f c[4] = {
+                            {min.x, min.y},
+                            {max.x, min.y},
+                            {max.x, max.y},
+                            {min.x, max.y}};
+                        p.resizeCorner = c[p.activeCorner];
+                        p.resizeAnchor = c[(p.activeCorner + 2) % 4];   // opposite corner stays fixed
+                        p.beforeShape = p.selectedShape->clone();       // reference for scaling
+                        return 1;
+                    }
+                }
+
                 auto currentTime = p.player->currentTime();
                 const auto annotations = p.player->getAllAnnotations();
 
@@ -886,7 +934,7 @@ namespace mrv
                 auto hit = _pickShape(Fl::event_x(), Fl::event_y(), mvp,
                                       currentTime, annotations);
                 if (hit.shape) {
-                    hit.shape->selected = true;
+                    p.activeCorner = -1;
                     p.selectedShape = hit.shape;
                     p.beforeShape = p.selectedShape->clone();
                 }
@@ -1048,31 +1096,85 @@ namespace mrv
             if (isDrawAction(p.actionMode) && !p.showAnnotations)
                 p.showAnnotations = true;
 
-            if (p.actionMode == ActionMode::kManipulator)
+            if (p.actionMode != ActionMode::kManipulator)
+                return _handleDragLeftMouseButtonShapes();
+
+            if (p.activeCorner >= 0)
             {
+                const auto r = _getRasterf();
 #ifdef VULKAN_BACKEND
-                const auto path =
-                    std::dynamic_pointer_cast<VKPathShape>(p.selectedShape);
+                auto path   = std::dynamic_pointer_cast<VKPathShape>(p.selectedShape);
+                auto before = std::dynamic_pointer_cast<VKPathShape>(p.beforeShape);
+#elif OPENGL_BACKEND
+                auto path   = std::dynamic_pointer_cast<GLPathShape>(p.selectedShape);
+                auto before = std::dynamic_pointer_cast<GLPathShape>(p.beforeShape);
+#elif WEBGPU_BACKEND
+                auto path   = std::dynamic_pointer_cast<WGPUPathShape>(p.selectedShape);
+                auto before = std::dynamic_pointer_cast<WGPUPathShape>(p.beforeShape);
+#endif
+                if (!path || !before) return 0;
+
+                const auto& a = p.resizeAnchor;
+                const auto& c = p.resizeCorner;
+                const float dx = c.x - a.x, dy = c.y - a.y;
+                const float sx = std::abs(dx) > 1e-3F ? (r.x - a.x) / dx : 1.F;
+                const float sy = std::abs(dy) > 1e-3F ? (r.y - a.y) / dy : 1.F;
+
+                for (size_t i = 0; i < path->pts.size(); ++i)
+                {
+                    path->pts[i].x = a.x + (before->pts[i].x - a.x) * sx;
+                    path->pts[i].y = a.y + (before->pts[i].y - a.y) * sy;
+                }
+                redrawWindows();
+                return 1;
+            }
+
+
+#ifdef VULKAN_BACKEND
+            const auto path =
+                std::dynamic_pointer_cast<VKPathShape>(p.selectedShape);
 #endif
 
 #ifdef OPENGL_BACKEND
-                const auto path =
-                    std::dynamic_pointer_cast<GLPathShape>(p.selectedShape);
+            const auto path =
+                std::dynamic_pointer_cast<GLPathShape>(p.selectedShape);
 #endif
 
 #ifdef WEBGPU_BACKEND
-                const auto path =
-                    std::dynamic_pointer_cast<WGPUPathShape>(p.selectedShape);
+            const auto path =
+                std::dynamic_pointer_cast<WGPUPathShape>(p.selectedShape);
 #endif
 
-                if (!path)
+            const auto pos = _getFocus();
+            const int dx = pos.x - p.mousePress.x;
+            const int dy = pos.y - p.mousePress.y;
+            p.mousePress = pos;
+
+            if (!path)
+            {
+#ifdef VULKAN_BACKEND
+                const auto s =
+                    std::dynamic_pointer_cast<VKCircleShape>(p.selectedShape);
+#endif
+
+#ifdef OPENGL_BACKEND
+                const auto s =
+                    std::dynamic_pointer_cast<GLCircleShape>(p.selectedShape);
+#endif
+
+#ifdef WEBGPU_BACKEND
+                const auto s =
+                    std::dynamic_pointer_cast<WGPUCircleShape>(p.selectedShape);
+#endif
+                if (!s)
                     return 0;
-
-
-                const auto pos = _getFocus();
-                const int dx = pos.x - p.mousePress.x;
-                const int dy = pos.y - p.mousePress.y;
-                p.mousePress = pos;
+                s->center.x += dx / p.viewZoom;
+                s->center.y += dy / p.viewZoom;
+                redrawWindows();
+                return 1;
+            }
+            else
+            {
                 for (auto& pnt : path->pts)
                 {
                     pnt.x += dx / p.viewZoom;

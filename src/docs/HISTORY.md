@@ -10,6 +10,8 @@ ChangeLog
 
 - UI/Tablet: Pressing Alt and any pen button allows zooming the view.
 
+- UI: Shape annotations can now be edited.
+
 - Core: cleaned up and refactored mrvEditCallbacks.cpp.
 
 - Core: Made decoding of truncated movies more reliable.

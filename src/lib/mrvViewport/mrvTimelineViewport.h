@@ -483,6 +483,9 @@ namespace mrv
             int _handleKeyboard(int fallback);
             bool _handleVoiceOverKey(unsigned rawkey);
 
+            int _hitSelectedCorner(const math::Vector2f& r);
+            int _getSelectedShapeBBox(math::Vector2f& min,
+                                      math::Vector2f& max);
             int _handleVoicePush() noexcept;
             void _handleReleaseScrub(bool pen);
             int _handleReleaseDrawing();

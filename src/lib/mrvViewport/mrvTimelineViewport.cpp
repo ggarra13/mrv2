@@ -51,6 +51,10 @@
 #include "mrvIcons/OutlineRectangle.h"
 #include "mrvIcons/Polygon.h"
 #include "mrvIcons/Rectangle.h"
+#include "mrvIcons/Redo.h"
+#include "mrvIcons/Redo_deactive.h"
+#include "mrvIcons/Undo.h"
+#include "mrvIcons/Undo_deactive.h"
 
 #include "mrvCore/mrvColorSpaces.h"
 #include "mrvCore/mrvHotkey.h"
@@ -202,10 +206,8 @@ namespace mrv
                 if (!selected || !swap.from || selected != swap.from)
                     return;
 
-                swap.from->selected = false;
                 if (swap.to)
                 {
-                    swap.to->selected = true;
                     selected = swap.to;
                 }
                 else
@@ -3996,14 +3998,26 @@ namespace mrv
             }
 
             if (hasUndo)
+            {
+                p.ui->uiUndoDraw->bind_image(MRV2_LOAD_SVG(Undo));
                 p.ui->uiUndoDraw->activate();
+            }
             else
+            {
+                p.ui->uiUndoDraw->bind_image(MRV2_LOAD_SVG(Undo_deactive));
                 p.ui->uiUndoDraw->deactivate();
+            }
 
             if (hasRedo)
+            {
+                p.ui->uiRedoDraw->bind_image(MRV2_LOAD_SVG(Redo));
                 p.ui->uiRedoDraw->activate();
+            }
             else
+            {
+                p.ui->uiRedoDraw->bind_image(MRV2_LOAD_SVG(Redo_deactive));
                 p.ui->uiRedoDraw->deactivate();
+            }
         }
 
         float TimelineViewport::_getPenSize() const noexcept

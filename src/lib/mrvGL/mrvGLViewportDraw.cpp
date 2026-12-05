@@ -518,23 +518,12 @@ namespace mrv
             if (!p.selectedShape)
                 return;
 
-            math::Box2i box;
             math::Vector2f min, max;
-
-            // p.selectedShape is the std::shared_ptr<draw::Shape> you set from
-            // the _pickShape result (empty on a miss).
-            if (auto s = std::dynamic_pointer_cast<GLPathShape>(p.selectedShape))
-            {
-                if (!s->getBBox(min, max))
-                    return;
-            }
-            else if (auto s = std::dynamic_pointer_cast<GLShape>(p.selectedShape))
-            {
-                if (!s->getBBox(min, max))
-                    return;
-            }
+            if (!_getSelectedShapeBBox(min, max))
+                return;
 
             // Raster-space box, expanded to whole pixels.
+            math::Box2i box;
             box.min = math::Vector2i(
                 static_cast<int>(std::floor(min.x)),
                 static_cast<int>(std::floor(min.y)));
@@ -552,6 +541,30 @@ namespace mrv
 
             // width in raster units; dividing by zoom makes it 1 screen pixel.
             drawRectOutline(gl.render, box, color, 1.F / p.viewZoom);
+
+            const math::Box2i cornerBox1(box.min.x + 1,
+                                         box.min.y + 1,
+                                         2, 2);
+
+            vk.render->drawRect(cornerBox1, color);
+
+            const math::Box2i cornerBox2(box.max.x - 3,
+                                         box.max.y - 3,
+                                         2, 2);
+
+            vk.render->drawRect(cornerBox2, color);
+
+            const math::Box2i cornerBox3(box.min.x + 1,
+                                         box.max.y - 3,
+                                         2, 2);
+
+            vk.render->drawRect(cornerBox3, color);
+
+            const math::Box2i cornerBox4(box.max.x - 3,
+                                         box.min.y + 1,
+                                         2, 2);
+
+            vk.render->drawRect(cornerBox4, color);
 
             gl.render->setTransform(oldTransform);
         }

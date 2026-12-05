@@ -183,6 +183,34 @@ namespace mrv
             return pos;
         }
 
+        int TimelineViewport::_getSelectedShapeBBox(math::Vector2f& min,
+                                                    math::Vector2f& max)
+        {
+            TLRENDER_P();
+
+            // p.selectedHasCorners indicates whether the selected shape
+            // has resizing corners.
+            p.selectedHasCorners = false;
+            if (auto s = std::dynamic_pointer_cast<GLArrowShape>(p.selectedShape))
+            {
+                p.selectedHasCorners = true;
+            }
+
+            // p.selectedShape is the std::shared_ptr<draw::Shape> you set from
+            // the _pickShape result (empty on a miss).
+            if (auto s = std::dynamic_pointer_cast<GLPathShape>(p.selectedShape))
+            {
+                if (!s->getBBox(min, max))
+                    return 0;
+            }
+            else if (auto s = std::dynamic_pointer_cast<GLShape>(p.selectedShape))
+            {
+                if (!s->getBBox(min, max))
+                    return 0;
+            }
+            return 1;
+        }
+
     } // namespace opengl
 
 } // namespace mrv
