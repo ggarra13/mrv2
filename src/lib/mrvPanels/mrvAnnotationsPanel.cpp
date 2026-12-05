@@ -173,7 +173,7 @@ namespace mrv
                     const char* fontName =
                         Fl::get_font_name((Fl_Font)font, &attrs);
                     w->textfont((Fl_Font)font);
-                    w->redraw();
+                    w->redrawWindows();
 #endif
 
 #ifdef VULKAN_BACKEND
@@ -328,7 +328,7 @@ namespace mrv
                 [=, this](auto o)
                 {
                     settings->setValue(kSoftBrush, 0);
-                    redraw();
+                    redrawWindows();
                 });
 
             bt = softBrush = bW = new Widget< Button >(X + 200, Y, 25, 25);
@@ -347,7 +347,7 @@ namespace mrv
                 [=, this](auto o)
                 {
                     settings->setValue(kSoftBrush, 1);
-                    redraw();
+                    redrawWindows();
                 });
 
             pg->resizable(0);
