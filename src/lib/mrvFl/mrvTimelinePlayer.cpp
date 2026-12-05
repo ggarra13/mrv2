@@ -60,6 +60,18 @@ namespace mrv
             delete data;
         }
 
+
+        using AnnotationList = std::vector<std::shared_ptr<draw::Annotation> >;
+
+        AnnotationList::iterator
+        findAt(AnnotationList& list, const OTIO_NS::RationalTime& time)
+        {
+            return std::find_if(
+                list.begin(), list.end(),
+                [time](const auto& a)
+                    { return a->time.almost_equal(time, kOTIOFuzzy); });
+        }
+
     } // namespace
 
     struct TimelinePlayer::Private
@@ -89,8 +101,11 @@ namespace mrv
         //! List of annotations ( drawings/text per time ).
         std::vector<std::shared_ptr<draw::Annotation> > annotations;
 
-        //! Last annotation undone.
+        //! Clear-all/clear-frame snapshot
         std::vector<std::shared_ptr<draw::Annotation> > undoAnnotations;
+
+        //! Emptied by undo, one per time
+        std::vector<std::shared_ptr<draw::Annotation> > redoAnnotations;
 
 #if defined(TLRENDER_FFMPEG) && !defined(__EMSCRIPTEN__)
         //! List of voice annotations.
@@ -806,9 +821,14 @@ namespace mrv
 
         if (found == p.annotations.end())
         {
+            auto stale = findAt(p.redoAnnotations, time);
+            if (stale != p.redoAnnotations.end())
+                p.redoAnnotations.erase(stale);
+
             auto annotation =
                 std::make_shared< draw::Annotation >(time, all_frames);
             p.annotations.push_back(annotation);
+
 #ifdef MRV2_NETWORK
             bool send = App::ui->uiPrefs->SendAnnotations->value();
             if (send)
@@ -840,6 +860,7 @@ namespace mrv
     {
         _p->annotations = value;
         _p->undoAnnotations.clear();
+        _p->redoAnnotations.clear();
     }
 
     void TimelinePlayer::mergeAllAnnotations(
@@ -885,11 +906,16 @@ namespace mrv
 
         // Clear global undo annotations since the timeline state has been modified externally
         p.undoAnnotations.clear();
+        p.redoAnnotations.clear();
     }
 
     void TimelinePlayer::clearFrameAnnotation(const OTIO_NS::RationalTime& time)
     {
         TLRENDER_P();
+
+        auto stale = findAt(p.redoAnnotations, time);
+        if (stale != p.redoAnnotations.end())
+            p.redoAnnotations.erase(stale);
 
         auto found = std::find_if(
             p.annotations.begin(), p.annotations.end(),
@@ -915,6 +941,7 @@ namespace mrv
     {
         _p->undoAnnotations = _p->annotations;
         _p->annotations.clear();
+        _p->redoAnnotations.clear();
     }
 
     void TimelinePlayer::removeAnnotation(
@@ -935,6 +962,7 @@ namespace mrv
         auto annotation = getAnnotation();
         if (!annotation)
         {
+            // Undo of a clear-frame / clear-all.
             if (!p.undoAnnotations.empty())
             {
                 p.annotations = p.undoAnnotations;
@@ -943,9 +971,23 @@ namespace mrv
             return {};
         }
 
-        auto swap = annotation->undo();
+        const auto swap = annotation->undo();
+
         if (annotation->empty())
-            removeAnnotation(annotation);
+        {
+            // No shapes left at this time: remove the annotation from the
+            // timeline, but keep it (with its redo history) for redo.
+            const auto time = annotation->time;
+            p.annotations.erase(
+                std::remove(p.annotations.begin(), p.annotations.end(),
+                            annotation),
+                p.annotations.end());
+
+            auto old = findAt(p.redoAnnotations, time);
+            if (old != p.redoAnnotations.end())
+                p.redoAnnotations.erase(old);
+            p.redoAnnotations.push_back(annotation);
+        }
         return swap;
     }
 
@@ -956,18 +998,29 @@ namespace mrv
         auto annotation = getAnnotation();
         if (!annotation)
         {
-            if (!p.undoAnnotations.empty())
+            if (playback() != timeline::Playback::Stop)
+                return {};
+
+            const auto time = currentTime();
+
+            // 1. Annotation emptied by undo at this time: put it back.
+            auto it = findAt(p.redoAnnotations, time);
+            if (it != p.redoAnnotations.end())
             {
-                annotation = getUndoAnnotation();
-                if (annotation)
-                {
-                    p.annotations.push_back(annotation);
-                    p.undoAnnotations.clear();
-                }
+                annotation = *it;
+                p.redoAnnotations.erase(it);
+                p.annotations.push_back(annotation);
+            }
+            // 2. Redo of a clear-frame (previous behavior).
+            else if ((annotation = getUndoAnnotation()))
+            {
+                p.annotations.push_back(annotation);
+                p.undoAnnotations.clear();
             }
         }
         if (!annotation)
             return {};
+
         return annotation->redo();
     }
 
@@ -979,18 +1032,28 @@ namespace mrv
 
     bool TimelinePlayer::hasUndo() const
     {
+        TLRENDER_P();
+
         auto annotation = getAnnotation();
         if (!annotation)
-            return !_p->undoAnnotations.empty();
+            return !p.undoAnnotations.empty();
         return annotation->hasUndo();
     }
 
     bool TimelinePlayer::hasRedo() const
     {
         TLRENDER_P();
+
         auto annotation = getAnnotation();
-        if (!annotation && !p.undoAnnotations.empty())
-            annotation = getUndoAnnotation();
+        if (!annotation && playback() == timeline::Playback::Stop)
+        {
+            auto list = p.redoAnnotations;                 // copy: findAt takes non-const
+            auto it = findAt(list, currentTime());
+            if (it != list.end())
+                annotation = *it;
+            else
+                annotation = getUndoAnnotation();
+        }
         return annotation && annotation->hasRedo();
     }
 

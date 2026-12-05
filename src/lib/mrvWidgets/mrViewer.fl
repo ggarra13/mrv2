@@ -1417,7 +1417,7 @@ uiView->setActionMode( mrv::ActionMode::kLink );}
                     callback {auto settings = app->settings();
 int a = o->value() * 255;
 settings->setValue( mrv::kPenColorA, a);
-uiView->updateSelectedShape();} selected
+uiView->updateSelectedShape();}
                     tooltip {Opacity of pen stroke} xywh {4 433 38 17} type {Horz Knob} step 0.01 value 1
                   }
                   Fl_Button uiFlipPenColor {
@@ -1442,13 +1442,13 @@ uiView->updateSelectedShape();} selected
                   Fl_Button uiUndoDraw {
                     user_data this user_data_type {ViewerUI*}
                     callback {uiView->undo();}
-                    tooltip {Undo Last Shape Drawn in Current Frame.} image {../../icons/Undo.svg} compress_image 1 xywh {0 489 40 35} deactivate
+                    tooltip {Undo Last Shape Drawn in Current Frame.} image {../../icons/Undo_deactive.svg} compress_image 1 xywh {0 489 40 35} deactivate
                     class {mrv::Button}
                   }
                   Fl_Button uiRedoDraw {
                     user_data this user_data_type {ViewerUI*}
-                    callback {uiView->redo();}
-                    tooltip {Redo Previous Shape Drawn in Current Frame.} image {../../icons/Redo.svg} compress_image 1 xywh {0 524 40 36} deactivate
+                    callback {uiView->redo();} selected
+                    tooltip {Redo Previous Shape Drawn in Current Frame.} image {../../icons/Redo_deactive.svg} compress_image 1 xywh {0 524 40 36} deactivate
                     class {mrv::Button}
                   }
                 }
