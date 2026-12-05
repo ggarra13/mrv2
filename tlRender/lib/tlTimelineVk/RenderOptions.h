@@ -26,15 +26,6 @@
 #define USE_PRECOMPILED_SHADERS 1
 
 //
-// Use 1 for using dynamic stencils.
-//
-#ifdef __APPLE__
-#  define USE_DYNAMIC_STENCILS 0
-#else
-#  define USE_DYNAMIC_STENCILS 0 // 1 not working
-#endif
-
-//
 // Use 1 for using dynamic RGBA write masks.
 // MoltenVK does not currently support dynamic write masks.
 //
@@ -42,7 +33,7 @@
 #  define USE_DYNAMIC_RGBA_WRITE_MASKS 0
 #  define BAKE_OCIO_DISPLAY 1
 #else
-#  define USE_DYNAMIC_RGBA_WRITE_MASKS 1
+#  define USE_DYNAMIC_RGBA_WRITE_MASKS 0
 #  define BAkE_OCIO_DISPLAY 0
 #endif
 

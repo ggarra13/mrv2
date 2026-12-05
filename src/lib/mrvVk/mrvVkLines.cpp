@@ -55,12 +55,14 @@ namespace mrv
         void Lines::drawMesh(
             const std::shared_ptr<timeline_vlk::Render>& render,
             const geom::TriangleMesh2& mesh,
-            const image::Color4f& inColor,
-            const bool soft,
+            const image::Color4f& colorIn,
+            const bool softIn,
             const std::string& pipelineName)
         {
+            TLRENDER_P();
+
             bool enableBlending = false;
-            if (color.a < 0.99F)
+            if (colorIn.a < 0.99F)
                 enableBlending = true;
 
             VkBlendFactor srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA;
@@ -69,6 +71,9 @@ namespace mrv
             VkBlendFactor dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
 
             std::string shaderName = "hard";
+
+            const bool soft = softIn && !p.pickColor;
+            const image::Color4f& color = p.pickColor ? *p.pickColor : colorIn;
 
             if (soft)
             {
@@ -106,8 +111,8 @@ namespace mrv
 
         void Lines::drawLines(
             const std::shared_ptr<timeline_vlk::Render>& render,
-            const draw::PointList& pts, const image::Color4f& color,
-            const float width, const bool soft,
+            const draw::PointList& pts, const image::Color4f& colorIn,
+            const float width, const bool softIn,
             const draw::Polyline2D::JointStyle jointStyle,
             const draw::Polyline2D::EndCapStyle endStyle,
             const bool catmullRomSpline, const bool allowOverlap,
@@ -115,6 +120,9 @@ namespace mrv
         {
             TLRENDER_P();
             using namespace tl::draw;
+
+            const bool soft = softIn && !p.pickColor;
+            const image::Color4f& color = p.pickColor ? *p.pickColor : colorIn;
 
             Polyline2D path;
             path.setWidth(width);
@@ -200,9 +208,13 @@ namespace mrv
         void Lines::drawFilledCircle(
             const std::shared_ptr<timeline_vlk::Render>& render,
             const math::Vector2f& center, const float radius,
-            const image::Color4f& color, const unsigned sides)
+            const image::Color4f& colorIn, const unsigned sides)
         {
+            TLRENDER_P();
+
             auto mesh = geom::circleFilled(center, radius, sides);
+            const image::Color4f& color = p.pickColor ? *p.pickColor : colorIn;
+
             render->drawMeshViewport("viewport", "mesh", "mesh",
                                      mesh, math::Vector2i(0, 0),
                                      color);
@@ -211,9 +223,14 @@ namespace mrv
         void Lines::drawCircle(
             const std::shared_ptr<timeline_vlk::Render>& render,
             const math::Vector2f& center, const float radius, const float width,
-            const image::Color4f& color, const bool soft,
+            const image::Color4f& colorIn, const bool softIn,
             const std::string& pipelineName)
         {
+            TLRENDER_P();
+
+            const bool soft = softIn && !p.pickColor;
+            const image::Color4f& color = p.pickColor ? *p.pickColor : colorIn;
+
             const int triangleAmount = 30;
             const double twoPi = math::pi * 2.0;
 

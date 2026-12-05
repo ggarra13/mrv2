@@ -275,6 +275,9 @@ namespace mrv
             //! Editing.
             std::shared_ptr<VKTextShape> multilineText;
 
+            //! Selected annotation shape if any.
+            std::shared_ptr<draw::Shape> selectedShape;
+
             //! Overlay.
             std::shared_ptr<image::Image> overlayImage;
 

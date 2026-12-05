@@ -361,6 +361,7 @@ namespace mrv
                 setSelectionArea(area);
             }
 
+            p.selectedShape.reset();
 
             if (p.actionMode == ActionMode::kText && mode != ActionMode::kText)
             {
@@ -1335,12 +1336,15 @@ namespace mrv
         {
             TLRENDER_P();
 
-            if (p.actionMode == ActionMode::kScrub ||
-                p.actionMode == ActionMode::kSelection ||
-                p.actionMode == ActionMode::kRotate ||
-                p.actionMode == ActionMode::kVoice ||
-                p.actionMode == ActionMode::kLink ||
-                p.actionMode == ActionMode::kManipulator)
+            if (p.actionMode == ActionMode::kManipulator)
+            {
+                set_cursor(FL_CURSOR_ARROW);
+            }
+            else if (p.actionMode == ActionMode::kScrub ||
+                     p.actionMode == ActionMode::kSelection ||
+                     p.actionMode == ActionMode::kRotate ||
+                     p.actionMode == ActionMode::kVoice ||
+                     p.actionMode == ActionMode::kLink)
             {
                 set_cursor(FL_CURSOR_CROSS);
             }

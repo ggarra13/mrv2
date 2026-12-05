@@ -39,6 +39,12 @@ namespace mrv
         virtual void draw(
             const std::shared_ptr<timeline::IRender>&,
             const std::shared_ptr<opengl::Lines>&) = 0;
+
+
+        //! Bounding box of the points, grown by half the pen size, in raster
+        //! space.
+        //! Returns false if the shape has no points.
+        virtual bool getBBox(math::Vector2f& min, math::Vector2f& max) const = 0;
     };
 
     class GLCircleShape : public GLShape
@@ -52,6 +58,9 @@ namespace mrv
         virtual void draw(
             const std::shared_ptr<timeline::IRender>&,
             const std::shared_ptr<opengl::Lines>&) override;
+
+        virtual
+        bool getBBox(math::Vector2f& min, math::Vector2f& max) const override;
 
         math::Vector2f center;
         double radius;
@@ -83,6 +92,11 @@ namespace mrv
             const std::shared_ptr<timeline::IRender>&,
             const std::shared_ptr<opengl::Lines>&);
         opengl::Lines lines;
+
+        //! Bounding box of the points, grown by half the pen size, in raster
+        //! space.
+        //! Returns false if the shape has no points.
+        virtual bool getBBox(math::Vector2f& min, math::Vector2f& max) const;
     };
 
     void to_json(nlohmann::json& json, const GLPathShape& value);

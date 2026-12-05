@@ -36,6 +36,7 @@ namespace tl
             j["soft"] = value.soft;
             j["laser"] = value.laser;
             j["fade"] = value.fade;
+            j["selected"] = value.selected;
         }
 
         void from_json(const nlohmann::json& j, Shape& value)
@@ -46,6 +47,8 @@ namespace tl
             j.at("soft").get_to(value.soft);
             j.at("laser").get_to(value.laser);
             j.at("fade").get_to(value.fade);
+            if (j.contains("selected"))
+                j.at("selected").get_to(value.selected);
         }
 
         void to_json(nlohmann::json& j, const PathShape& value)

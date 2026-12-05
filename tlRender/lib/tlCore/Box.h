@@ -11,6 +11,8 @@
 #include <tlCore/Size.h>
 #include <tlCore/Vector.h>
 
+#include <tlDraw/Point.h>
+
 namespace tl
 {
     namespace math

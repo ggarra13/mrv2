@@ -55,6 +55,7 @@ namespace mrv
             std::shared_ptr<tl::vlk::OffscreenBuffer> stereoBuffer;
             std::shared_ptr<tl::vlk::OffscreenBuffer> annotation;
             std::shared_ptr<tl::vlk::OffscreenBuffer> overlay;
+            std::shared_ptr<tl::vlk::OffscreenBuffer> pickBuffer;
 
             std::shared_ptr<tl::image::Image> annotationImage; // only used on APPLE
             //! Compositing shaders

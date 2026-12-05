@@ -156,6 +156,8 @@ namespace mrv
                 const float alphamult = 1.F,
                 const float resolutionMultiplier = 1.F) noexcept;
 
+            void _drawShapeSelection() noexcept;
+
             void _calculateColorAreaFullValues(area::Info& info) noexcept;
 
             void _drawWindowArea(const std::string&) const noexcept;

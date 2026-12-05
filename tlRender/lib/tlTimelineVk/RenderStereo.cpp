@@ -210,30 +210,6 @@ namespace tl
 
                 vlk::DepthStencilStateInfo ds;
                 ds.depthTestEnable = VK_FALSE;
-
-#if USE_DYNAMIC_STENCILS
-                //
-                // These are for dynamic stencils
-                //
-                if (ctx.vkCmdSetStencilTestEnableEXT)
-                {
-                    ctx.vkCmdSetStencilTestEnableEXT(p.cmd, VK_TRUE);
-                    ctx.vkCmdSetStencilOpEXT(p.cmd,
-                                             VK_STENCIL_FACE_FRONT_AND_BACK,
-                                             VK_STENCIL_OP_KEEP,
-                                             VK_STENCIL_OP_KEEP,
-                                             VK_STENCIL_OP_KEEP,
-                                             VK_COMPARE_OP_EQUAL);
-                    vkCmdSetStencilCompareMask(p.cmd,
-                                               VK_STENCIL_FACE_FRONT_AND_BACK,
-                                               0xFF);
-                    vkCmdSetStencilWriteMask(p.cmd,
-                                             VK_STENCIL_FACE_FRONT_AND_BACK,
-                                             0x00);
-                    vkCmdSetStencilReference(p.cmd,
-                                             VK_STENCIL_FACE_FRONT_AND_BACK, 1);
-                }
-#else
                 ds.stencilTestEnable = VK_TRUE;
 
                 //
@@ -249,7 +225,6 @@ namespace tl
                 stencilOp.reference = 1;
                 ds.front = stencilOp;
                 ds.back = stencilOp;
-#endif
 
                 createPipeline("stereo_image1",
                                pipelineLayoutName,
@@ -348,27 +323,6 @@ namespace tl
 
                 vlk::DepthStencilStateInfo ds;
                 ds.depthTestEnable = VK_FALSE;
-
-#if USE_DYNAMIC_STENCILS
-                if (ctx.vkCmdSetStencilTestEnableEXT)
-                {
-                    ctx.vkCmdSetStencilTestEnableEXT(p.cmd, VK_TRUE);
-                    ctx.vkCmdSetStencilOpEXT(p.cmd,
-                                             VK_STENCIL_FACE_FRONT_AND_BACK,
-                                             VK_STENCIL_OP_KEEP,
-                                             VK_STENCIL_OP_REPLACE,
-                                             VK_STENCIL_OP_KEEP,
-                                             VK_COMPARE_OP_ALWAYS);
-                    vkCmdSetStencilCompareMask(p.cmd,
-                                               VK_STENCIL_FACE_FRONT_AND_BACK,
-                                               0xFF);
-                    vkCmdSetStencilWriteMask(p.cmd,
-                                             VK_STENCIL_FACE_FRONT_AND_BACK,
-                                             0xFF);
-                    vkCmdSetStencilReference(p.cmd,
-                                             VK_STENCIL_FACE_FRONT_AND_BACK, 1);
-                }
-#else
                 ds.stencilTestEnable = VK_TRUE;
 
                 VkStencilOpState stencilOp = {};
@@ -380,7 +334,6 @@ namespace tl
                 stencilOp.writeMask = 0xFF;
                 stencilOp.reference = 1;
                 ds.front = ds.back = stencilOp;
-#endif
 
                 // Draw stencil mask
                 createPipeline("stereo2_stencil", pipelineLayoutName,
@@ -424,28 +377,6 @@ namespace tl
 
                 vlk::DepthStencilStateInfo ds;
                 ds.depthTestEnable = VK_FALSE;
-
-#if USE_DYNAMIC_STENCILS
-                if (ctx.vkCmdSetStencilTestEnableEXT)
-                {
-                    ctx.vkCmdSetStencilTestEnableEXT(p.cmd, VK_TRUE);
-                    ctx.vkCmdSetStencilOpEXT(p.cmd,
-                                             VK_STENCIL_FACE_FRONT_AND_BACK,
-                                             VK_STENCIL_OP_KEEP,
-                                             VK_STENCIL_OP_KEEP,
-                                             VK_STENCIL_OP_KEEP,
-                                             VK_COMPARE_OP_EQUAL);
-                    vkCmdSetStencilCompareMask(p.cmd,
-                                               VK_STENCIL_FACE_FRONT_AND_BACK,
-                                               0xFF);
-                    vkCmdSetStencilWriteMask(p.cmd,
-                                             VK_STENCIL_FACE_FRONT_AND_BACK,
-                                             0x00);
-                    vkCmdSetStencilReference(p.cmd,
-                                             VK_STENCIL_FACE_FRONT_AND_BACK,
-                                             1);
-                }
-#else
                 ds.stencilTestEnable = VK_TRUE;
 
                 VkStencilOpState stencilOp = {};
@@ -457,7 +388,6 @@ namespace tl
                 stencilOp.writeMask = 0x00;
                 stencilOp.reference = 1;
                 ds.front = ds.back = stencilOp;
-#endif
 
                 createPipeline("stereo_image2",
                                pipelineLayoutName,

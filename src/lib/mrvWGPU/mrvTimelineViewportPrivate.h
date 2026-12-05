@@ -274,6 +274,9 @@ namespace mrv
             //! Editing.
             std::shared_ptr<WGPUTextShape> multilineText;
 
+            //! Selected annotation shape if any.
+            std::shared_ptr<draw::Shape> selectedShape;
+
             //! Overlay.
             std::shared_ptr<image::Image> overlayImage;
 

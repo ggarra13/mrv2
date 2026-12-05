@@ -44,6 +44,7 @@ namespace tl
         public:
             math::Matrix4x4f matrix;
             image::Color4f color;
+            bool selected = false;
             bool soft;
             bool laser;
             float fade;

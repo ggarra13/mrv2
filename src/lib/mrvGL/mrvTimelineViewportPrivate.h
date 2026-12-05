@@ -271,6 +271,9 @@ namespace mrv
             std::shared_ptr<observer::ListObserver<timeline::VideoFrame> >
             videoDataObserver;
 
+            //! Selected annotation shape if any.
+            std::shared_ptr<draw::Shape> selectedShape;
+
             //! Overlay.
             std::shared_ptr<image::Image> overlayImage;
 

@@ -181,6 +181,10 @@ namespace mrv
                 const float alphamult = 1.F,
                 const float resolutionMultiplier = 1.F) noexcept;
 
+            //! Draw a 1 screen pixel outline around the picked shape, in
+            //! raster space.
+            void _drawShapeSelection() noexcept;
+
             void _calculateColorAreaFullValues(area::Info& info) noexcept;
 
             void _drawWindowArea(const std::string& pipelineName,

@@ -882,13 +882,19 @@ namespace mrv
 
                 const auto mvp = projectionMatrix();
 
-                // e.g. in handle(FL_PUSH) when in a "select" action mode
+
                 auto hit = _pickShape(Fl::event_x(), Fl::event_y(), mvp,
                                       currentTime, annotations);
                 if (hit.shape) {
-                    /* select / move / delete / open link */
-                    std::cerr << "hit shape " << hit.shape << std::endl;
+                    hit.shape->selected = true;
+                    p.selectedShape = hit.shape;
                 }
+                else
+                {
+                    p.selectedShape.reset();
+                }
+                redrawWindows();
+                return 1;
             }
 
             return _handlePushLeftMouseButtonShapes();
@@ -1040,6 +1046,40 @@ namespace mrv
 
             if (isDrawAction(p.actionMode) && !p.showAnnotations)
                 p.showAnnotations = true;
+
+            if (p.actionMode == ActionMode::kManipulator)
+            {
+#ifdef VULKAN_BACKEND
+                const auto path =
+                    std::dynamic_pointer_cast<VKPathShape>(p.selectedShape);
+#endif
+
+#ifdef OPENGL_BACKEND
+                const auto path =
+                    std::dynamic_pointer_cast<GLPathShape>(p.selectedShape);
+#endif
+
+#ifdef WEBGPU_BACKEND
+                const auto path =
+                    std::dynamic_pointer_cast<WGPUPathShape>(p.selectedShape);
+#endif
+
+                if (!path)
+                    return 0;
+
+
+                const auto pos = _getFocus();
+                const int dx = pos.x - p.mousePress.x;
+                const int dy = pos.y - p.mousePress.y;
+                p.mousePress = pos;
+                for (auto& pnt : path->pts)
+                {
+                    pnt.x += dx / p.viewZoom;
+                    pnt.y += dy / p.viewZoom;
+                }
+                redrawWindows();
+                return 1;
+            }
 
             return _handleDragLeftMouseButtonShapes();
         }
