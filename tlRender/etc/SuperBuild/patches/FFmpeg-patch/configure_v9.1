@@ -1315,6 +1315,7 @@ test_ld(){
     output=$($ld $LDFLAGS $LDEXEFLAGS $flags $(ld_o $TMPE) $TMPO $libs $extralibs 2>&1)
     ret=$?
     echo "$output" >> $logfile
+    test $ret -eq 0 
     # \@note: \@bug: This notice makes no sense as the linkers can return
     #                different messages on different locales and check_ldflags
     #                is not ever called after this I believe.  This would make
@@ -5123,8 +5124,7 @@ tmpfile(){
     eval $1=$tmp
 }
 
-#trap 'rm -rf -- "$FFTMPDIR"' EXIT
-trap 'echo "$FFMTMPDIR"' EXIT
+trap 'rm -rf -- "$FFTMPDIR"' EXIT
 trap 'exit 2' INT
 
 tmpfile TMPASM .asm
