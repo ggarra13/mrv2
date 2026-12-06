@@ -16,6 +16,8 @@ ChangeLog
 
 - UI: Shape annotations Undo / Redo clearly become active or inactive.
 
+- UI: You can now draw ellipses besides rectangles.  Using ALT while drawing them constrains them to be circles and squares.
+
 - Core: cleaned up and refactored mrvEditCallbacks.cpp.
 
 - Core: Made decoding of truncated movies more reliable.
@@ -30,7 +32,7 @@ Fixes
 Libraries
 ---------
 
-- FFmpeg 9.1
+- FFmpeg n9.1
 - OpenEXR 3.5.5
 - OpenJPH 0.33.0
 
