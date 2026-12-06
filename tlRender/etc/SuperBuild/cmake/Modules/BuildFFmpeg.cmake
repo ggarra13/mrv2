@@ -34,7 +34,7 @@ endif()
 
 if (NOT FFmpeg_FOUND)
     
-    set(FFmpeg_VERSION 9.0.1)
+    set(FFmpeg_VERSION 9.1)  # was 9.0.1
 
     if(NOT EMSCRIPTEN)
         set(FFmpeg_DEPENDENCIES ZLIB ${OpenSSL_DEP})
@@ -83,7 +83,7 @@ if (NOT FFmpeg_FOUND)
             ${FFmpeg_PREFIX}/src/FFmpeg/configure
             ${FFmpeg_PREFIX}/src/FFmpeg/configure.bak
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            ${CMAKE_CURRENT_SOURCE_DIR}/patches/FFmpeg-patch/configure_v9.0.1
+            ${CMAKE_CURRENT_SOURCE_DIR}/patches/FFmpeg-patch/configure_v9.1
             ${FFmpeg_PREFIX}/src/FFmpeg/configure
         )
     endif()
