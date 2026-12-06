@@ -62,7 +62,7 @@ namespace tl
                 Shape() {};
             virtual ~PathShape() {};
 
-            virtual void draw(const std::shared_ptr<timeline::IRender>&) {};
+            virtual void draw(const std::shared_ptr<timeline::IRender>&) override {};
 
             TL_DRAW_CLONE(PathShape);
 

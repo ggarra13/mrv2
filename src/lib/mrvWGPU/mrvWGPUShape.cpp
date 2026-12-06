@@ -166,6 +166,27 @@ namespace
 
 namespace mrv
 {
+    bool WGPUPathShape::getBBox(math::Vector2f& min, math::Vector2f& max) const
+    {
+        if (pts.empty())
+            return false;
+
+        min = math::Vector2f(pts[0].x, pts[0].y);
+        max = min;
+        for (const auto& pt : pts)
+        {
+            min.x = std::min<float>(min.x, pt.x);
+            min.y = std::min<float>(min.y, pt.y);
+            max.x = std::max<float>(max.x, pt.x);
+            max.y = std::max<float>(max.y, pt.y);
+        }
+
+        // Strokes extend the pen size beyond the points.
+        const float pad = pen_size;
+        min.x -= pad; min.y -= pad;
+        max.x += pad; max.y += pad;
+        return true;
+    }
 
     void WGPUPathShape::draw(
         const std::shared_ptr<timeline_wgpu::Render>& render,
@@ -269,11 +290,22 @@ namespace mrv
                          pos, color, enableBlending);
     }
 
+    bool WGPUCircleShape::getBBox(math::Vector2f& min,
+                                  math::Vector2f& max) const
+    {
+        min = math::Vector2f(center.x - radius - pen_size,
+                             center.y - radiusY - pen_size);
+        max = math::Vector2f(center.x + radius + pen_size,
+                             center.y + radiusY + pen_size);
+        return true;
+    }
+
     void WGPUCircleShape::draw(
         const std::shared_ptr<timeline_wgpu::Render>& render,
         const std::shared_ptr<webgpu::Lines>& lines)
     {
-        lines->drawCircle(render, center, radius, pen_size, color, soft);
+        lines->drawEllipse(
+            render, center, radius, radiusY, pen_size, color, soft);
     }
 
     void WGPURectangleShape::draw(

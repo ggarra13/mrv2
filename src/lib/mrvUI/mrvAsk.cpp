@@ -83,6 +83,9 @@ namespace mrv
                     button[b] = new Fl_Return_Button(x, 70, 90, 23);
                 else
                     button[b] = new Fl_Button(x, 70, 90, 23);
+#if FLTK_HAVE_PEN_SUPPORT
+                Fl::Pen::subscribe(button[b]);
+#endif
                 button[b]->align(FL_ALIGN_INSIDE | FL_ALIGN_WRAP);
                 button[b]->callback(button_cb, b);
             }

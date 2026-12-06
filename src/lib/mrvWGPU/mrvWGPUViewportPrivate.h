@@ -38,9 +38,12 @@ namespace mrv
             image::PixelType colorBufferType = image::PixelType::RGBA_F32;
 
             std::shared_ptr<timeline_wgpu::Render> render;
+
             std::shared_ptr<tl::wgpu::OffscreenBuffer> buffer;
             std::shared_ptr<tl::wgpu::OffscreenBuffer> stereoBuffer;
+            std::shared_ptr<tl::wgpu::OffscreenBuffer> pickBuffer;
             std::shared_ptr<tl::wgpu::OffscreenBuffer> annotation;
+
             std::shared_ptr<tl::image::Image> annotationImage;
 
             WGPURenderPipeline pipeline = nullptr;

@@ -32,6 +32,7 @@ mrvWGPUUtil.cpp
 mrvWGPUViewport.cpp # 
 
 mrvWGPUViewportDraw.cpp
+mrvWGPUViewportPick.cpp
 mrvWGPUViewportPrims.cpp
 
 mrvWGPUWindow.cpp #

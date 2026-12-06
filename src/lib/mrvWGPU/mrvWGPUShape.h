@@ -39,6 +39,11 @@ namespace mrv
         virtual void draw(
             const std::shared_ptr<timeline_wgpu::Render>&,
             const std::shared_ptr<webgpu::Lines>&) = 0;
+
+        //! Bounding box of the points, grown by half the pen size, in raster
+        //! space.
+        //! Returns false if the shape has no points.
+        virtual bool getBBox(math::Vector2f& min, math::Vector2f& max) const = 0;
     };
 
     class WGPUCircleShape : public WGPUShape
@@ -51,9 +56,14 @@ namespace mrv
             {};
         virtual ~WGPUCircleShape() {};
 
+        TL_DRAW_CLONE(WGPUCircleShape);
+
         virtual void draw(
             const std::shared_ptr<timeline_wgpu::Render>&,
             const std::shared_ptr<webgpu::Lines>&) override;
+
+        virtual
+        bool getBBox(math::Vector2f& min, math::Vector2f& max) const override;
 
         math::Vector2f center;
         double radius;  //!< Horizontal radius (x semi-axis).
@@ -70,6 +80,8 @@ namespace mrv
     class WGPUFilledCircleShape : public WGPUCircleShape
     {
     public:
+        TL_DRAW_CLONE(WGPUFilledCircleShape);
+
         virtual void draw(
             const std::shared_ptr<timeline_wgpu::Render>&,
             const std::shared_ptr<webgpu::Lines>&) override;
@@ -85,9 +97,17 @@ namespace mrv
             draw::PathShape() {};
         virtual ~WGPUPathShape() {};
 
+        TL_DRAW_CLONE(WGPUPathShape);
+
         virtual void draw(
             const std::shared_ptr<timeline_wgpu::Render>&,
             const std::shared_ptr<webgpu::Lines>&);
+
+        //! Bounding box of the points, grown by half the pen size, in raster
+        //! space.
+        //! Returns false if the shape has no points.
+        virtual bool getBBox(math::Vector2f& min, math::Vector2f& max) const;
+
     };
 
     void to_json(nlohmann::json& json, const WGPUPathShape& value);
@@ -100,6 +120,8 @@ namespace mrv
             WGPUPathShape() {};
         virtual ~WGPUPolygonShape() {};
 
+        TL_DRAW_CLONE(WGPUPolygonShape);
+
         virtual void draw(
             const std::shared_ptr<timeline_wgpu::Render>&,
             const std::shared_ptr<webgpu::Lines>&) override;
@@ -111,6 +133,8 @@ namespace mrv
     class WGPUFilledPolygonShape : public WGPUPolygonShape
     {
     public:
+        TL_DRAW_CLONE(WGPUFilledPolygonShape);
+
         virtual void draw(
             const std::shared_ptr<timeline_wgpu::Render>&,
             const std::shared_ptr<webgpu::Lines>&) override;
@@ -126,6 +150,8 @@ namespace mrv
             WGPUPathShape() {};
         virtual ~WGPUArrowShape() {};
 
+        TL_DRAW_CLONE(WGPUArrowShape);
+
         virtual void draw(
             const std::shared_ptr<timeline_wgpu::Render>&,
             const std::shared_ptr<webgpu::Lines>&) override;
@@ -139,6 +165,9 @@ namespace mrv
     public:
         WGPURectangleShape() :
             WGPUPathShape() {};
+
+        TL_DRAW_CLONE(WGPURectangleShape);
+
         virtual ~WGPURectangleShape() {};
         virtual void draw(
             const std::shared_ptr<timeline_wgpu::Render>&,
@@ -151,6 +180,8 @@ namespace mrv
     class WGPUFilledRectangleShape : public WGPURectangleShape
     {
     public:
+        TL_DRAW_CLONE(WGPUFilledRectangleShape);
+
         virtual void draw(
             const std::shared_ptr<timeline_wgpu::Render>&,
             const std::shared_ptr<webgpu::Lines>&) override;
@@ -234,6 +265,8 @@ namespace mrv
             WGPUPathShape() {};
         virtual ~WGPULinkShape() {};
 
+        TL_DRAW_CLONE(WGPULinkShape);
+
         const math::Box2f getBBox(float scale) const;
 
         virtual void draw(
@@ -261,6 +294,8 @@ namespace mrv
         WGPUErasePathShape() :
             WGPUPathShape() {};
         virtual ~WGPUErasePathShape() {};
+
+        TL_DRAW_CLONE(WGPUErasePathShape);
 
         virtual void draw(
             const std::shared_ptr<timeline_wgpu::Render>&,
