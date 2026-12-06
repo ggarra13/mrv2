@@ -1105,13 +1105,60 @@ namespace mrv
 #ifdef VULKAN_BACKEND
                 auto path   = std::dynamic_pointer_cast<VKPathShape>(p.selectedShape);
                 auto before = std::dynamic_pointer_cast<VKPathShape>(p.beforeShape);
+                auto circle = std::dynamic_pointer_cast<VKCircleShape>(
+                    p.selectedShape);
+                auto circleBefore = std::dynamic_pointer_cast<VKCircleShape>(
+                    p.beforeShape);
 #elif OPENGL_BACKEND
                 auto path   = std::dynamic_pointer_cast<GLPathShape>(p.selectedShape);
                 auto before = std::dynamic_pointer_cast<GLPathShape>(p.beforeShape);
+                auto circle = std::dynamic_pointer_cast<GLCircleShape>(
+                    p.selectedShape);
+                auto circleBefore = std::dynamic_pointer_cast<GLCircleShape>(
+                    p.beforeShape);
 #elif WEBGPU_BACKEND
                 auto path   = std::dynamic_pointer_cast<WGPUPathShape>(p.selectedShape);
                 auto before = std::dynamic_pointer_cast<WGPUPathShape>(p.beforeShape);
+                auto circle = std::dynamic_pointer_cast<WGPUCircleShape>(
+                    p.selectedShape);
+                auto circleBefore = std::dynamic_pointer_cast<WGPUCircleShape>(
+                    p.beforeShape);
 #endif
+                // Circles and ellipses: scale the ellipse's box about the
+                // fixed (opposite) corner, exactly like path points are.
+                if (circle && circleBefore)
+                {
+                    const auto& a = p.resizeAnchor;
+                    const auto& c = p.resizeCorner;
+                    const float dx = c.x - a.x, dy = c.y - a.y;
+                    const float sx =
+                        std::abs(dx) > 1e-3F ? (r.x - a.x) / dx : 1.F;
+                    const float sy =
+                        std::abs(dy) > 1e-3F ? (r.y - a.y) / dy : 1.F;
+
+                    // Box of the ellipse before the resize.
+                    const float x0 = circleBefore->center.x - circleBefore->radius;
+                    const float x1 = circleBefore->center.x + circleBefore->radius;
+                    const float y0 = circleBefore->center.y - circleBefore->radiusY;
+                    const float y1 = circleBefore->center.y + circleBefore->radiusY;
+
+                    // Scaled box (a negative scale flips it, which is fine).
+                    const float nx0 = a.x + (x0 - a.x) * sx;
+                    const float nx1 = a.x + (x1 - a.x) * sx;
+                    const float ny0 = a.y + (y0 - a.y) * sy;
+                    const float ny1 = a.y + (y1 - a.y) * sy;
+
+                    const double minRadius = circle->pen_size / 2;
+                    circle->center.x = (nx0 + nx1) * 0.5F;
+                    circle->center.y = (ny0 + ny1) * 0.5F;
+                    circle->radius =
+                        std::max<double>(std::abs(nx1 - nx0) * 0.5, minRadius);
+                    circle->radiusY =
+                        std::max<double>(std::abs(ny1 - ny0) * 0.5, minRadius);
+                    redrawWindows();
+                    return 1;
+                }
+
                 if (!path || !before) return 0;
 
                 const auto& a = p.resizeAnchor;

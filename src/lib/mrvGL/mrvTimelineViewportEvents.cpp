@@ -170,10 +170,22 @@ namespace mrv
                 if (!shape)
                     return 0;
 
-                shape->pts[1].x = pnt.x;
-                shape->pts[2].x = pnt.x;
-                shape->pts[2].y = pnt.y;
-                shape->pts[3].y = pnt.y;
+                float x = pnt.x;
+                float y = pnt.y;
+
+                if (Fl::event_alt())
+                {
+                    const float dx = x - shape->pts[0].x;
+                    const float dy = y - shape->pts[0].y;
+                    const float side = std::max(std::fabs(dx), std::fabs(dy));
+                    x = shape->pts[0].x + (dx < 0.F ? -side : side);
+                    y = shape->pts[0].y + (dy < 0.F ? -side : side);
+                }
+
+                shape->pts[1].x = x;
+                shape->pts[2].x = x;
+                shape->pts[2].y = y;
+                shape->pts[3].y = y;
 
                 _updateAnnotationShape();
                 redrawWindows();
@@ -304,6 +316,15 @@ namespace mrv
                 shape->center.y = (shape->start.y + pnt.y) * 0.5F;
                 shape->radius = std::fabs(pnt.x - shape->start.x) * 0.5;
                 shape->radiusY = std::fabs(pnt.y - shape->start.y) * 0.5;
+
+                if (Fl::event_alt())
+                {
+                    shape->radiusY = shape->radius;
+                }
+                else
+                {
+                    shape->radiusY = std::fabs(pnt.y - shape->start.y) * 0.5;
+                }
 
                 const double minRadius = shape->pen_size / 2;
                 if (shape->radius < minRadius)
