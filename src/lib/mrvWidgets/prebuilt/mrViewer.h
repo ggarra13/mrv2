@@ -176,6 +176,11 @@ private:
   inline void cb_uiSelection_i(mrv::Button*, ViewerUI*);
   static void cb_uiSelection(mrv::Button*, ViewerUI*);
 public:
+  mrv::Button* uiManipulator;
+private:
+  inline void cb_uiManipulator_i(mrv::Button*, ViewerUI*);
+  static void cb_uiManipulator(mrv::Button*, ViewerUI*);
+public:
   mrv::Button* uiDraw;
 private:
   inline void cb_uiDraw_i(mrv::Button*, ViewerUI*);
