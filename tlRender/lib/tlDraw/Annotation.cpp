@@ -47,6 +47,20 @@ namespace tl
                              undo_edits.end());
         }
 
+        bool Annotation::removeShape(const std::shared_ptr<Shape>& shape)
+        {
+            auto it = std::find(shapes.begin(), shapes.end(), shape);
+            if (it == shapes.end())
+                return false;
+
+            const size_t index = std::distance(shapes.begin(), it);
+            shapes.erase(it);
+
+            undo_edits.push_back({shape, nullptr, index});
+            redo_edits.clear();
+            return true;
+        }
+
         void Annotation::commitModify(const std::shared_ptr<Shape>& current,
                                       const std::shared_ptr<Shape>& before)
         {
@@ -79,12 +93,22 @@ namespace tl
                 Edit e = undo_edits.back();
                 undo_edits.pop_back();
                 Swap swap;
-                auto it = std::find(shapes.begin(), shapes.end(), e.after);
-                if (it != shapes.end())
+                if (!e.after)
                 {
-                    swap.from = e.after;
-                    if (e.before) { *it = e.before; swap.to = e.before; }  // modify
-                    else          { shapes.erase(it); }                     // add
+                    // Removal: put the shape back where it was.
+                    const size_t index = std::min(e.index, shapes.size());
+                    shapes.insert(shapes.begin() + index, e.before);
+                    swap.to = e.before;
+                }
+                else
+                {
+                    auto it = std::find(shapes.begin(), shapes.end(), e.after);
+                    if (it != shapes.end())
+                    {
+                        swap.from = e.after;
+                        if (e.before) { *it = e.before; swap.to = e.before; }  // modify
+                        else          { shapes.erase(it); }                     // add
+                    }
                 }
                 redo_edits.push_back(e);
                 return swap;
@@ -105,7 +129,17 @@ namespace tl
             Edit e = redo_edits.back();
             redo_edits.pop_back();
             Swap swap;
-            if (e.before)
+            if (!e.after)
+            {
+                // Removal: remove it again.
+                auto it = std::find(shapes.begin(), shapes.end(), e.before);
+                if (it != shapes.end())
+                {
+                    shapes.erase(it);
+                    swap.from = e.before;
+                }
+            }
+            else if (e.before)
             {
                 auto it = std::find(shapes.begin(), shapes.end(), e.before);
                 if (it != shapes.end())

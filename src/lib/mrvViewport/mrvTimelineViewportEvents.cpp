@@ -1105,60 +1105,55 @@ namespace mrv
 #ifdef VULKAN_BACKEND
                 auto path   = std::dynamic_pointer_cast<VKPathShape>(p.selectedShape);
                 auto before = std::dynamic_pointer_cast<VKPathShape>(p.beforeShape);
-                auto circle = std::dynamic_pointer_cast<VKCircleShape>(
-                    p.selectedShape);
-                auto circleBefore = std::dynamic_pointer_cast<VKCircleShape>(
-                    p.beforeShape);
 #elif OPENGL_BACKEND
                 auto path   = std::dynamic_pointer_cast<GLPathShape>(p.selectedShape);
                 auto before = std::dynamic_pointer_cast<GLPathShape>(p.beforeShape);
-                auto circle = std::dynamic_pointer_cast<GLCircleShape>(
-                    p.selectedShape);
-                auto circleBefore = std::dynamic_pointer_cast<GLCircleShape>(
-                    p.beforeShape);
 #elif WEBGPU_BACKEND
                 auto path   = std::dynamic_pointer_cast<WGPUPathShape>(p.selectedShape);
                 auto before = std::dynamic_pointer_cast<WGPUPathShape>(p.beforeShape);
-                auto circle = std::dynamic_pointer_cast<WGPUCircleShape>(
-                    p.selectedShape);
-                auto circleBefore = std::dynamic_pointer_cast<WGPUCircleShape>(
-                    p.beforeShape);
 #endif
+#ifdef VULKAN_BACKEND
                 // Circles and ellipses: scale the ellipse's box about the
                 // fixed (opposite) corner, exactly like path points are.
-                if (circle && circleBefore)
                 {
-                    const auto& a = p.resizeAnchor;
-                    const auto& c = p.resizeCorner;
-                    const float dx = c.x - a.x, dy = c.y - a.y;
-                    const float sx =
-                        std::abs(dx) > 1e-3F ? (r.x - a.x) / dx : 1.F;
-                    const float sy =
-                        std::abs(dy) > 1e-3F ? (r.y - a.y) / dy : 1.F;
+                    auto circle = std::dynamic_pointer_cast<VKCircleShape>(
+                        p.selectedShape);
+                    auto circleBefore = std::dynamic_pointer_cast<VKCircleShape>(
+                        p.beforeShape);
+                    if (circle && circleBefore)
+                    {
+                        const auto& a = p.resizeAnchor;
+                        const auto& c = p.resizeCorner;
+                        const float dx = c.x - a.x, dy = c.y - a.y;
+                        const float sx =
+                            std::abs(dx) > 1e-3F ? (r.x - a.x) / dx : 1.F;
+                        const float sy =
+                            std::abs(dy) > 1e-3F ? (r.y - a.y) / dy : 1.F;
 
-                    // Box of the ellipse before the resize.
-                    const float x0 = circleBefore->center.x - circleBefore->radius;
-                    const float x1 = circleBefore->center.x + circleBefore->radius;
-                    const float y0 = circleBefore->center.y - circleBefore->radiusY;
-                    const float y1 = circleBefore->center.y + circleBefore->radiusY;
+                        // Box of the ellipse before the resize.
+                        const float x0 = circleBefore->center.x - circleBefore->radius;
+                        const float x1 = circleBefore->center.x + circleBefore->radius;
+                        const float y0 = circleBefore->center.y - circleBefore->radiusY;
+                        const float y1 = circleBefore->center.y + circleBefore->radiusY;
 
-                    // Scaled box (a negative scale flips it, which is fine).
-                    const float nx0 = a.x + (x0 - a.x) * sx;
-                    const float nx1 = a.x + (x1 - a.x) * sx;
-                    const float ny0 = a.y + (y0 - a.y) * sy;
-                    const float ny1 = a.y + (y1 - a.y) * sy;
+                        // Scaled box (a negative scale flips it, which is fine).
+                        const float nx0 = a.x + (x0 - a.x) * sx;
+                        const float nx1 = a.x + (x1 - a.x) * sx;
+                        const float ny0 = a.y + (y0 - a.y) * sy;
+                        const float ny1 = a.y + (y1 - a.y) * sy;
 
-                    const double minRadius = circle->pen_size / 2;
-                    circle->center.x = (nx0 + nx1) * 0.5F;
-                    circle->center.y = (ny0 + ny1) * 0.5F;
-                    circle->radius =
-                        std::max<double>(std::abs(nx1 - nx0) * 0.5, minRadius);
-                    circle->radiusY =
-                        std::max<double>(std::abs(ny1 - ny0) * 0.5, minRadius);
-                    redrawWindows();
-                    return 1;
+                        const double minRadius = circle->pen_size / 2;
+                        circle->center.x = (nx0 + nx1) * 0.5F;
+                        circle->center.y = (ny0 + ny1) * 0.5F;
+                        circle->radius =
+                            std::max<double>(std::abs(nx1 - nx0) * 0.5, minRadius);
+                        circle->radiusY =
+                            std::max<double>(std::abs(ny1 - ny0) * 0.5, minRadius);
+                        redrawWindows();
+                        return 1;
+                    }
                 }
-
+#endif
                 if (!path || !before) return 0;
 
                 const auto& a = p.resizeAnchor;
@@ -2062,6 +2057,57 @@ namespace mrv
             }
         }
 
+        namespace
+        {
+            //! True if both shapes have the same geometry (points, or
+            //! center and radii).  Unknown shape types count as different.
+            bool sameGeometry(const std::shared_ptr<draw::Shape>& a,
+                              const std::shared_ptr<draw::Shape>& b)
+            {
+                if (!a || !b)
+                    return false;
+
+                const auto pa = std::dynamic_pointer_cast<draw::PathShape>(a);
+                const auto pb = std::dynamic_pointer_cast<draw::PathShape>(b);
+                if (pa && pb)
+                {
+                    if (pa->pts.size() != pb->pts.size())
+                        return false;
+                    for (size_t i = 0; i < pa->pts.size(); ++i)
+                    {
+                        if (pa->pts[i].x != pb->pts[i].x ||
+                            pa->pts[i].y != pb->pts[i].y)
+                            return false;
+                    }
+                    return true;
+                }
+
+#ifdef VULKAN_BACKEND
+                const auto ca = std::dynamic_pointer_cast<VKCircleShape>(a);
+                const auto cb = std::dynamic_pointer_cast<VKCircleShape>(b);
+                if (ca && cb)
+                    return ca->center == cb->center &&
+                           ca->radius == cb->radius &&
+                           ca->radiusY == cb->radiusY;
+#endif
+#ifdef OPENGL_BACKEND
+                const auto ca = std::dynamic_pointer_cast<GLCircleShape>(a);
+                const auto cb = std::dynamic_pointer_cast<GLCircleShape>(b);
+                if (ca && cb)
+                    return ca->center == cb->center &&
+                           ca->radius == cb->radius;
+#endif
+#ifdef WEBGPU_BACKEND
+                const auto ca = std::dynamic_pointer_cast<WGPUCircleShape>(a);
+                const auto cb = std::dynamic_pointer_cast<WGPUCircleShape>(b);
+                if (ca && cb)
+                    return ca->center == cb->center &&
+                           ca->radius == cb->radius;
+#endif
+                return false;
+            }
+        } // namespace
+
         int TimelineViewport::_handleReleaseManipulator()
         {
             TLRENDER_P();
@@ -2078,6 +2124,12 @@ namespace mrv
 
             if (!p.selectedShape || !p.beforeShape)
                 return 0;
+
+            // A click that only selected the shape (no move or resize) has
+            // nothing to undo.  Recording it would leave a do-nothing step in
+            // the undo history, e.g. between a deletion and its undo.
+            if (sameGeometry(p.selectedShape, p.beforeShape))
+                return 1;
 
             player->commitShapeEdit(annotation, p.selectedShape,
                                     p.beforeShape);
@@ -2253,6 +2305,26 @@ namespace mrv
 
             if (_handleVoiceOverKey(rawkey))
                 return 1;
+
+            // Delete the selected shape (undoable).  Text being edited has
+            // the keyboard focus in a child widget, so it never gets here.
+            if (rawkey == FL_Delete && p.selectedShape && p.player)
+            {
+                auto annotation = p.player->getAnnotation();
+                if (annotation &&
+                    p.player->removeShape(annotation, p.selectedShape))
+                {
+                    if (currentLink == p.selectedShape)
+                        currentLink.reset();
+                    p.selectedShape.reset();
+                    p.beforeShape.reset();
+
+                    p.ui->uiTimeline->redraw();
+                    redrawWindows();
+                    updateUndoRedoButtons();
+                    return 1;
+                }
+            }
 
             // Display options.
             if (kResetChanges.match(rawkey))

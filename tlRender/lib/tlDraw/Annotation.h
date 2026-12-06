@@ -21,10 +21,15 @@ namespace tl
         {
         public:
 
+            //! One undoable edit:
+            //!   before == null            : `after` was added
+            //!   before and after set      : `after` was replaced by/modified from `before`
+            //!   after  == null            : `before` was removed from `index`
             struct Edit
             {
-                std::shared_ptr<Shape> before;  // null => shape was added
+                std::shared_ptr<Shape> before;
                 std::shared_ptr<Shape> after;   // the shape in `shapes` after this edit
+                size_t index = 0;               // position of a removed shape
             };
             struct Swap
             {
@@ -48,6 +53,10 @@ namespace tl
             //! `before` must be a clone() taken before the edit started.
             void commitModify(const std::shared_ptr<Shape>& current,
                               const std::shared_ptr<Shape>& before);
+
+            //! Remove `shape` keeping it in the undo buffer, so the removal
+            //! can be undone.  Returns false if the shape was not found.
+            bool removeShape(const std::shared_ptr<Shape>& shape);
 
             std::shared_ptr< Shape > lastShape() const;
 

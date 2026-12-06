@@ -72,6 +72,25 @@ namespace mrv
                     { return a->time.almost_equal(time, kOTIOFuzzy); });
         }
 
+        //! Take an annotation that has no shapes left out of the timeline,
+        //! but keep it (with its undo/redo history) so undo and redo can
+        //! bring it back.  There is one parked annotation per time.
+        void parkEmptyAnnotation(
+            AnnotationList& annotations, AnnotationList& parked,
+            const std::shared_ptr<draw::Annotation>& annotation)
+        {
+            const auto time = annotation->time;
+            annotations.erase(
+                std::remove(annotations.begin(), annotations.end(),
+                            annotation),
+                annotations.end());
+
+            auto old = findAt(parked, time);
+            if (old != parked.end())
+                parked.erase(old);
+            parked.push_back(annotation);
+        }
+
     } // namespace
 
     struct TimelinePlayer::Private
@@ -962,6 +981,21 @@ namespace mrv
         auto annotation = getAnnotation();
         if (!annotation)
         {
+            // An annotation parked because its last shape was deleted (or
+            // undone) may still have something to undo, like the deletion.
+            if (playback() == timeline::Playback::Stop)
+            {
+                auto it = findAt(p.redoAnnotations, currentTime());
+                if (it != p.redoAnnotations.end() && (*it)->hasUndo())
+                {
+                    annotation = *it;
+                    p.redoAnnotations.erase(it);
+                    p.annotations.push_back(annotation);
+                }
+            }
+        }
+        if (!annotation)
+        {
             // Undo of a clear-frame / clear-all.
             if (!p.undoAnnotations.empty())
             {
@@ -973,21 +1007,10 @@ namespace mrv
 
         const auto swap = annotation->undo();
 
+        // No shapes left at this time: remove the annotation from the
+        // timeline, but keep it (with its redo history) for redo.
         if (annotation->empty())
-        {
-            // No shapes left at this time: remove the annotation from the
-            // timeline, but keep it (with its redo history) for redo.
-            const auto time = annotation->time;
-            p.annotations.erase(
-                std::remove(p.annotations.begin(), p.annotations.end(),
-                            annotation),
-                p.annotations.end());
-
-            auto old = findAt(p.redoAnnotations, time);
-            if (old != p.redoAnnotations.end())
-                p.redoAnnotations.erase(old);
-            p.redoAnnotations.push_back(annotation);
-        }
+            parkEmptyAnnotation(p.annotations, p.redoAnnotations, annotation);
         return swap;
     }
 
@@ -1005,7 +1028,7 @@ namespace mrv
 
             // 1. Annotation emptied by undo at this time: put it back.
             auto it = findAt(p.redoAnnotations, time);
-            if (it != p.redoAnnotations.end())
+            if (it != p.redoAnnotations.end() && (*it)->hasRedo())
             {
                 annotation = *it;
                 p.redoAnnotations.erase(it);
@@ -1021,7 +1044,34 @@ namespace mrv
         if (!annotation)
             return {};
 
-        return annotation->redo();
+        const auto swap = annotation->redo();
+
+        // Redoing a deletion can empty the annotation again.
+        if (annotation->empty())
+            parkEmptyAnnotation(p.annotations, p.redoAnnotations, annotation);
+        return swap;
+    }
+
+    bool TimelinePlayer::removeShape(
+        const std::shared_ptr<draw::Annotation>& annotation,
+        const std::shared_ptr<draw::Shape>& shape)
+    {
+        TLRENDER_P();
+
+        if (!annotation || !annotation->removeShape(shape))
+            return false;
+
+        // A new edit invalidates a clear-frame / clear-all snapshot.
+        p.undoAnnotations.clear();
+
+        // No more shapes: remove the annotation from the timeline, keeping
+        // it so that undo can bring the shape (and annotation) back.
+        if (annotation->empty())
+            parkEmptyAnnotation(p.annotations, p.redoAnnotations, annotation);
+
+        if (timelineViewport)
+            timelineViewport->updateUndoRedoButtons();
+        return true;
     }
 
     void
@@ -1036,7 +1086,15 @@ namespace mrv
 
         auto annotation = getAnnotation();
         if (!annotation)
-            return !p.undoAnnotations.empty();
+        {
+            if (!p.undoAnnotations.empty())
+                return true;
+
+            // Parked annotation (its last shape was deleted).
+            auto list = p.redoAnnotations;      // copy: findAt takes non-const
+            auto it = findAt(list, currentTime());
+            return it != list.end() && (*it)->hasUndo();
+        }
         return annotation->hasUndo();
     }
 

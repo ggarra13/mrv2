@@ -390,6 +390,9 @@ namespace mrv
         //! Remove an annotation from list.
         void removeAnnotation(const std::shared_ptr< draw::Annotation >&);
 
+        //! Remove a shape from an annotation.
+        bool removeShape(const std::shared_ptr<draw::Annotation>&,
+                         const std::shared_ptr<draw::Shape>&);
         //! @}
 
         //! @{
