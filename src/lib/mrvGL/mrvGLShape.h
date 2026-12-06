@@ -66,7 +66,7 @@ namespace mrv
 
         math::Vector2f center;
         double radius;
-        opengl::Lines lines;
+        // opengl::Lines lines;
     };
 
     void to_json(nlohmann::json& json, const GLCircleShape& value);
@@ -97,7 +97,7 @@ namespace mrv
         virtual void draw(
             const std::shared_ptr<timeline::IRender>&,
             const std::shared_ptr<opengl::Lines>&);
-        opengl::Lines lines;
+        //opengl::Lines lines;
 
         //! Bounding box of the points, grown by half the pen size, in raster
         //! space.
@@ -121,7 +121,7 @@ namespace mrv
             const std::shared_ptr<timeline::IRender>&,
             const std::shared_ptr<opengl::Lines>&) override;
 
-        opengl::Lines lines;
+        //opengl::Lines lines;
     };
 
     void to_json(nlohmann::json& json, const GLPolygonShape& value);

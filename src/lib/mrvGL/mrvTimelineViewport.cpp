@@ -15,6 +15,8 @@
 
 #include "mrvUI/mrvDesktop.h"
 
+#include "mrvGL/mrvGLShape.h"
+
 #include "mrvViewport/mrvTimelineViewport.h"
 
 #include "mrvWidgets/mrvDragButton.h"

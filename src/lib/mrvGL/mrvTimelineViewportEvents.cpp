@@ -251,37 +251,43 @@ namespace mrv
                 if (!shape)
                     return 0;
 
-                Imath::V2d p1 = shape->pts[0];
-                Imath::V2d lineVector = pnt - p1;
-                double lineLength = lineVector.length();
-
-                const float theta = 45 * M_PI / 180;
-                const double nWidth = lineLength * 0.2;
-
-                const double tPointOnLine =
-                    nWidth / (2 * (tan(theta) / 2) * lineLength);
-                const Imath::V2d& pointOnLine =
-                    pnt + -tPointOnLine * lineVector;
-
-                const Imath::V2d normalVector(-lineVector.y, lineVector.x);
-
-                const double tNormal = nWidth / (2 * lineLength);
-                Imath::V2d tmp = pointOnLine + tNormal * normalVector;
-
-                shape->pts[1] = pnt;
-                shape->pts[2] = tmp;
-                shape->pts[3] = pnt;
-                tmp = pointOnLine + -tNormal * normalVector;
-                shape->pts[4] = tmp;
+                const Imath::V2d p1 = shape->pts[0];
+                const Imath::V2d lineVector = pnt - p1;
+                const double lineLength = lineVector.length();
 
                 float pressure = kPressure * p.pressure;
                 if (pressure <= 0.F)
                     pressure = 1.F;
+
+                pressure = std::max(pressure, shape->pts[0].pressure);
+
+                if (lineLength < 1e-9)
+                {
+                    // Degenerate arrow: collapse everything onto the start
+                    // point.
+                    for (int i = 1; i < 5; ++i)
+                        shape->pts[i] = p1;
+                }
+                else
+                {
+                    const Imath::V2d dir(lineVector / lineLength);   // unit vector
+                    const Imath::V2d perp(-dir.y, dir.x);            // unit normal
+
+                    const double headBack = 0.2 * lineLength; // distance back from tip
+                    const double headHalf = 0.1 * lineLength; // half-width of the head
+
+                    const Imath::V2d base = pnt - dir * headBack;
+
+                    shape->pts[1] = pnt;
+                    shape->pts[2] = base + perp * headHalf;
+                    shape->pts[3] = pnt;
+                    shape->pts[4] = base - perp * headHalf;
+                }
+
                 for (int i = 0; i < 5; ++i)
                     shape->pts[i].pressure = pressure;
 
                 _updateAnnotationShape();
-
                 redrawWindows();
                 return 1;
             }

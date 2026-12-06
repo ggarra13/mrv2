@@ -926,6 +926,7 @@ namespace mrv
             if (p.player->playback() != timeline::Playback::Stop)
                 p.stats.restart(true);
 
+            updateUndoRedoButtons();
             updatePlaybackButtons();
             p.ui->uiMain->fill_menu(p.ui->uiMenuBar);
         }

@@ -10,7 +10,11 @@ ChangeLog
 
 - UI/Tablet: Pressing Alt and any pen button allows zooming the view.
 
+- UI/Tablet: Arrows now correctly support pressure without changing size between drawing and release of the pen-
+
 - UI: Shape annotations can now be edited.
+
+- UI: Shape annotations Undo / Redo clearly become active or inactive.
 
 - Core: cleaned up and refactored mrvEditCallbacks.cpp.
 

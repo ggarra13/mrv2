@@ -173,7 +173,7 @@ namespace mrv
                     const char* fontName =
                         Fl::get_font_name((Fl_Font)font, &attrs);
                     w->textfont((Fl_Font)font);
-                    w->redrawWindows();
+                    w->redraw();
 #endif
 
 #ifdef VULKAN_BACKEND

@@ -546,25 +546,25 @@ namespace mrv
                                          box.min.y + 1,
                                          2, 2);
 
-            vk.render->drawRect(cornerBox1, color);
+            gl.render->drawRect(cornerBox1, color);
 
             const math::Box2i cornerBox2(box.max.x - 3,
                                          box.max.y - 3,
                                          2, 2);
 
-            vk.render->drawRect(cornerBox2, color);
+            gl.render->drawRect(cornerBox2, color);
 
             const math::Box2i cornerBox3(box.min.x + 1,
                                          box.max.y - 3,
                                          2, 2);
 
-            vk.render->drawRect(cornerBox3, color);
+            gl.render->drawRect(cornerBox3, color);
 
             const math::Box2i cornerBox4(box.max.x - 3,
                                          box.min.y + 1,
                                          2, 2);
 
-            vk.render->drawRect(cornerBox4, color);
+            gl.render->drawRect(cornerBox4, color);
 
             gl.render->setTransform(oldTransform);
         }
