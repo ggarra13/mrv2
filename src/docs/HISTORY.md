@@ -12,7 +12,7 @@ ChangeLog
 
 - UI/Tablet: Arrows now correctly support pressure without changing size between drawing and release of the pen-
 
-- UI: Shape annotations can now be edited.
+- UI: All shape annotations can now be edited, deleted, moved and rescaled.
 
 - UI: Shape annotations Undo / Redo clearly become active or inactive.
 
@@ -30,6 +30,7 @@ Fixes
 Libraries
 ---------
 
+- FFmpeg 9.1
 - OpenEXR 3.5.5
 - OpenJPH 0.33.0
 
