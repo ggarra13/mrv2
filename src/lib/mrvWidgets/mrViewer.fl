@@ -1203,7 +1203,7 @@ uiMain->workspace = uiViewGroup;}
             Fl_Group uiToolsGroup {open
               xywh {0 59 42 501}
             } {
-              Fl_Group uiActionGroup {open
+              Fl_Group uiActionGroup {
                 xywh {0 59 42 501} box FLAT_BOX
               } {
                 Fl_Button uiScrub {
@@ -1447,13 +1447,13 @@ uiView->updateSelectedShape();}
                   }
                   Fl_Button uiRedoDraw {
                     user_data this user_data_type {ViewerUI*}
-                    callback {uiView->redo();} selected
+                    callback {uiView->redo();}
                     tooltip {Redo Previous Shape Drawn in Current Frame.} image {../../icons/Redo_deactive.svg} compress_image 1 xywh {0 524 40 36} deactivate
                     class {mrv::Button}
                   }
                 }
               }
-              Fl_Group uiEditGroup {
+              Fl_Group uiEditGroup {open
                 xywh {0 59 42 501} box FLAT_BOX hide
               } {
                 Fl_Button uiSelect {
@@ -1504,19 +1504,19 @@ uiView->updateSelectedShape();}
                   image {../../icons/EditSlice.svg} compress_image 1 xywh {1 410 40 50} down_box DOWN_BOX selection_color 14 hide
                   class {mrv::Button}
                 }
-                Fl_Group {} {
+                Fl_Group {} {open
                   xywh {0 460 42 100}
                 } {
                   Fl_Button uiUndoEdit {
                     user_data this user_data_type {ViewerUI*}
                     callback {mrv::edit_undo_cb(nullptr, v);}
-                    tooltip {Undo Last Edit.} image {../../icons/Undo.svg} compress_image 1 xywh {0 460 40 50} deactivate
+                    tooltip {Undo Last Edit.} image {../../icons/Undo_deactive.svg} compress_image 1 xywh {0 460 40 50} deactivate
                     class {mrv::Button}
                   }
                   Fl_Button uiRedoEdit {
                     user_data this user_data_type {ViewerUI*}
-                    callback {mrv::edit_redo_cb(nullptr, v);}
-                    tooltip {Redo Previous Edit.} image {../../icons/Redo.svg} compress_image 1 xywh {0 510 40 50} deactivate
+                    callback {mrv::edit_redo_cb(nullptr, v);} selected
+                    tooltip {Redo Previous Edit.} image {../../icons/Redo_deactive.svg} compress_image 1 xywh {0 510 40 50} deactivate
                     class {mrv::Button}
                   }
                 }

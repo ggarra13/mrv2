@@ -22,6 +22,11 @@
 
 #include "mrvWidgets/mrvProgressReport.h"
 
+#include "mrvIcons/Undo.h"
+#include "mrvIcons/Undo_deactive.h"
+#include "mrvIcons/Redo.h"
+#include "mrvIcons/Redo_deactive.h"
+
 #include "mrvCore/mrvHome.h"
 #include "mrvCore/mrvFile.h"
 
@@ -946,7 +951,10 @@ namespace mrv
                 return;
             undoBuffer.pop_back();
             if (undoBuffer.empty())
+            {
+                ui->uiUndoEdit->bind_image(MRV2_LOAD_SVG(Undo_deactive));
                 ui->uiUndoEdit->deactivate();
+            }
         }
 
     } // anonymous namespace
@@ -1057,12 +1065,14 @@ namespace mrv
 
         undoBuffer.push_back(buffer);
         ui->uiUndoEdit->activate();
+        ui->uiUndoEdit->bind_image(MRV2_LOAD_SVG(Undo));
     }
 
     void edit_clear_redo(ViewerUI* ui)
     {
         redoBuffer.clear();
         ui->uiRedoEdit->deactivate();
+        ui->uiRedoEdit->bind_image(MRV2_LOAD_SVG(Redo_deactive));
 
         App::unsaved_edits = true;
         ui->uiMain->update_title_bar();
@@ -1099,6 +1109,7 @@ namespace mrv
         buffer.annotations = player->getAllAnnotations();
         redoBuffer.push_back(buffer);
         ui->uiRedoEdit->activate();
+        ui->uiRedoEdit->bind_image(MRV2_LOAD_SVG(Redo));
     }
 
     namespace
@@ -2043,7 +2054,10 @@ namespace mrv
         const auto buffer = undoBuffer.back();
         undoBuffer.pop_back();
         if (undoBuffer.empty())
+        {
             ui->uiUndoEdit->deactivate();
+            ui->uiUndoEdit->bind_image(MRV2_LOAD_SVG(Undo_deactive));
+        }
 
         if (!switchToEDL(buffer.fileName))
             return;
@@ -2074,7 +2088,10 @@ namespace mrv
         const auto buffer = redoBuffer.back();
         redoBuffer.pop_back();
         if (redoBuffer.empty())
+        {
             ui->uiRedoEdit->deactivate();
+            ui->uiRedoEdit->bind_image(MRV2_LOAD_SVG(Redo_deactive));
+        }
 
         if (!switchToEDL(buffer.fileName))
             return;
