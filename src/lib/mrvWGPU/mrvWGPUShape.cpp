@@ -585,6 +585,7 @@ namespace mrv
         json["type"] = "Circle";
         json["center"] = value.center;
         json["radius"] = value.radius;
+        json["radiusY"] = value.radiusY;
     }
 
     void from_json(const nlohmann::json& json, WGPUCircleShape& value)
@@ -592,6 +593,11 @@ namespace mrv
         from_json(json, static_cast<draw::Shape&>(value));
         json.at("center").get_to(value.center);
         json.at("radius").get_to(value.radius);
+        // Files saved before ellipses existed only have "radius".
+        if (json.contains("radiusY"))
+            json.at("radiusY").get_to(value.radiusY);
+        else
+            value.radiusY = value.radius;
     }
 
     void to_json(nlohmann::json& json, const WGPUFilledCircleShape& value)

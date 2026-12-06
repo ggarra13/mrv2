@@ -52,7 +52,8 @@ namespace mrv
     public:
         GLCircleShape() :
             GLShape(),
-            radius(1.0) {};
+            radius(1.0),
+            radiusY(1.0) {};
         virtual ~GLCircleShape() {};
 
         TL_DRAW_CLONE(GLCircleShape);
@@ -66,7 +67,11 @@ namespace mrv
 
         math::Vector2f center;
         double radius;
-        // opengl::Lines lines;
+        double radiusY; //!< Vertical radius (y semi-axis).
+
+        //! Corner where the drag started (not serialized, only used while
+        //! drawing so the shape fits the box dragged by the user).
+        math::Vector2f start;
     };
 
     void to_json(nlohmann::json& json, const GLCircleShape& value);

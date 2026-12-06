@@ -46,7 +46,9 @@ namespace mrv
     public:
         WGPUCircleShape() :
             WGPUShape(),
-            radius(1.0) {};
+            radius(1.0),
+            radiusY(1.0)
+            {};
         virtual ~WGPUCircleShape() {};
 
         virtual void draw(
@@ -54,7 +56,12 @@ namespace mrv
             const std::shared_ptr<webgpu::Lines>&) override;
 
         math::Vector2f center;
-        double radius;
+        double radius;  //!< Horizontal radius (x semi-axis).
+        double radiusY; //!< Vertical radius (y semi-axis).
+
+        //! Corner where the drag started (not serialized, only used while
+        //! drawing so the shape fits the box dragged by the user).
+        math::Vector2f start;
     };
 
     void to_json(nlohmann::json& json, const WGPUCircleShape& value);

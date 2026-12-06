@@ -54,6 +54,13 @@ namespace mrv
                 const bool catmullRomSpline = false,
                 const bool allowOverlap = false);
 
+            //! Draw an ellipse outline (radiusX, radiusY are semi-axes).
+            void drawEllipse(
+                const std::shared_ptr<timeline::IRender>& render,
+                const math::Vector2f& center, const float radiusX,
+                const float radiusY, const float width,
+                const image::Color4f& color, const bool soft = false);
+
             //! Draw a circle.
             void drawCircle(
                 const std::shared_ptr<timeline::IRender>& render,

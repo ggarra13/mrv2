@@ -7,6 +7,8 @@
 #include "mrvVk/mrvVkShaders.h"
 #include "mrvVk/mrvVkLines.h"
 
+#include <algorithm>
+
 #include <tlVk/Mesh.h>
 #include <tlVk/Util.h>
 #include <tlVk/Shader.h>
@@ -226,12 +228,26 @@ namespace mrv
             const image::Color4f& colorIn, const bool softIn,
             const std::string& pipelineName)
         {
+            drawEllipse(render, center, radius, radius, width, colorIn,
+                        softIn, pipelineName);
+        }
+
+        void Lines::drawEllipse(
+            const std::shared_ptr<timeline_vlk::Render>& render,
+            const math::Vector2f& center, const float radiusX,
+            const float radiusY, const float width,
+            const image::Color4f& colorIn, const bool softIn,
+            const std::string& pipelineName)
+        {
             TLRENDER_P();
 
             const bool soft = softIn && !p.pickColor;
             const image::Color4f& color = p.pickColor ? *p.pickColor : colorIn;
 
-            const int triangleAmount = 30;
+            // More segments for big shapes so they do not look faceted.
+            const float maxRadius = std::max(radiusX, radiusY);
+            const int triangleAmount =
+                std::clamp(static_cast<int>(maxRadius / 2.F), 30, 200);
             const double twoPi = math::pi * 2.0;
 
             draw::PointList verts;
@@ -239,8 +255,8 @@ namespace mrv
             for (int i = 0; i < triangleAmount; ++i)
             {
                 draw::Point pt(
-                    center.x + (radius * cos(i * twoPi / triangleAmount)),
-                    center.y + (radius * sin(i * twoPi / triangleAmount)));
+                    center.x + (radiusX * cos(i * twoPi / triangleAmount)),
+                    center.y + (radiusY * sin(i * twoPi / triangleAmount)));
                 verts.push_back(pt);
             }
 

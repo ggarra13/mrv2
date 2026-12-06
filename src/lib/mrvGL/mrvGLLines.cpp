@@ -221,29 +221,42 @@ namespace mrv
             const math::Vector2f& center, const float radius, const float width,
             const image::Color4f& colorIn, const bool softIn)
         {
-            TLRENDER_P();
+            drawEllipse(render, center, radius, radius, width, colorIn,
+                        softIn);
+        }
 
-            const int triangleAmount = 30;
-            const double twoPi = math::pi * 2.0;
+        void Lines::drawEllipse(
+            const std::shared_ptr<timeline::IRender>& render,
+            const math::Vector2f& center, const float radiusX,
+            const float radiusY, const float width,
+            const image::Color4f& colorIn, const bool softIn)
+        {
+            TLRENDER_P();
 
             const bool soft = softIn && !p.pickColor;
             const image::Color4f& color = p.pickColor ? *p.pickColor : colorIn;
 
+            // More segments for big shapes so they do not look faceted.
+            const float maxRadius = std::max(radiusX, radiusY);
+            const int triangleAmount =
+                std::clamp(static_cast<int>(maxRadius / 2.F), 30, 200);
+            const double twoPi = math::pi * 2.0;
 
             draw::PointList verts;
             verts.reserve(triangleAmount);
             for (int i = 0; i < triangleAmount; ++i)
             {
                 draw::Point pt(
-                    center.x + (radius * cos(i * twoPi / triangleAmount)),
-                    center.y + (radius * sin(i * twoPi / triangleAmount)));
+                    center.x + (radiusX * cos(i * twoPi / triangleAmount)),
+                    center.y + (radiusY * sin(i * twoPi / triangleAmount)));
                 verts.push_back(pt);
             }
 
             drawLines(
                 render, verts, color, width, soft,
                 draw::Polyline2D::JointStyle::ROUND,
-                draw::Polyline2D::EndCapStyle::JOINT);
+                draw::Polyline2D::EndCapStyle::JOINT,
+                false, false);
         }
 
         void Lines::drawFilledCircle(

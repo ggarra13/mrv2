@@ -252,6 +252,10 @@ namespace mrv
                 if (pressure <= 0.F)
                     pressure = 1.F;
 
+                // The whole arrow shares one pressure, and the pen pressure
+                // ramps down to ~0 just before the pen lifts.  Keep the
+                // highest pressure seen during the stroke (stored in
+                // pts[0]) so the last drag events do not thin the arrow.
                 pressure = std::max(pressure, shape->pts[0].pressure);
 
                 if (lineLength < 1e-9)
@@ -291,10 +295,18 @@ namespace mrv
                 if (!shape)
                     return 0;
 
-                shape->radius =
-                    2.0F * abs(shape->center.x - pnt.x) * pixels_per_unit();
-                if (shape->radius < shape->pen_size / 2)
-                    shape->radius = shape->pen_size / 2;
+                // Like rectangles: the ellipse is inscribed in the box
+                // dragged from the press point to the current point.
+                shape->center.x = (shape->start.x + pnt.x) * 0.5F;
+                shape->center.y = (shape->start.y + pnt.y) * 0.5F;
+                shape->radius = std::fabs(pnt.x - shape->start.x) * 0.5;
+                shape->radiusY = std::fabs(pnt.y - shape->start.y) * 0.5;
+
+                const double minRadius = shape->pen_size / 2;
+                if (shape->radius < minRadius)
+                    shape->radius = minRadius;
+                if (shape->radiusY < minRadius)
+                    shape->radiusY = minRadius;
 
                 _updateAnnotationShape();
                 redrawWindows();
@@ -619,8 +631,10 @@ namespace mrv
                 shape->soft = softBrush;
                 shape->color = color;
                 shape->laser = laser;
-                shape->center = _getRasterf();
+                shape->start = _getRasterf();
+                shape->center = shape->start;
                 shape->radius = 0;
+                shape->radiusY = 0;
 
                 annotation->push_back(shape);
                 _createAnnotationShape(laser);
@@ -633,8 +647,10 @@ namespace mrv
                 shape->soft = softBrush;
                 shape->color = color;
                 shape->laser = laser;
-                shape->center = _getRasterf();
+                shape->start = _getRasterf();
+                shape->center = shape->start;
                 shape->radius = 0;
+                shape->radiusY = 0;
 
                 annotation->push_back(shape);
                 _createAnnotationShape(laser);

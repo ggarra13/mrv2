@@ -286,14 +286,22 @@ namespace mrv
             case ActionMode::kFilledCircle:
             case ActionMode::kCircle:
             {
-                auto shape = dynamic_cast< WGPUCircleShape* >(s.get());
+                auto shape = dynamic_cast< GLCircleShape* >(s.get());
                 if (!shape)
                     return 0;
 
-                shape->radius =
-                    2.0F * abs(shape->center.x - pnt.x) * pixels_per_unit();
-                if (shape->radius < shape->pen_size / 2)
-                    shape->radius = shape->pen_size / 2;
+                // Like rectangles: the ellipse is inscribed in the box
+                // dragged from the press point to the current point.
+                shape->center.x = (shape->start.x + pnt.x) * 0.5F;
+                shape->center.y = (shape->start.y + pnt.y) * 0.5F;
+                shape->radius = std::fabs(pnt.x - shape->start.x) * 0.5;
+                shape->radiusY = std::fabs(pnt.y - shape->start.y) * 0.5;
+
+                const double minRadius = shape->pen_size / 2;
+                if (shape->radius < minRadius)
+                    shape->radius = minRadius;
+                if (shape->radiusY < minRadius)
+                    shape->radiusY = minRadius;
 
                 _updateAnnotationShape();
                 redrawWindows();
@@ -620,8 +628,10 @@ namespace mrv
                 shape->soft = softBrush;
                 shape->color = color;
                 shape->laser = laser;
-                shape->center = _getRasterf();
+                shape->start = _getRasterf();
+                shape->center = shape->start;
                 shape->radius = 0;
+                shape->radiusY = 0;
 
                 annotation->push_back(shape);
                 _createAnnotationShape(laser);
