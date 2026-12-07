@@ -103,7 +103,8 @@ namespace tl
                 const std::shared_ptr<wgpu::OffscreenBuffer>& fbo,
                 const math::Size2i& renderSize,
                 const timeline::RenderOptions& renderOptions,
-                const std::string& pipelineGroup);
+                const std::string& pipelineGroup,
+                const bool clear = true);
 
             //! End a pass started with beginPass() and restore the outer
             //! pass state.

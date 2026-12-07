@@ -1305,7 +1305,8 @@ namespace tl
             const std::shared_ptr<wgpu::OffscreenBuffer>& fbo,
             const math::Size2i& renderSize,
             const timeline::RenderOptions& renderOptions,
-            const std::string& pipelineGroup)
+            const std::string& pipelineGroup,
+            const bool clear)
         {
             TLRENDER_P();
 
@@ -1330,8 +1331,13 @@ namespace tl
             p.cmd = cmd;
             p.fbo = fbo;
 
-            WGPURenderPassEncoder clearPass = fbo->beginClearRenderPass(cmd);
-            fbo->endRenderPass(clearPass);
+            if (clear)
+            {
+                WGPURenderPassEncoder clearPass =
+                    fbo->beginClearRenderPass(cmd);
+                fbo->endRenderPass(clearPass);
+            }
+
             p.renderPass = nullptr;
 
             p.renderSize = renderSize;

@@ -42,7 +42,7 @@ cd -
 dir=$BUILD_DIR/mrv2/src/mrv2-build
 
 # Needed to to force a relink and update build info.
-rm -f $dir/src/mrv2
+rm -rf $dir/wmrv2
 
 if [[ "$CMAKE_TARGET" == "" ]]; then
     CMAKE_TARGET=install
