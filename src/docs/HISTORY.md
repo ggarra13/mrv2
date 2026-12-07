@@ -18,6 +18,8 @@ ChangeLog
 
 - UI: You can now draw ellipses besides rectangles.  Using ALT while drawing them constrains them to be circles and squares.
 
+- Vulkan/Core: playback is dramatically faster on all OSes.
+
 - Core: cleaned up and refactored mrvEditCallbacks.cpp.
 
 - Core: Made decoding of truncated movies more reliable.

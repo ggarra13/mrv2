@@ -6,6 +6,7 @@
 #pragma once
 
 #include <tlVk/SamplersCache.h>
+#include <tlVk/StagingArena.h>
 #include <tlVk/Vk.h>
 
 #include <tlTimeline/ImageOptions.h>
@@ -18,6 +19,7 @@ namespace tl
 {
     namespace vlk
     {
+
         //! Get the Vulkan's source texture format.
         VkFormat getTextureFormat(image::PixelType);
 
@@ -129,12 +131,17 @@ namespace tl
 
             void setRGBToRGBA(bool t);
 
+            //! Set an upload context
+            void setUploadContext(VkCommandBuffer, StagingArena*);
+
             void copy(const std::shared_ptr<image::Image>&);
             void copy(const uint8_t*, const image::Info&,
                       const int rowPitch = 0);
             void copy(const uint8_t*, const std::size_t,
                       const int rowPitch = 0);
 
+            void copy(VkCommandBuffer cmd, const uint8_t* data, size_t size,
+                      int rowPitch);
             void copy(const std::shared_ptr<image::Image>&, int x, int y);
 
             ///@}
