@@ -1119,9 +1119,11 @@ namespace tl
                     timeline::ImageFilter::Linear);
             }
 
+            // Allocate 68 Mb staging arenas (enough for a 4K frame).
             if (renderOptions.stagingArenas && !p.stagingArenas[frameIndex])
                 p.stagingArenas[frameIndex] =
-                    std::make_unique<vlk::StagingArena>(ctx, 64 * 1024 * 1024);
+                    std::make_unique<vlk::StagingArena>(ctx,
+                                                        68 * memory::megabyte);
 
             p.stagingArenas[frameIndex]->reset();
             p.vaoPool->bind(frameIndex);
