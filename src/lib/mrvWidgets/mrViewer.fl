@@ -1203,7 +1203,7 @@ uiMain->workspace = uiViewGroup;}
             Fl_Group uiToolsGroup {open
               xywh {0 59 42 501}
             } {
-              Fl_Group uiActionGroup {
+              Fl_Group uiActionGroup {open
                 xywh {0 59 42 501} box FLAT_BOX
               } {
                 Fl_Button uiScrub {
@@ -1235,8 +1235,8 @@ if (Fl::event_clicks() >= 1)
 {
    mrv::panel::annotations_panel_cb( nullptr, v);
    Fl::event_clicks(0);
-}}
-                  tooltip {Selection of Drawings.} image {../../icons/SelectArrow.svg} compress_image 1 xywh {7 122 30 30} down_box DOWN_BOX selection_color 14
+}} selected
+                  tooltip {Manipulator of Drawings.} image {../../icons/SelectArrow.svg} compress_image 1 xywh {7 122 30 30} down_box DOWN_BOX selection_color 14
                   class {mrv::Button}
                 }
                 Fl_Button uiDraw {
@@ -1453,7 +1453,7 @@ uiView->updateSelectedShape();}
                   }
                 }
               }
-              Fl_Group uiEditGroup {open
+              Fl_Group uiEditGroup {
                 xywh {0 59 42 501} box FLAT_BOX hide
               } {
                 Fl_Button uiSelect {
@@ -1515,7 +1515,7 @@ uiView->updateSelectedShape();}
                   }
                   Fl_Button uiRedoEdit {
                     user_data this user_data_type {ViewerUI*}
-                    callback {mrv::edit_redo_cb(nullptr, v);} selected
+                    callback {mrv::edit_redo_cb(nullptr, v);}
                     tooltip {Redo Previous Edit.} image {../../icons/Redo_deactive.svg} compress_image 1 xywh {0 510 40 50} deactivate
                     class {mrv::Button}
                   }

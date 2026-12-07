@@ -257,7 +257,7 @@ namespace mrv
     extern Hotkey kTogglePresentation;
 
     //! Drawing hotkeys.
-    extern Hotkey kDrawSelection;
+    extern Hotkey kManipulatorMode;
     extern Hotkey kDrawMode;
     extern Hotkey kEraseMode;
     extern Hotkey kPolygonMode;

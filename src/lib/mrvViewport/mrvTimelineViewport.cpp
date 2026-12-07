@@ -466,12 +466,6 @@ namespace mrv
                 p.ui->uiStatus->copy_label(_("Rectangle"));
                 break;
             case ActionMode::kFilledRectangle:
-                if (!mrv::feature_needs_solo_or_later())
-                {
-                    p.actionMode = ActionMode::kScrub;
-                    p.ui->uiScrub->value(1);
-                    return;
-                }
                 p.ui->uiRectangle->value(1);
                 p.ui->uiRectangle->bind_image(MRV2_LOAD_SVG(FilledRectangle));
                 p.ui->uiStatus->copy_label(_("Filled Rectangle"));

@@ -2430,7 +2430,8 @@ namespace mrv
                 return 1;
             }
 
-            if (switchMode(kDrawMode, ActionMode::kDraw) ||
+            if (switchMode(kManipulatorMode, ActionMode::kManipulator) ||
+                switchMode(kDrawMode, ActionMode::kDraw) ||
                 switchMode(kEraseMode, ActionMode::kErase) ||
                 switchMode(kPolygonMode, ActionMode::kPolygon) ||
                 switchMode(kArrowMode, ActionMode::kArrow) ||

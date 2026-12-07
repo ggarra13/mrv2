@@ -515,7 +515,7 @@ if (Fl::event_clicks() >= 1)
    mrv::panel::annotations_panel_cb( nullptr, v);
    Fl::event_clicks(0);
 }}
-                  tooltip {Selection of Drawings.} image {../../../icons/SelectArrow.svg} compress_image 1 xywh {7 122 30 30} down_box DOWN_BOX selection_color 14
+                  tooltip {Manipulator of Drawings.} image {../../../icons/SelectArrow.svg} compress_image 1 xywh {7 122 30 30} down_box DOWN_BOX selection_color 14
                   class {mrv::Button}
                 }
                 Fl_Button uiDraw {

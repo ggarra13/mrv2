@@ -160,7 +160,7 @@ namespace mrv
     Hotkey kClearCache(false, false, false, false, 0);
     Hotkey kUpdateVideoFrame(false, false, false, true, 'u');
 
-    Hotkey kDrawSelection(false, false, false, false, 0);
+    Hotkey kManipulatorMode(false, false, false, true, 'm');
     Hotkey kDrawMode(false, false, false, true, 'd');
     Hotkey kEraseMode(false, false, false, true, 'e');
     Hotkey kScrubMode(false, false, false, true, 's');
@@ -203,7 +203,7 @@ namespace mrv
     Hotkey kSetInPoint(false, false, false, false, 'i');
     Hotkey kSetOutPoint(false, false, false, false, 'o');
     Hotkey kToggleInOutPoint(false, false, false, true, 'i');
-    Hotkey kToggleOtioClipInOut(false, false, false, true, 'm');
+    Hotkey kToggleOtioClipInOut(false, false, false, true, 'o');
 
     Hotkey kGridToggle(true, false, false, false, 'g');
     Hotkey kGridSize(true, true, false, false, 'g');
@@ -636,6 +636,7 @@ namespace mrv
         HotkeyEntry(_("Scrub Mode"), &kScrubMode),
         HotkeyEntry(_("Area Selection Mode"), &kAreaMode),
         HotkeyEntry(_("Draw Mode"), &kDrawMode),
+        HotkeyEntry(_("Manipulator Mode"), &kManipulatorMode),
         HotkeyEntry(_("Erase Mode"), &kEraseMode),
         HotkeyEntry(_("Polygon Mode"), &kPolygonMode),
         HotkeyEntry(_("Arrow Mode"), &kArrowMode),

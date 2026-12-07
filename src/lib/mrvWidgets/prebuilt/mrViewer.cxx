@@ -40,7 +40,7 @@ void ViewerUI::cb_uiEdit_i(Fl_Button* o, ViewerUI* v) {
       set_edit_mode_cb(mrv::editMode, v);
   }
   else
-  {   
+  {
       if (value) mrv::editMode = mrv::EditMode::kFull;
       else       mrv::editMode = mrv::EditMode::kNone;
       mrv::toggle_timeline_bar(nullptr, v);
@@ -253,7 +253,7 @@ void ViewerUI::cb_uiAutoICS_i(Fl_Button* o, void*) {
   if (value)
   {
     uiView->setAutoICS();
-    
+
     o->labelcolor(fl_rgb_color(255, 255, 255));
     o->color(FL_CYAN);
     o->value(value);
@@ -811,7 +811,7 @@ static Fl_Image* image_Erase() {
 void ViewerUI::cb_uiPolygon_i(mrv::Button* o, ViewerUI* v) {
   if (!mrv::feature_needs_solo_or_later())
      return;
-      
+
   auto mode = mrv::ActionMode::kPolygon;
 
   if (Fl::event_clicks() >= 1)
@@ -894,7 +894,7 @@ static Fl_Image* image_Polygon() {
 void ViewerUI::cb_uiCircle_i(mrv::Button* o, ViewerUI* v) {
   if (!mrv::feature_needs_solo_or_later())
      return;
-     
+
   auto mode = mrv::ActionMode::kCircle;
   if (Fl::event_clicks() >= 1)
   {
@@ -999,7 +999,7 @@ static Fl_Image* image_Circle() {
 void ViewerUI::cb_uiRectangle_i(mrv::Button* o, ViewerUI* v) {
   if (!mrv::feature_needs_solo_or_later())
      return;
-     
+
   auto mode = mrv::ActionMode::kRectangle;
   if (Fl::event_clicks() >= 1)
   {
@@ -1079,7 +1079,7 @@ static Fl_Image* image_Rectangle() {
 void ViewerUI::cb_uiArrow_i(mrv::Button*, ViewerUI* v) {
   if (!mrv::feature_needs_solo_or_later())
      return;
-     
+
   uiView->setActionMode( mrv::ActionMode::kArrow );
 
   if (Fl::event_clicks() >= 1)
@@ -1162,7 +1162,7 @@ static Fl_Image* image_Arrow() {
 void ViewerUI::cb_uiText_i(mrv::Button*, ViewerUI* v) {
   if (!mrv::feature_needs_solo_or_later())
      return;
-     
+
 
   uiView->setActionMode( mrv::ActionMode::kText );
 
@@ -1223,7 +1223,7 @@ static Fl_Image* image_Text() {
 void ViewerUI::cb_uiVoice_i(mrv::Button*, ViewerUI*) {
   if (!mrv::feature_needs_pro_or_later())
      return;
-      
+
   uiView->setActionMode( mrv::ActionMode::kVoice );
 }
 void ViewerUI::cb_uiVoice(mrv::Button* o, ViewerUI* v) {
@@ -1292,7 +1292,7 @@ static Fl_Image* image_Microphone() {
 void ViewerUI::cb_uiLink_i(mrv::Button*, ViewerUI*) {
   if (!mrv::feature_needs_pro_or_later())
      return;
-      
+
   uiView->setActionMode( mrv::ActionMode::kLink );
 }
 void ViewerUI::cb_uiLink(mrv::Button* o, ViewerUI* v) {
@@ -2673,11 +2673,11 @@ void ViewerUI::cb_uiAudioTracks_i(mrv::AudioButton* o, ViewerUI*) {
   mrv::App::ui->app->setMute(value);
   delete o->image();
   if (value)
-  {  
+  {
      o->image( MRV2_LOAD_SVG(Mute) );
   }
   else
-  {   
+  {
      o->image( MRV2_LOAD_SVG(Audio) );
   }
   o->redraw();
@@ -3309,7 +3309,7 @@ mrv::MainWindow* ViewerUI::make_window() {
               } // mrv::Button* uiSelection
               { auto* o = uiManipulator = new mrv::Button(7, 122, 30, 30);
                 (void)o;
-                uiManipulator->tooltip(gettext("Selection of Drawings."));
+                uiManipulator->tooltip(gettext("Manipulator of Drawings."));
                 uiManipulator->box(FL_UP_BOX);
                 uiManipulator->down_box(FL_DOWN_BOX);
                 uiManipulator->color(FL_BACKGROUND_COLOR);
