@@ -941,6 +941,7 @@ namespace mrv
                 else
                 {
                     p.selectedShape.reset();
+                    p.beforeShape.reset();
                 }
                 redrawWindows();
                 return 1;

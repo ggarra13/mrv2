@@ -50,6 +50,9 @@ namespace mrv
             //! Poll the color picker in timeout.
             void pollPick();
 
+            //! Poll the picking shape in timeout.
+            void pickShapePoll();
+
             //! Return Windows' fontsystem.
             std::shared_ptr<image::FontSystem > getFontSystem();
 

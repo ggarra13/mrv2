@@ -116,6 +116,7 @@ namespace mrv
                 wgpu.render->endRenderPass();
                 wgpu.render->endPass();
 
+                // \@bug: This is broken...
                 // Read a (2r+1)^2 window around the cursor.
                 const float scale = static_cast<float>(pixel_w()) / w();   // HiDPI
                 const int cx = static_cast<int>(mx * scale);
