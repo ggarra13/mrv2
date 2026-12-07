@@ -165,7 +165,7 @@ namespace tl
             // Each draw gets its own copy, just like vkCmdPushConstants.
             PushConstants pc;
             pc.mvp = transform;
-            pc.color = color;
+            pc.color = _pickColor ? *_pickColor : color;
 
             _bindDescriptorSets(p.renderPass, shader, &pc);
             _vaoDraw(meshName);
@@ -188,7 +188,9 @@ namespace tl
             TLRENDER_P();
             _setupRectCommon(box);
 
-            const bool enableBlending = (color.a < 0.95F);
+            const image::Color4f& c = _pickColor ? *_pickColor : color;
+            const bool enableBlending = (c.a < 0.95F);
+
             const std::string pipelineName = enableBlending ? "rect_blending" : "rect";
             createPipeline(p.fbo, pipelineName, "rect", "rect", "rect",
                            enableBlending);

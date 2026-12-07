@@ -454,6 +454,8 @@ namespace mrv
             if (p.selection.min.x >= 0)
                 _drawAreaSelection();
 
+            _drawShapeSelection();
+
             wgpu.render->endExternalPass();
 
             if (p.selection.min.x >= 0)
