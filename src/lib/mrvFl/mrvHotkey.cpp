@@ -477,6 +477,10 @@ namespace mrv
         tooltip += addHotkey(kAreaMode);
         ui->uiSelection->copy_tooltip(tooltip.c_str());
 
+        tooltip = _("Manipulator of Drawings.");
+        tooltip += addHotkey(kManipulatorMode);
+        ui->uiSelection->copy_tooltip(tooltip.c_str());
+
         tooltip = _("Freehand Drawing Tool");
         tooltip += addHotkey(kDrawMode);
         ui->uiDraw->copy_tooltip(tooltip.c_str());

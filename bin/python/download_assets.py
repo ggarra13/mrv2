@@ -243,13 +243,15 @@ def download_url(base_url, dest_dir, mrv2_prefix):
     links = sorted(links)
     
     print(f"Found {len(links)} files to download.")
-
+    for filename, file_url in links:
+        print(filename)
+    
     # Download each file using curl
     for filename, file_url in links:
         if filename == 'README.md':
             continue
 
-        PREFIX_REGEX=re.compile(rf"^{mrv2_prefix}-")
+        PREFIX_REGEX=re.compile(rf"^{mrv2_prefix}-beta")
         if not PREFIX_REGEX.search(filename):
             #print(f"Skipping non-prefix {mrv2_prefix} file: {filename}")
             continue
