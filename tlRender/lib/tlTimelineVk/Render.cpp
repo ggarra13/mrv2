@@ -295,6 +295,7 @@ namespace tl
             std::vector<std::shared_ptr<vlk::Texture> > out;
             vlk::TextureOptions options;
             options.filters = imageFilters;
+            options.tiling = VK_IMAGE_TILING_OPTIMAL;
             switch (info.pixelType)
             {
             case image::PixelType::YUV_420P_U8:
@@ -1059,6 +1060,9 @@ namespace tl
             }
             p.vaoPool.reset();
             p.glyphTextureAtlas.reset();
+
+            for (auto& a : p.stagingArenas)
+                a.reset();
         }
 
         std::shared_ptr<Render> Render::create(
@@ -1115,6 +1119,11 @@ namespace tl
                     timeline::ImageFilter::Linear);
             }
 
+            if (!p.stagingArenas[frameIndex])
+                p.stagingArenas[frameIndex] =
+                    std::make_unique<vlk::StagingArena>(ctx, 64 * 1024 * 1024);
+
+            p.stagingArenas[frameIndex]->reset();
             p.vaoPool->bind(frameIndex);
 
 #if USE_DYNAMIC_RGBA_WRITE_MASKS

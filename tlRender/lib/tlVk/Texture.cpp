@@ -21,6 +21,9 @@
 #include <vector>
 
 #include <atomic>
+#include <cstring>
+#include <mutex>
+#include <stdexcept>
 #include <cstdint>
 #include <cstddef>
 
@@ -274,6 +277,134 @@ namespace tl
             return objectCount;
         }
 
+
+        namespace
+        {
+            // One-shot submission used only by the slow paths (no upload
+            // context).  Waits on a fence for just this submission instead of
+            // draining the whole queue.
+            VkCommandBuffer oneShotBegin(Fl_Vk_Context& ctx, VkCommandPool& pool)
+            {
+                if (pool == VK_NULL_HANDLE)
+                {
+                    VkCommandPoolCreateInfo poolInfo{};
+                    poolInfo.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
+                    poolInfo.queueFamilyIndex = ctx.queueFamilyIndex;
+                    poolInfo.flags =
+                        VK_COMMAND_POOL_CREATE_TRANSIENT_BIT |
+                        VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
+                    VK_CHECK(vkCreateCommandPool(
+                        ctx.device, &poolInfo, nullptr, &pool));
+                }
+
+                VkCommandBufferAllocateInfo allocInfo{};
+                allocInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+                allocInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+                allocInfo.commandPool = pool;
+                allocInfo.commandBufferCount = 1;
+
+                VkCommandBuffer cmd = VK_NULL_HANDLE;
+                VK_CHECK(vkAllocateCommandBuffers(ctx.device, &allocInfo, &cmd));
+
+                VkCommandBufferBeginInfo beginInfo{};
+                beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+                beginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+                VK_CHECK(vkBeginCommandBuffer(cmd, &beginInfo));
+                return cmd;
+            }
+
+            void oneShotSubmit(Fl_Vk_Context& ctx, VkCommandBuffer cmd,
+                               VkCommandPool pool, VkFence& fence)
+            {
+                VK_CHECK(vkEndCommandBuffer(cmd));
+
+                if (fence == VK_NULL_HANDLE)
+                {
+                    VkFenceCreateInfo fenceInfo{};
+                    fenceInfo.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+                    VK_CHECK(vkCreateFence(ctx.device, &fenceInfo, nullptr, &fence));
+                }
+                else
+                {
+                    VK_CHECK(vkResetFences(ctx.device, 1, &fence));
+                }
+
+                VkSubmitInfo submitInfo{};
+                submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+                submitInfo.commandBufferCount = 1;
+                submitInfo.pCommandBuffers = &cmd;
+                {
+                    // Hold the queue lock only for the submit, not the wait.
+                    std::lock_guard<std::mutex> lock(ctx.queue_mutex());
+                    VK_CHECK(vkQueueSubmit(ctx.queue(), 1, &submitInfo, fence));
+                }
+                VK_CHECK(vkWaitForFences(
+                    ctx.device, 1, &fence, VK_TRUE, UINT64_MAX));
+
+                vkFreeCommandBuffers(ctx.device, pool, 1, &cmd);
+            }
+
+            template <typename T>
+            void padRgbToRgba(const void* src, void* dst, size_t pixelCount,
+                              T alpha)
+            {
+                const T* s = static_cast<const T*>(src);
+                T* d = static_cast<T*>(dst);
+                for (size_t i = 0; i < pixelCount; ++i)
+                {
+                    d[i * 4 + 0] = s[i * 3 + 0];
+                    d[i * 4 + 1] = s[i * 3 + 1];
+                    d[i * 4 + 2] = s[i * 3 + 2];
+                    d[i * 4 + 3] = alpha;
+                }
+            }
+
+            // rgbaType is the (already widened) destination pixel type.
+            void padRgbToRgba(image::PixelType rgbaType, const void* src,
+                              void* dst, size_t pixelCount)
+            {
+                switch (rgbaType)
+                {
+                case image::PixelType::RGBA_F32:
+                    padRgbToRgba<float>(src, dst, pixelCount, 1.F);
+                    break;
+                case image::PixelType::RGBA_F16:
+                    padRgbToRgba<uint16_t>(src, dst, pixelCount, 0x3C00);
+                    break;
+                case image::PixelType::RGBA_U16:
+                    padRgbToRgba<uint16_t>(src, dst, pixelCount, 65535);
+                    break;
+                case image::PixelType::RGBA_U8:
+                    padRgbToRgba<uint8_t>(src, dst, pixelCount, 255);
+                    break;
+                default:
+                    throw std::runtime_error(
+                        "Unknown pixel type for RGB->RGBA conversion");
+                }
+            }
+
+            // Restores the upload context when a fallback path returns or
+            // throws.
+            struct ContextGuard
+            {
+                VkCommandBuffer& cmd;
+                StagingArena*& arena;
+                VkCommandBuffer savedCmd;
+                StagingArena* savedArena;
+                ContextGuard(VkCommandBuffer& c, StagingArena*& a) :
+                    cmd(c), arena(a), savedCmd(c), savedArena(a)
+                {
+                    cmd = VK_NULL_HANDLE;
+                    arena = nullptr;
+                }
+                ~ContextGuard()
+                {
+                    cmd = savedCmd;
+                    arena = savedArena;
+                }
+            };
+        }
+
         std::unique_ptr<SamplersCache> Texture::samplersCache;
 
         struct Texture::Private
@@ -297,6 +428,7 @@ namespace tl
 
             VkCommandPool commandPool = VK_NULL_HANDLE;
 
+            VkCommandBuffer cmd = VK_NULL_HANDLE;
             StagingArena* arena = nullptr;
 
             VkImageView imageView = VK_NULL_HANDLE;
@@ -326,7 +458,6 @@ namespace tl
             if (p.options.tiling == VK_IMAGE_TILING_OPTIMAL)
                 p.memoryFlags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
 
-            createCommandPool();
             createImage();
             createImageView();
             createSampler();
@@ -387,7 +518,6 @@ namespace tl
             if (p.options.tiling == VK_IMAGE_TILING_OPTIMAL)
                 p.memoryFlags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
 
-            createCommandPool();
             createImage();
             createImageView();
             createSampler();
@@ -425,6 +555,8 @@ namespace tl
 
             if (p.commandPool != VK_NULL_HANDLE)
                 vkDestroyCommandPool(device, p.commandPool, nullptr);
+            if (p.uploadFence != VK_NULL_HANDLE)
+                vkDestroyFence(device, p.uploadFence, nullptr);
 
 
             totalByteCount -= getDataByteCount(p.imageType,
@@ -638,12 +770,13 @@ namespace tl
             p.needPadRgbToRgba = value;
         }
 
-        void setStagingArena(StagingArena* arena)
+        void Texture::setUploadContext(VkCommandBuffer cmd, StagingArena* arena)
         {
             TLRENDER_P();
+            p.cmd   = cmd;
             p.arena = arena;
         }
-        
+
         void Texture::copy(const std::shared_ptr<image::Image>& data, int x, int y)
         {
             TLRENDER_P();
@@ -781,8 +914,7 @@ namespace tl
                                VK_WHOLE_SIZE);
 
             // Begin command buffer
-            VkCommandBuffer cmd = beginSingleTimeCommands(device,
-                                                          p.commandPool);
+            VkCommandBuffer cmd = oneShotBegin(ctx, p.commandPool);
 
             // Transition image to transfer dst
             transition(cmd,
@@ -835,10 +967,7 @@ namespace tl
                        VK_ACCESS_SHADER_READ_BIT,
                        VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
 
-            {
-                std::lock_guard<std::mutex> lock(ctx.queue_mutex());
-                endSingleTimeCommands(cmd, device, p.commandPool, queue);
-            }
+            oneShotSubmit(ctx, cmd, p.commandPool, p.uploadFence);
 
             vmaDestroyBuffer(ctx.allocator, stagingBuffer, stagingAllocation);
 
@@ -849,6 +978,15 @@ namespace tl
                            const int rowPitch)
         {
             TLRENDER_P();
+
+            // Frame upload context set: record into the frame's command buffer
+            // (no submit, no wait).  Never use the host-mapped path here, as
+            // the GPU may still be sampling this image from a previous frame.
+            if (p.cmd != VK_NULL_HANDLE && p.arena)
+            {
+                copy(p.cmd, upload, size, rowPitch);
+                return;
+            }
 
             uint8_t* data = const_cast<uint8_t*>(upload);
 
@@ -989,7 +1127,7 @@ namespace tl
                 // Even though we wrote the data via CPU, the GPU state machine
                 // still thinks the image is UNDEFINED.
 
-                VkCommandBuffer cmd = beginSingleTimeCommands(device, p.commandPool);
+                VkCommandBuffer cmd = oneShotBegin(ctx, p.commandPool);
 
                 transition(cmd,
                            VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
@@ -998,10 +1136,7 @@ namespace tl
                            VK_ACCESS_SHADER_READ_BIT,
                            VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
 
-                {
-                    std::lock_guard<std::mutex> lock(ctx.queue_mutex());
-                    endSingleTimeCommands(cmd, device, p.commandPool, queue);
-                }
+                oneShotSubmit(ctx, cmd, p.commandPool, p.uploadFence);
 
                 // Update the tracked layout state
                 p.currentLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
@@ -1070,7 +1205,7 @@ namespace tl
 
                 // Transition image for copy
                 VkCommandBuffer cmd =
-                    beginSingleTimeCommands(device, p.commandPool);
+                    oneShotBegin(ctx, p.commandPool);
 
                 transition(
                     cmd,
@@ -1110,10 +1245,7 @@ namespace tl
                     VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
 
 
-                {
-                    std::lock_guard<std::mutex> lock(ctx.queue_mutex());
-                    endSingleTimeCommands(cmd, device, p.commandPool, queue);
-                }
+                oneShotSubmit(ctx, cmd, p.commandPool, p.uploadFence);
 
                 vmaDestroyBuffer(ctx.allocator, stagingBuffer, stagingAllocation);
 
@@ -1133,48 +1265,112 @@ namespace tl
             TLRENDER_P();
             copy(data->getData(), data->getDataByteCount(), 0);
         }
-        
-        void Texture::copy(VkCommandBuffer cmd,
-                           const uint8_t* data, size_t size, int rowPitch)
+
+        void Texture::copy(VkCommandBuffer cmd, const uint8_t* data,
+                           size_t size, int rowPitch)
         {
             TLRENDER_P();
-            if (!arena)
-                throw std::runtime_error("Texture has no Staging Arena");
 
-            uint8_t* dst; VkDeviceSize off;
-            if (!arena->alloc(size, dst, off)) { copy(data, size, rowPitch); return; }  // fallback
-            std::memcpy(dst, data, size);       // or per-row if you need the pitch fixed
-            // vmaFlushAllocation(...) on that range (no-op on coherent memory)
+            const size_t w = p.info.size.w;
+            const size_t h = p.info.size.h;
 
-            // Previous frames may still be sampling this image, so wait for them.
-            VkImageMemoryBarrier b{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
-            b.srcAccessMask = VK_ACCESS_SHADER_READ_BIT;
-            b.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
-            b.oldLayout = p.currentLayout;                    // contents are overwritten
-            b.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
-            b.image = p.image;
-            b.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-            vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
-                                 VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0,nullptr, 0,nullptr, 1,&b);
+            size_t pixelSize = image::getBitDepth(p.info.pixelType) / 8 *
+                               image::getChannelCount(p.info.pixelType);
+            if (p.info.pixelType == image::PixelType::RGB_U10)
+                pixelSize = sizeof(uint32_t);
+            const size_t rowBytes = w * pixelSize;
 
-            VkBufferImageCopy r{};
-            r.bufferOffset = off;
-            r.bufferRowLength = 0;  // same stride logic I have or 0
-            r.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-            r.imageExtent = {uint32_t(p.info.size.w), uint32_t(p.info.size.h), p.depth};
-            vkCmdCopyBufferToImage(cmd, arena->buffer(), p.image,
-                                   VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &r);
+            // How many bytes we need in the staging buffer.
+            const bool repack = !p.needPadRgbToRgba && p.depth == 1 &&
+                                rowPitch > 0 &&
+                                static_cast<size_t>(rowPitch) != rowBytes;
+            size_t stagingSize = size;
+            if (p.needPadRgbToRgba)
+                stagingSize = getDataByteCount(p.imageType, w, h, p.depth,
+                                               p.internalFormat);
+            else if (repack)
+                stagingSize = rowBytes * h;
 
-            b.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
-            b.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
-            b.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
-            b.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-            vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT,
-                                 VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0, 0,
-                                 nullptr, 0, nullptr, 1, &b);
+            uint8_t* dst = nullptr;
+            VkDeviceSize offset = 0;
+            if (cmd == VK_NULL_HANDLE || !p.arena ||
+                !p.arena->alloc(stagingSize, dst, offset))
+            {
+                // No context or the arena is full: use the slow synchronous
+                // path.  The guard stops copy() from redirecting back here.
+                ContextGuard guard(p.cmd, p.arena);
+                copy(data, size, rowPitch);
+                return;
+            }
+
+            // Fill the staging memory: tightly packed, RGB->RGBA widened.
+            if (p.needPadRgbToRgba)
+            {
+                padRgbToRgba(p.info.pixelType, data, dst, w * h);
+            }
+            else if (repack)
+            {
+                for (size_t y = 0; y < h; ++y)
+                    std::memcpy(dst + y * rowBytes,
+                                data + y * static_cast<size_t>(rowPitch),
+                                rowBytes);
+            }
+            else
+            {
+                std::memcpy(dst, data, size);
+            }
+            p.arena->flush(offset, stagingSize);
+
+            const VkImageSubresourceRange range = {
+                VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+
+            // The whole image is overwritten, so the old contents are
+            // discarded (oldLayout UNDEFINED).  The execution dependency makes
+            // the write wait for any earlier frame still sampling the image.
+            VkImageMemoryBarrier toDst{};
+            toDst.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+            toDst.srcAccessMask = 0;
+            toDst.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+            toDst.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+            toDst.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+            toDst.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+            toDst.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+            toDst.image = p.image;
+            toDst.subresourceRange = range;
+            vkCmdPipelineBarrier(
+                cmd,
+                VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT |
+                    VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT |
+                    VK_PIPELINE_STAGE_TRANSFER_BIT,
+                VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, 1,
+                &toDst);
+
+            VkBufferImageCopy region{};
+            region.bufferOffset = offset;
+            region.bufferRowLength = 0;   // tightly packed
+            region.bufferImageHeight = 0;
+            region.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+            region.imageOffset = {0, 0, 0};
+            region.imageExtent = {static_cast<uint32_t>(w),
+                                  static_cast<uint32_t>(h), p.depth};
+            vkCmdCopyBufferToImage(cmd, p.arena->buffer(), p.image,
+                                   VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1,
+                                   &region);
+
+            VkImageMemoryBarrier toRead = toDst;
+            toRead.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+            toRead.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+            toRead.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+            toRead.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+            vkCmdPipelineBarrier(
+                cmd, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT |
+                    VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                0, 0, nullptr, 0, nullptr, 1, &toRead);
+
             p.currentLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
         }
-        
+
         void Texture::createImage()
         {
             TLRENDER_P();

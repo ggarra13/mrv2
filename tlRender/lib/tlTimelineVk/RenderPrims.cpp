@@ -599,7 +599,14 @@ namespace tl
 
             if (slot.last != image)
             {
+                for (auto& t : slot.textures)
+                    t->setUploadContext(p.cmd, p.stagingArenas[p.frameIndex].get());
+
                 copyTextures(image, slot.textures);
+
+                for (auto& t : slot.textures)
+                    t->setUploadContext(VK_NULL_HANDLE, nullptr);
+
                 slot.last = image;
             }
 
