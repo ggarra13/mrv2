@@ -123,7 +123,9 @@ namespace tl
             {
                 std::unique_lock<std::mutex> lock(p.thumbnailMutex.mutex);
                 if (p.thumbnailMutex.cache.get(key, thumbnail))
-                    true;
+                {
+                    // Left empty on purpose.
+                }
                 else if (!p.thumbnailMutex.stopped)
                 {
                     notify = true;
