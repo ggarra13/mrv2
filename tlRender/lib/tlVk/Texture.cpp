@@ -3,6 +3,7 @@
 // Copyright (c) 2025-Present Gonzalo Garramuño
 // All rights reserved.
 
+#include <tlVk/StagingArena.h>
 #include <tlVk/Texture.h>
 #include <tlVk/Vk.h>
 
@@ -295,6 +296,8 @@ namespace tl
             VmaAllocation allocation = VK_NULL_HANDLE;
 
             VkCommandPool commandPool = VK_NULL_HANDLE;
+
+            StagingArena* arena = nullptr;
 
             VkImageView imageView = VK_NULL_HANDLE;
             VkSampler sampler = VK_NULL_HANDLE;
@@ -635,6 +638,12 @@ namespace tl
             p.needPadRgbToRgba = value;
         }
 
+        void setStagingArena(StagingArena* arena)
+        {
+            TLRENDER_P();
+            p.arena = arena;
+        }
+        
         void Texture::copy(const std::shared_ptr<image::Image>& data, int x, int y)
         {
             TLRENDER_P();
@@ -1124,7 +1133,48 @@ namespace tl
             TLRENDER_P();
             copy(data->getData(), data->getDataByteCount(), 0);
         }
+        
+        void Texture::copy(VkCommandBuffer cmd,
+                           const uint8_t* data, size_t size, int rowPitch)
+        {
+            TLRENDER_P();
+            if (!arena)
+                throw std::runtime_error("Texture has no Staging Arena");
 
+            uint8_t* dst; VkDeviceSize off;
+            if (!arena->alloc(size, dst, off)) { copy(data, size, rowPitch); return; }  // fallback
+            std::memcpy(dst, data, size);       // or per-row if you need the pitch fixed
+            // vmaFlushAllocation(...) on that range (no-op on coherent memory)
+
+            // Previous frames may still be sampling this image, so wait for them.
+            VkImageMemoryBarrier b{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
+            b.srcAccessMask = VK_ACCESS_SHADER_READ_BIT;
+            b.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+            b.oldLayout = p.currentLayout;                    // contents are overwritten
+            b.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+            b.image = p.image;
+            b.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+            vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+                                 VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0,nullptr, 0,nullptr, 1,&b);
+
+            VkBufferImageCopy r{};
+            r.bufferOffset = off;
+            r.bufferRowLength = 0;  // same stride logic I have or 0
+            r.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+            r.imageExtent = {uint32_t(p.info.size.w), uint32_t(p.info.size.h), p.depth};
+            vkCmdCopyBufferToImage(cmd, arena->buffer(), p.image,
+                                   VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &r);
+
+            b.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+            b.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+            b.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+            b.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+            vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                                 VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0, 0,
+                                 nullptr, 0, nullptr, 1, &b);
+            p.currentLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+        }
+        
         void Texture::createImage()
         {
             TLRENDER_P();
