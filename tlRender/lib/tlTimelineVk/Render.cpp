@@ -1119,7 +1119,7 @@ namespace tl
                     timeline::ImageFilter::Linear);
             }
 
-            if (!p.stagingArenas[frameIndex])
+            if (renderOptions.stagingArenas && !p.stagingArenas[frameIndex])
                 p.stagingArenas[frameIndex] =
                     std::make_unique<vlk::StagingArena>(ctx, 64 * 1024 * 1024);
 

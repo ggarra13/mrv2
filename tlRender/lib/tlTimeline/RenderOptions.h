@@ -17,6 +17,9 @@ namespace tl
             //! Clear the canvas before rendering.
             bool clear = true;
 
+            //! Create staging texture pool
+            bool stagingArenas = true;
+            
             //! Create glyph texture.
             bool glyphTexture = true;
 
