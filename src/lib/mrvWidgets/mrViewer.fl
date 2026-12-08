@@ -1203,7 +1203,7 @@ uiMain->workspace = uiViewGroup;}
             Fl_Group uiToolsGroup {open
               xywh {0 59 42 501}
             } {
-              Fl_Group uiActionGroup {open
+              Fl_Group uiActionGroup {
                 xywh {0 59 42 501} box FLAT_BOX
               } {
                 Fl_Button uiScrub {
@@ -1432,7 +1432,7 @@ uiView->updateSelectedShape();}
                     tooltip {Pick Draw Color and Alpha} xywh {3 453 20 19} box ENGRAVED_BOX color 3 selection_color 3 labeltype NO_LABEL labelfont 8 labelsize 24 align 32
                   }
                   Fl_Button uiOldPenColor {
-                    user_data this user_data_type {ViewerUI*} selected
+                    user_data this user_data_type {ViewerUI*}
                     tooltip {Old Color Used.  Click on the Arrow to alternate.} xywh {23 472 15 15} box ENGRAVED_BOX color 1 selection_color 1 labeltype NO_LABEL labelfont 8 labelsize 24 align 32
                   }
                 }
@@ -1453,55 +1453,55 @@ uiView->updateSelectedShape();}
                   }
                 }
               }
-              Fl_Group uiEditGroup {
+              Fl_Group uiEditGroup {open
                 xywh {0 59 42 501} box FLAT_BOX hide
               } {
                 Fl_Button uiSelect {
                   user_data this user_data_type {ViewerUI*}
                   callback {uiView->setEditMode( tl::timeline::EditMode::Select );}
-                  tooltip {Clip Selection Tool.} image {../../icons/EditSelect.svg} compress_image 1 xywh {2 60 40 50} down_box DOWN_BOX selection_color 14
+                  tooltip {Clip Selection Tool.} image {../../icons/EditSelect.svg} compress_image 1 xywh {2 60 40 50} box FLAT_BOX down_box DOWN_BOX selection_color 14
                   class {mrv::Button}
                 }
                 Fl_Button uiMove {
                   user_data this user_data_type {ViewerUI*}
                   callback {uiView->setEditMode(tl::timeline::EditMode::Move );}
-                  image {../../icons/EditMove.svg} compress_image 1 xywh {1 110 40 50} down_box DOWN_BOX value 1 selection_color 14
+                  image {../../icons/EditMove.svg} compress_image 1 xywh {1 110 40 50} box FLAT_BOX down_box DOWN_BOX value 1 selection_color 14
                   class {mrv::Button}
                 }
                 Fl_Button uiTrim {
                   user_data this user_data_type {ViewerUI*}
                   callback {uiView->setEditMode( tl::timeline::EditMode::Trim );}
-                  image {../../icons/EditTrim.svg} compress_image 1 xywh {1 160 40 50} down_box DOWN_BOX selection_color 14
+                  image {../../icons/EditTrim.svg} compress_image 1 xywh {1 160 40 50} box FLAT_BOX down_box DOWN_BOX selection_color 14
                   class {mrv::Button}
                 }
                 Fl_Button uiSlip {
                   user_data this user_data_type {ViewerUI*}
                   callback {uiView->setEditMode( tl::timeline::EditMode::Slip );}
-                  image {../../icons/EditSlip.svg} compress_image 1 xywh {1 210 40 50} down_box DOWN_BOX selection_color 14
+                  image {../../icons/EditSlip.svg} compress_image 1 xywh {1 210 40 50} box FLAT_BOX down_box DOWN_BOX selection_color 14
                   class {mrv::Button}
                 }
                 Fl_Button uiRoll {
                   user_data this user_data_type {ViewerUI*}
                   callback {uiView->setEditMode( tl::timeline::EditMode::Roll );}
-                  image {../../icons/EditRoll.svg} compress_image 1 xywh {1 260 40 50} down_box DOWN_BOX selection_color 14
+                  image {../../icons/EditRoll.svg} compress_image 1 xywh {1 260 40 50} box FLAT_BOX down_box DOWN_BOX selection_color 14
                   class {mrv::Button}
                 }
                 Fl_Button uiRipple {
                   user_data this user_data_type {ViewerUI*}
                   callback {uiView->setEditMode( tl::timeline::EditMode::Ripple );}
-                  image {../../icons/EditRipple.svg} compress_image 1 xywh {1 310 40 50} down_box DOWN_BOX selection_color 14 hide
+                  image {../../icons/EditRipple.svg} compress_image 1 xywh {1 310 40 50} box FLAT_BOX down_box DOWN_BOX selection_color 14 hide
                   class {mrv::Button}
                 }
                 Fl_Button uiSlide {
                   user_data this user_data_type {ViewerUI*}
                   callback {uiView->setEditMode( tl::timeline::EditMode::Slide );}
-                  image {../../icons/EditSlide.svg} compress_image 1 xywh {1 360 40 50} down_box DOWN_BOX selection_color 14 hide
+                  image {../../icons/EditSlide.svg} compress_image 1 xywh {1 360 40 50} box FLAT_BOX down_box DOWN_BOX selection_color 14 hide
                   class {mrv::Button}
                 }
                 Fl_Button uiSlice {
                   user_data this user_data_type {ViewerUI*}
-                  callback {uiView->setEditMode( tl::timeline::EditMode::Slice );}
-                  image {../../icons/EditSlice.svg} compress_image 1 xywh {1 410 40 50} down_box DOWN_BOX selection_color 14 hide
+                  callback {uiView->setEditMode( tl::timeline::EditMode::Slice );} selected
+                  image {../../icons/EditSlice.svg} compress_image 1 xywh {1 410 40 50} box FLAT_BOX down_box DOWN_BOX selection_color 14 hide
                   class {mrv::Button}
                 }
                 Fl_Group {} {open
