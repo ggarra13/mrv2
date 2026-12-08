@@ -21,6 +21,8 @@
 
 namespace
 {
+    const float kTimeout = 0.0;
+
     // Minimum distance to move for undocking
     const int kDragMinDistance = 10;
 }
@@ -40,6 +42,14 @@ namespace mrv
 
     DragButton::~DragButton()
     {
+    }
+
+
+    static void drag_cb(void* d)
+    {
+        DragButton* but = static_cast<DragButton*>(d);
+        but->update_drag();
+        Fl::repeat_timeout(kTimeout, (Fl_Timeout_Handler)drag_cb, but);
     }
 
     void DragButton::update_drag()
@@ -117,6 +127,10 @@ namespace mrv
                 get_global_coords(fromx, fromy);
                 get_window_coords(winx, winy);
                 if (window()) _drag_screen = window()->screen_num();
+#ifdef VULKAN_BACKEND
+                if (desktop::Wayland())
+                    Fl::add_timeout(kTimeout, (Fl_Timeout_Handler)drag_cb, this);
+#endif
                 return 1;
             case Fl::Pen::DRAW:
             case FL_DRAG:
@@ -141,12 +155,19 @@ namespace mrv
                 }
 #endif
 
+#ifndef VULKAN_BACKEND
                 update_drag();
+#endif
                 return 1;
             case Fl::Pen::LIFT:
             case FL_RELEASE:
 
+#ifndef VULKAN_BACKEND
                 update_drag();
+#else
+                if (desktop::Wayland())
+                    Fl::remove_timeout((Fl_Timeout_Handler)drag_cb, this);
+#endif
 
                 // Finalize the dock state.
                 if (would_dock())
