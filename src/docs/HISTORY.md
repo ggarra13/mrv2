@@ -20,7 +20,9 @@ ChangeLog
 
 - Vulkan/Core: playback is dramatically faster on all OSes.
 
-- Core: cleaned up and refactored mrvEditCallbacks.cpp.
+- Core: Added support for animated webp files (static webp and webp sequences were already handled).
+
+- Core: Cleaned up and refactored mrvEditCallbacks.cpp.
 
 - Core: Made decoding of truncated movies more reliable.
 
