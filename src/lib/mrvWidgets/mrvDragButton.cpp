@@ -157,6 +157,9 @@ namespace mrv
 
 #ifndef VULKAN_BACKEND
                 update_drag();
+#else
+                if (!desktop::Wayland())
+                    update_drag();
 #endif
                 return 1;
             case Fl::Pen::LIFT:
@@ -167,6 +170,8 @@ namespace mrv
 #else
                 if (desktop::Wayland())
                     Fl::remove_timeout((Fl_Timeout_Handler)drag_cb, this);
+                else
+                    update_drag();
 #endif
 
                 // Finalize the dock state.
