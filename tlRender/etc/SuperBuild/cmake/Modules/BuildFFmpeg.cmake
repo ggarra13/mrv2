@@ -254,6 +254,7 @@ if (NOT FFmpeg_FOUND)
 		--enable-decoder=vp9
 		--enable-decoder=yuv4
 		--enable-decoder=webp
+		--enable-decoder=webp_anim
 		--enable-decoder=wmalossless
 		--enable-decoder=wmapro
 		--enable-decoder=wmav1
@@ -372,6 +373,7 @@ if (NOT FFmpeg_FOUND)
 		--enable-demuxer=image2
 		--enable-demuxer=image2pipe
 		--enable-demuxer=image_webp_pipe
+		--enable-demuxer=webp_anim
 		--enable-demuxer=yuv4mpegpipe
 
 		--disable-muxers
