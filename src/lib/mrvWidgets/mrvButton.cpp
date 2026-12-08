@@ -14,6 +14,7 @@ namespace mrv
         Fl_Button(X, Y, W, H, L)
     {
         default_color = color();
+        box(FL_FLAT_BOX);
 
 #ifndef __APPLE__
 #    if FLTK_HAVE_PEN_SUPPORT
@@ -69,11 +70,25 @@ namespace mrv
         if (type() == FL_HIDDEN_BUTTON)
             return;
         Fl_Color col = value() ? selection_color() : color();
-        draw_box(FL_FLAT_BOX, color()); // needed to clear background on round
+        draw_box(box(), color()); // needed to clear background on round
         if (value())
             draw_box(down_box(), col);
         draw_backdrop();
         draw_label();
     }
 
+    int ReturnButton::handle(int e)
+    {
+        int ret = Fl_Return_Button::handle(e);
+        switch (e)
+        {
+        case Fl::Pen::ENTER:
+        case FL_ENTER:
+            return 1;
+        case Fl::Pen::LEAVE:
+        case FL_LEAVE:
+            return 1;
+        }
+        return ret;
+    }
 } // namespace mrv

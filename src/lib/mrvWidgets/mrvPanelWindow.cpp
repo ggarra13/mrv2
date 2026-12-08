@@ -25,7 +25,7 @@ namespace mrv
 {
 
     std::vector<PanelWindow*> PanelWindow::active_list;
-    
+
     static bool resizing = false;
 
     static void resize_idle_cb(void* v)
@@ -35,19 +35,19 @@ namespace mrv
         self->update_resize(); // compute new position
         Fl::repeat_timeout(0.0, resize_idle_cb, v);
     }
-    
+
     // Dummy close button callback
     static void cb_ignore(void)
     {
         // Just shrug off the close callback...
     }
-    
+
     void PanelWindow::update_resize()
     {
         resize(newX, newY, newW, newH);
     }
-    
-    
+
+
     // constructors
     PanelWindow::PanelWindow(int x, int y, int w, int h, const char* l,
                              const bool parented_to_main) :
@@ -55,12 +55,16 @@ namespace mrv
     {
         if (parented_to_main)
             allow_expand_outside_parent();
-        
+
+#if FLTK_HAVE_PEN_SUPPORT
+        Fl::Pen::subscribe(this);
+#endif
+
         newX = x;
         newY = y;
         newW = w;
         newH = h;
-        
+
         create_dockable_window();
         box(FL_FLAT_BOX);
     }
@@ -69,12 +73,15 @@ namespace mrv
         Fl_Double_Window(w, h, l)
     {
         allow_expand_outside_parent();
-        
+
+#if FLTK_HAVE_PEN_SUPPORT
+        Fl::Pen::subscribe(this);
+#endif
         newX = x();
         newY = y();
         newW = w;
         newH = h;
-                
+
         create_dockable_window();
         box(FL_FLAT_BOX);
     }
@@ -84,7 +91,7 @@ namespace mrv
         active_list.erase(std::remove(active_list.begin(), active_list.end(),
                                       this), active_list.end());
     }
-    
+
     void PanelWindow::create_dockable_window()
     {
         clear_border();
@@ -97,7 +104,7 @@ namespace mrv
     void PanelWindow::resize(int X, int Y, int W, int H)
     {
         int minX, minY, maxW, maxH, screen_num;
-            
+
         if (App::ui->uiMain->is_wayland_resize())
         {
             W = w();
@@ -112,7 +119,7 @@ namespace mrv
             // Sanity check.  Try to avoid positioning windows outside the
             // screen work area.
             //
-            
+
             if (X > minX + maxW)
             {
                 X -= ((X - maxW) + W);
@@ -133,7 +140,7 @@ namespace mrv
             }
         }
 
-        
+
         Fl_Double_Window::resize(X, Y, W, H);
     }
 
@@ -170,27 +177,27 @@ namespace mrv
         if (ey <= tdir)
             valid |= Direction::kTop;
         if (valid == Direction::kRight || valid == Direction::kLeft)
-            cursor(FL_CURSOR_WE);
+            top_window()->cursor(FL_CURSOR_WE);
         else if (valid == Direction::kTop || valid == Direction::kBottom)
-            cursor(FL_CURSOR_NS);
+            top_window()->cursor(FL_CURSOR_NS);
         else if (valid == Direction::kTopRight)
-            cursor(FL_CURSOR_NESW);
+            top_window()->cursor(FL_CURSOR_NESW);
         else if (valid == Direction::kTopLeft)
-            cursor(FL_CURSOR_NWSE);
+            top_window()->cursor(FL_CURSOR_NWSE);
         else if (valid == Direction::kBottomRight)
-            cursor(FL_CURSOR_NWSE);
+            top_window()->cursor(FL_CURSOR_NWSE);
         else if (valid == Direction::kBottomLeft)
-            cursor(FL_CURSOR_NESW);
+            top_window()->cursor(FL_CURSOR_NESW);
         else if (ey >= dragbar)
         {
-            cursor(FL_CURSOR_DEFAULT);
+            top_window()->cursor(FL_CURSOR_DEFAULT);
         }
     }
 
     int PanelWindow::handle(int event)
     {
         int ret = Fl_Double_Window::handle(event);
-        
+
         int ex = Fl::event_x_root();
         int ey = Fl::event_y_root();
         switch (event)
@@ -198,20 +205,24 @@ namespace mrv
         case FL_UNFOCUS:
         case FL_FOCUS:
             return 1;
+        case Fl::Pen::ENTER:
         case FL_ENTER:
         {
             set_cursor(ex, ey);
             return 1;
         }
+        case Fl::Pen::LEAVE:
         case FL_LEAVE:
             cursor(FL_CURSOR_DEFAULT);
             return 1;
+        case Fl::Pen::HOVER:
         case FL_MOVE:
         {
             int ret = Fl_Double_Window::handle(event);
             set_cursor(ex, ey);
             return ret;
         }
+        case Fl::Pen::TOUCH:
         case FL_PUSH:
         {
             set_cursor(ex, ey);
@@ -221,16 +232,17 @@ namespace mrv
                 newY = y();
                 newW = w();
                 newH = h();
-            
+
                 last_x = ex;
                 last_y = ey;
 
                 resizing = true;
-                
+
                 return 1;
             }
             break;
         }
+        case Fl::Pen::DRAW:
         case FL_DRAG:
         {
             int diffX = ex - last_x;
@@ -309,16 +321,17 @@ namespace mrv
                 resizing = true;
                 Fl::add_timeout(0.0, (Fl_Timeout_Handler) resize_idle_cb, this);
             }
-            
+
             last_x = ex;
             last_y = ey;
-            
+
             return 1;
         }
+        case Fl::Pen::LIFT:
         case FL_RELEASE:
         {
             resizing = false;
-            
+
             auto settings = App::app->settings();
             PanelGroup* gp = static_cast< PanelGroup* >(child(0));
             auto dragger = gp->get_dragger();
@@ -331,10 +344,10 @@ namespace mrv
 
             key = prefix + "/WindowX";
             settings->setValue(key, x());
-            
+
             key = prefix + "/WindowY";
             settings->setValue(key, y());
-            
+
             key = prefix + "/WindowW";
             settings->setValue(key, w());
 
@@ -360,5 +373,5 @@ namespace mrv
         }
         return ret;
     }
-    
+
 } // namespace mrv

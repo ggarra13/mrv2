@@ -52,9 +52,29 @@ namespace mrv
         new_x = winx + (current_mouse_x - fromx);
         new_y = winy + (current_mouse_y - fromy);
 
+#if DEBUG_EVENTS
+        std::cerr << "mouse=" << current_mouse_x
+                  << ", " << current_mouse_y
+                  << std::endl;
+        std::cerr << "from=" << fromx
+                  << ", " << fromy
+                  << std::endl;
+        std::cerr << "win=" << winx
+                  << ", " << winy
+                  << std::endl;
+        std::cerr << "new=" << new_x
+                  << ", " << new_y
+                  << std::endl;
+#endif
+
         window()->position(new_x, new_y);
         if (window()->parent())
+        {
+#if DEBUG_EVENTS
+            std::cerr << "has parent, init_sizes" << std::endl;
+#endif
             window()->parent()->init_sizes();
+        }
 
         // Update docking highlight feedback.
         if (would_dock()) {

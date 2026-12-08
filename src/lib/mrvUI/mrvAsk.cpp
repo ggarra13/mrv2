@@ -5,6 +5,8 @@
 #include <stdio.h>
 #include <stdarg.h>
 
+#include "mrvWidgets/mrvButton.h"
+
 #include <FL/Fl_Box.H>
 #include <FL/Fl_Button.H>
 #include <FL/Fl_Input.H>
@@ -80,12 +82,10 @@ namespace mrv
             for (int b = 0, x = 310; b < 3; b++, x -= 100)
             {
                 if (b == 1)
-                    button[b] = new Fl_Return_Button(x, 70, 90, 23);
+                    button[b] = new ReturnButton(x, 70, 90, 23);
                 else
-                    button[b] = new Fl_Button(x, 70, 90, 23);
-#if FLTK_HAVE_PEN_SUPPORT
-                Fl::Pen::subscribe(button[b]);
-#endif
+                    button[b] = new Button(x, 70, 90, 23);
+                button[b]->box(FL_UP_BOX);
                 button[b]->align(FL_ALIGN_INSIDE | FL_ALIGN_WRAP);
                 button[b]->callback(button_cb, b);
             }

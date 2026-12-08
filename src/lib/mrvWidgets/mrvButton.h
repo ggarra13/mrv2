@@ -5,6 +5,7 @@
 #pragma once
 
 #include <FL/Fl_Button.H>
+#include <FL/Fl_Return_Button.H>
 
 namespace mrv
 {
@@ -25,6 +26,22 @@ namespace mrv
 
     protected:
         void set_cursor(Fl_Cursor);
+    };
+
+    class ReturnButton : public Fl_Return_Button
+    {
+    public:
+        ReturnButton(int X, int Y, int W, int H, const char* L = 0) :
+            Fl_Return_Button(X, Y, W, H, L)
+            {
+#ifndef __APPLE__
+#    if FLTK_HAVE_PEN_SUPPORT
+                Fl::Pen::subscribe(this);
+#    endif
+#endif
+            }
+
+        int handle(int e) FL_OVERRIDE;
     };
 
 } // namespace mrv
