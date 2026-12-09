@@ -327,7 +327,7 @@ jobs:
 
       - name: Install MSYS2 Dependencies
         run: |
-          pacman -S --noconfirm rsync coreutils
+          pacman -S --noconfirm rsync zip coreutils
 
       - name: Build vmrv2
         env:
