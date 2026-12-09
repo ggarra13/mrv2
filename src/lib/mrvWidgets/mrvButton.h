@@ -34,10 +34,8 @@ namespace mrv
         ReturnButton(int X, int Y, int W, int H, const char* L = 0) :
             Fl_Return_Button(X, Y, W, H, L)
             {
-#ifndef __APPLE__
-#    if FLTK_HAVE_PEN_SUPPORT
+#if FLTK_HAVE_PEN_SUPPORT
                 Fl::Pen::subscribe(this);
-#    endif
 #endif
             }
 

@@ -86,6 +86,9 @@ namespace mrv
         case Fl::Pen::ENTER:
         case FL_ENTER:
             return 1;
+        case Fl::Pen::TOUCH:
+            do_callback();
+            return 1;
         case Fl::Pen::LEAVE:
         case FL_LEAVE:
             return 1;
