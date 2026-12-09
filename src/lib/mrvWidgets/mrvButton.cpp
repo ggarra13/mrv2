@@ -47,6 +47,10 @@ namespace mrv
                 }
             }
             return 1;
+        case Fl::Pen::TOUCH:
+            if (!ret)
+                do_callback();
+            return 1;
         case Fl::Pen::LEAVE:
         case FL_LEAVE:
             if (color() != FL_YELLOW)
