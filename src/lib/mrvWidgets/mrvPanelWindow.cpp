@@ -23,7 +23,7 @@
 
 namespace
 {
-    const float kTimeout = 0.0;
+    const float kTimeout = 0.008;
 }
 
 namespace mrv
