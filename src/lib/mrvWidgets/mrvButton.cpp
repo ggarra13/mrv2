@@ -17,6 +17,8 @@ namespace mrv
         box(FL_FLAT_BOX);
 
 #ifndef __APPLE__
+        // On Apple, like X11, button support is automatic, as the pen driver
+        // sends an FL_PUSH directly to any widget.
 #    if FLTK_HAVE_PEN_SUPPORT
         Fl::Pen::subscribe(this);
 #    endif
@@ -47,10 +49,14 @@ namespace mrv
                 }
             }
             return 1;
+#ifndef _WIN32
+            // Windows subscribed responds to FL_PUSH, so we must not handle
+            // Fl::Pen::TOUCH.
         case Fl::Pen::TOUCH:
             if (!ret)
                 do_callback();
             return 1;
+#endif
         case Fl::Pen::LEAVE:
         case FL_LEAVE:
             if (color() != FL_YELLOW)
@@ -89,6 +95,14 @@ namespace mrv
         case Fl::Pen::ENTER:
         case FL_ENTER:
             return 1;
+#ifndef _WIN32
+            // Windows subscribed responds to FL_PUSH, so we must not handle
+            // Fl::Pen::TOUCH.
+        case Fl::Pen::TOUCH:
+            if (!ret)
+                do_callback();
+            return 1;
+#endif
         case Fl::Pen::LEAVE:
         case FL_LEAVE:
             return 1;
