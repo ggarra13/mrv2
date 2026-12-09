@@ -49,6 +49,9 @@ namespace mrv
 
     void PanelWindow::update_resize()
     {
+        std::cerr << "resize " << newX << ", " << newY
+                  << " " << newW << "x" << newH
+                  << std::endl;
         resize(newX, newY, newW, newH);
     }
 
@@ -255,6 +258,8 @@ namespace mrv
                 last_y = ey;
 
                 resizing = true;
+                Fl::add_timeout(kTimeout,
+                                (Fl_Timeout_Handler) resize_idle_cb, this);
 
                 return 1;
             }
@@ -337,8 +342,6 @@ namespace mrv
                     newH = kMinHeight;
                 }
                 resizing = true;
-                Fl::add_timeout(kTimeout,
-                                (Fl_Timeout_Handler) resize_idle_cb, this);
             }
 
             last_x = ex;
@@ -351,9 +354,9 @@ namespace mrv
         {
             resizing = false;
 
-            auto settings = App::app->settings();
             if (children())
             {
+                auto settings = App::app->settings();
                 PanelGroup* gp = static_cast< PanelGroup* >(child(0));
                 const std::string label = gp->label();
                 std::string prefix = "gui/" + label;
