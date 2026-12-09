@@ -21,6 +21,11 @@
 #include <cassert>
 #include <algorithm>
 
+namespace
+{
+    const float kTimeout = 0.0;
+}
+
 namespace mrv
 {
 
@@ -33,7 +38,7 @@ namespace mrv
         PanelWindow* self = static_cast<PanelWindow*>(v);
         if (!resizing) return;
         self->update_resize(); // compute new position
-        Fl::repeat_timeout(0.0, resize_idle_cb, v);
+        Fl::repeat_timeout(kTimeout, resize_idle_cb, v);
     }
 
     // Dummy close button callback
@@ -56,10 +61,6 @@ namespace mrv
         if (parented_to_main)
             allow_expand_outside_parent();
 
-#if FLTK_HAVE_PEN_SUPPORT
-        Fl::Pen::subscribe(this);
-#endif
-
         newX = x;
         newY = y;
         newW = w;
@@ -73,10 +74,6 @@ namespace mrv
         Fl_Double_Window(w, h, l)
     {
         allow_expand_outside_parent();
-
-#if FLTK_HAVE_PEN_SUPPORT
-        Fl::Pen::subscribe(this);
-#endif
         newX = x();
         newY = y();
         newW = w;
@@ -88,8 +85,30 @@ namespace mrv
 
     PanelWindow::~PanelWindow()
     {
+#if FLTK_HAVE_PEN_SUPPORT
+        if (!desktop::X11() && !desktop::XWayland())
+            Fl::Pen::unsubscribe(this);
+#endif
         active_list.erase(std::remove(active_list.begin(), active_list.end(),
                                       this), active_list.end());
+    }
+
+    void PanelWindow::show()
+    {
+#if FLTK_HAVE_PEN_SUPPORT
+        if (!desktop::X11() && !desktop::XWayland())
+            Fl::Pen::subscribe(this);
+#endif
+        Fl_Double_Window::show();
+    }
+
+    void PanelWindow::hide()
+    {
+#if FLTK_HAVE_PEN_SUPPORT
+        if (!desktop::X11() && !desktop::XWayland())
+            Fl::Pen::unsubscribe(this);
+#endif
+        Fl_Double_Window::hide();
     }
 
     void PanelWindow::create_dockable_window()
@@ -319,7 +338,8 @@ namespace mrv
                     newH = kMinHeight;
                 }
                 resizing = true;
-                Fl::add_timeout(0.0, (Fl_Timeout_Handler) resize_idle_cb, this);
+                Fl::add_timeout(kTimeout,
+                                (Fl_Timeout_Handler) resize_idle_cb, this);
             }
 
             last_x = ex;
@@ -333,35 +353,37 @@ namespace mrv
             resizing = false;
 
             auto settings = App::app->settings();
-            PanelGroup* gp = static_cast< PanelGroup* >(child(0));
-            auto dragger = gp->get_dragger();
-            const std::string label = gp->label();
-            std::string prefix = "gui/" + label;
-            std::string key;
-
-            key = prefix + "/Screen";
-            settings->setValue(key, this->screen_num());
-
-            key = prefix + "/WindowX";
-            settings->setValue(key, x());
-
-            key = prefix + "/WindowY";
-            settings->setValue(key, y());
-
-            key = prefix + "/WindowW";
-            settings->setValue(key, w());
-
-            key = prefix + "/WindowH";
-
-            // Only store height if it is not a growing panel/window, like
-            // the Files, Compare or Playlist panels.
-            if (panel::isPanelWithHeight(label))
+            if (children())
             {
-                settings->setValue(key, h());
-            }
-            else
-            {
-                settings->setValue(key, 0);
+                PanelGroup* gp = static_cast< PanelGroup* >(child(0));
+                const std::string label = gp->label();
+                std::string prefix = "gui/" + label;
+                std::string key;
+
+                key = prefix + "/Screen";
+                settings->setValue(key, this->screen_num());
+
+                key = prefix + "/WindowX";
+                settings->setValue(key, x());
+
+                key = prefix + "/WindowY";
+                settings->setValue(key, y());
+
+                key = prefix + "/WindowW";
+                settings->setValue(key, w());
+
+                key = prefix + "/WindowH";
+
+                // Only store height if it is not a growing panel/window, like
+                // the Files, Compare or Playlist panels.
+                if (panel::isPanelWithHeight(label))
+                {
+                    settings->setValue(key, h());
+                }
+                else
+                {
+                    settings->setValue(key, 0);
+                }
             }
 
             return 1;

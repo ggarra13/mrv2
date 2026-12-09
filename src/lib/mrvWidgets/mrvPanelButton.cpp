@@ -29,7 +29,9 @@ namespace mrv
 
         switch (event)
         {
+        case FL_ENTER:
         case Fl::Pen::ENTER:
+            top_window()->cursor(FL_CURSOR_ARROW);
             pen_handled = false;
             return 1;
         case Fl::Pen::TOUCH:
@@ -38,14 +40,11 @@ namespace mrv
             return 1;
         case Fl::Pen::DRAW:
             return 1;
+        case Fl::Pen::LEAVE:
         case Fl::Pen::LIFT:
-            pen_handled = false;
-            return 1;
-        case FL_ENTER:
-            win->cursor(FL_CURSOR_ARROW);
-            return 1;
         case FL_LEAVE:
-            win->cursor(FL_CURSOR_DEFAULT);
+            pen_handled = false;
+            top_window()->cursor(FL_CURSOR_DEFAULT);
             return 1;
         default:
             break;
