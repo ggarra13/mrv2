@@ -35,6 +35,8 @@ Fixes
 
 - UI/Tablet/macOS: Fixed selecting of the drawing tools with the pen had gotten broken.
 
+- UI: Fixed resizing of floating panels leading to a race condition that could make them wobble.
+
 - Build: Make WASM build more reliably and cleaned up some code.
 
 Libraries
