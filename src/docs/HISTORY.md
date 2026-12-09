@@ -10,7 +10,9 @@ ChangeLog
 
 - UI/Tablet: Pressing Alt and any pen button allows zooming the view.
 
-- UI/Tablet: Arrows now correctly support pressure without changing size between drawing and release of the pen-
+- UI/Tablet: Arrows now correctly support pressure without changing size between drawing and release of the pen
+
+- UI/Tablet: Drawing with tablet pressure can be turned on and off in the Annotations Panel.
 
 - UI: All shape annotations can now be edited, deleted, moved and rescaled.
 

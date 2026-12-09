@@ -367,6 +367,21 @@ namespace mrv
                     p.ui->uiView->redrawWindows();
                 });
 
+            cB = new Widget< Fl_Check_Button >(X, Y +  60, g->w(), 20 ,
+                                               _("Use Tablet Pressure"));
+            cb = cB;
+            bool tablet = settings->getValue<bool>(kTabletPressure);
+            cb->value(tablet);
+            cb->tooltip(_("Pen size changes with tablet pressure."));
+            cB->callback(
+                [=, this](auto o)
+                    {
+                        settings->setValue(kTabletPressure,
+                                           static_cast<int>(o->value()));
+                        p.ui->uiView->updateSelectedShape();
+                        p.ui->uiView->redrawWindows();
+                    });
+
             cg->end();
 
             key = prefix + "Pen";
@@ -391,7 +406,7 @@ namespace mrv
                     const std::string& prefix = annotationsPanel->tab_prefix();
                     const std::string key = prefix + "Ghosting";
 
-                    App* app = App::ui->app;
+                    App* app = App::app;
                     auto settings = app->settings();
                     settings->setValue(key, static_cast<int>(cg->is_open()));
 

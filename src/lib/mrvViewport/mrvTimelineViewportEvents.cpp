@@ -1732,6 +1732,10 @@ namespace mrv
             // Pen tip or eraser just touched the surface.  The eraser is only
             // honored once we have seen a real pen tip on this device.
             p.pressure = Fl::Pen::event_pressure();
+            App* app = App::app;
+            auto settings = app->settings();
+            bool tablet = settings->getValue<bool>(kTabletPressure);
+            if (!tablet) p.pressure = 1.F;
             const bool eraserTip =
                 Fl::Pen::event_state(Fl::Pen::State::ERASER_DOWN);
             if (Fl::Pen::event_state(Fl::Pen::State::TIP_DOWN))
@@ -1774,7 +1778,11 @@ namespace mrv
 
             const float oldPressure = p.pressure;
 #if FLTK_HAVE_PEN_SUPPORT
-            const float pressure = Fl::Pen::event_pressure();
+            float pressure = Fl::Pen::event_pressure();
+            App* app = App::app;
+            auto settings = app->settings();
+            bool tablet = settings->getValue<bool>(kTabletPressure);
+            if (!tablet) pressure = 1.F;
             if (pressure <= 0.F)
                 return 1;
             p.pressure = pressure;
