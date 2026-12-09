@@ -16,10 +16,8 @@ namespace mrv
         default_color = color();
         box(FL_FLAT_BOX);
 
-#ifndef __APPLE__
-#    if FLTK_HAVE_PEN_SUPPORT
+#if FLTK_HAVE_PEN_SUPPORT
         Fl::Pen::subscribe(this);
-#    endif
 #endif
     }
 
@@ -46,6 +44,9 @@ namespace mrv
                     redraw();
                 }
             }
+            return 1;
+        case Fl::Pen::TOUCH:
+            do_callback();
             return 1;
         case Fl::Pen::LEAVE:
         case FL_LEAVE:
@@ -84,6 +85,9 @@ namespace mrv
         {
         case Fl::Pen::ENTER:
         case FL_ENTER:
+            return 1;
+        case Fl::Pen::TOUCH:
+            do_callback();
             return 1;
         case Fl::Pen::LEAVE:
         case FL_LEAVE:
