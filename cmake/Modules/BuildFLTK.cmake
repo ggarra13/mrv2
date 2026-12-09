@@ -6,7 +6,7 @@ include( ExternalProject )
 
 
 set(FLTK_GIT_REPOSITORY "git@github.com:ggarra13/fltk.git")
-set(FLTK_GIT_TAG v2.6.5)  # was v2.4.7 with old monitor indices and
+set(FLTK_GIT_TAG v2.6.6)  # was v2.4.7 with old monitor indices and
                           #            bad pen driver and panels not in
                           #            presentation mode.
 if (TLRENDER_WGPU)
