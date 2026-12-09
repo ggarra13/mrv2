@@ -20,6 +20,8 @@ ChangeLog
 
 - UI: You can now draw ellipses besides rectangles.  Using ALT while drawing them constrains them to be circles and squares.
 
+- UI/BUILD: When building the application in the sandbox on macOS, it will now  display the icon when starting it from the command-line.
+
 - Vulkan/Core: playback is dramatically faster on all OSes.
 
 - Core: Added support for animated webp files (static webp and webp sequences were already handled).
