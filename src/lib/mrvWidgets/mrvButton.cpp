@@ -16,8 +16,10 @@ namespace mrv
         default_color = color();
         box(FL_FLAT_BOX);
 
-#if FLTK_HAVE_PEN_SUPPORT
+#ifndef __APPLE__
+#    if FLTK_HAVE_PEN_SUPPORT
         Fl::Pen::subscribe(this);
+#    endif
 #endif
     }
 
