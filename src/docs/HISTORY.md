@@ -16,7 +16,7 @@ ChangeLog
 
 - UI: All shape annotations can now be edited, deleted, moved and rescaled.
 
-- UI: Shape annotations Undo / Redo clearly become active or inactive.
+- UI: Shape annotations Undo / Redo become more clearly active or inactive.
 
 - UI: You can now draw ellipses besides rectangles.  Using ALT while drawing them constrains them to be circles and squares.
 
