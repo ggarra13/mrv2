@@ -49,9 +49,8 @@ namespace mrv
 
     void PanelWindow::update_resize()
     {
-        std::cerr << "resize " << newX << ", " << newY
-                  << " " << newW << "x" << newH
-                  << std::endl;
+        newW = std::max(1, newW);
+        newH = std::max(1, newH);
         resize(newX, newY, newW, newH);
     }
 
