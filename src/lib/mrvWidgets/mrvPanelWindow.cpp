@@ -237,7 +237,6 @@ namespace mrv
         case Fl::Pen::HOVER:
         case FL_MOVE:
         {
-            int ret = Fl_Double_Window::handle(event);
             set_cursor(ex, ey);
             return ret;
         }
