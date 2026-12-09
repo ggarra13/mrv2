@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: mrv2 v1.6.3\n"
 "Report-Msgid-Bugs-To: ggarra13@gmail.com\n"
-"POT-Creation-Date: 2026-12-07 04:50-0300\n"
+"POT-Creation-Date: 2026-12-09 07:14-0300\n"
 "PO-Revision-Date: 2024-08-30 23:49-0300\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -2602,6 +2602,12 @@ msgstr "पेन आकार:"
 msgid "Selects the current pen size."
 msgstr "वर्तमान पेन आकार को चुनता है."
 
+msgid "Use Tablet Pressure"
+msgstr "टैबलेट के दबाव का उपयोग करें"
+
+msgid "Pen size changes with tablet pressure."
+msgstr "टैबलेट पर दबाव डालने के अनुसार पेन का आकार बदलता है।"
+
 msgid "Ghosting"
 msgstr "भूतनुमा प्रभाव"
 
@@ -3186,6 +3192,9 @@ msgstr "स्क्रैचिंग औज़ार"
 
 msgid "Area Select Tool"
 msgstr "क्षेत्र चुनें"
+
+msgid "Manipulator of Drawings."
+msgstr "चित्रों का हेरफेर करने वाला।"
 
 msgid "Freehand Drawing Tool"
 msgstr "फ्रीहैण्ड ड्राइंग औज़ार"
@@ -6637,9 +6646,6 @@ msgstr "टाइल समूह"
 
 msgid "ViewGroup"
 msgstr "टाइल समूह"
-
-msgid "Manipulator of Drawings."
-msgstr "चित्रों का हेरफेर करने वाला।"
 
 msgid "Eraser Tool"
 msgstr "मिटाने का औजार"

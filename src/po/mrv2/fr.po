@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: mrv2 v1.2.6\n"
 "Report-Msgid-Bugs-To: ggarra13@gmail.com\n"
-"POT-Creation-Date: 2026-12-07 04:50-0300\n"
+"POT-Creation-Date: 2026-12-09 07:14-0300\n"
 "PO-Revision-Date: 2023-02-11 13:42-0300\n"
 "Last-Translator: Gonzalo Garramuño <ggarra13@gmail.com>\n"
 "Language: fr\n"
@@ -2623,6 +2623,14 @@ msgstr "Taille du stylo :"
 msgid "Selects the current pen size."
 msgstr "Sélectionne la taille actuelle du stylo."
 
+msgid "Use Tablet Pressure"
+msgstr "Utiliser la pression de la tablette"
+
+msgid "Pen size changes with tablet pressure."
+msgstr ""
+"La taille du pinceau varie en fonction de la pression exercée sur la "
+"tablette."
+
 msgid "Ghosting"
 msgstr "Effet fantôme"
 
@@ -3213,6 +3221,9 @@ msgstr "Outil de frottement"
 
 msgid "Area Select Tool"
 msgstr "Outil de sélection de zone"
+
+msgid "Manipulator of Drawings."
+msgstr "Manipulateur de dessins."
 
 msgid "Freehand Drawing Tool"
 msgstr "Outil de dessin à main libre"
@@ -6734,9 +6745,6 @@ msgstr "TileGroup"
 
 msgid "ViewGroup"
 msgstr "ViewGroup"
-
-msgid "Manipulator of Drawings."
-msgstr "Manipulateur de dessins."
 
 msgid "Eraser Tool"
 msgstr "Outil d'effacement"

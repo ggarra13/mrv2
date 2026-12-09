@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: mrv2 v1.7.8\n"
 "Report-Msgid-Bugs-To: ggarra13@gmail.com\n"
-"POT-Creation-Date: 2026-12-07 04:50-0300\n"
+"POT-Creation-Date: 2026-12-09 07:14-0300\n"
 "PO-Revision-Date: 2026-09-29 22:48+0900\n"
 "Last-Translator: coolvitto\n"
 "Language-Team: \n"
@@ -2588,6 +2588,12 @@ msgstr "ペンサイズ :"
 msgid "Selects the current pen size."
 msgstr "現在のペンサイズを選択します。"
 
+msgid "Use Tablet Pressure"
+msgstr "タブレットの筆圧を使用"
+
+msgid "Pen size changes with tablet pressure."
+msgstr "タブレットの筆圧に応じてペンのサイズが変わります。"
+
 msgid "Ghosting"
 msgstr "ゴースト"
 
@@ -3157,6 +3163,9 @@ msgstr "スクラブツール"
 
 msgid "Area Select Tool"
 msgstr "範囲選択ツール"
+
+msgid "Manipulator of Drawings."
+msgstr "描画操作ツール。"
 
 msgid "Freehand Drawing Tool"
 msgstr "フリーハンド描画ツール"
@@ -6563,9 +6572,6 @@ msgstr "タイルグループ"
 
 msgid "ViewGroup"
 msgstr "ビューのグループ"
-
-msgid "Manipulator of Drawings."
-msgstr "描画操作ツール。"
 
 msgid "Eraser Tool"
 msgstr "消しゴムツール"

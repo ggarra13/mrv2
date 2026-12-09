@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: mrv2 v1.8.8\n"
 "Report-Msgid-Bugs-To: ggarra13@gmail.com\n"
-"POT-Creation-Date: 2026-12-07 04:50-0300\n"
+"POT-Creation-Date: 2026-12-09 07:14-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2468,6 +2468,12 @@ msgstr ""
 msgid "Selects the current pen size."
 msgstr ""
 
+msgid "Use Tablet Pressure"
+msgstr ""
+
+msgid "Pen size changes with tablet pressure."
+msgstr ""
+
 msgid "Ghosting"
 msgstr ""
 
@@ -3011,6 +3017,9 @@ msgid "Scrubbing Tool"
 msgstr ""
 
 msgid "Area Select Tool"
+msgstr ""
+
+msgid "Manipulator of Drawings."
 msgstr ""
 
 msgid "Freehand Drawing Tool"
@@ -6253,9 +6262,6 @@ msgid "TileGroup"
 msgstr ""
 
 msgid "ViewGroup"
-msgstr ""
-
-msgid "Manipulator of Drawings."
 msgstr ""
 
 msgid "Eraser Tool"

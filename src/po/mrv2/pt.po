@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: mrv2 v1.2.7\n"
 "Report-Msgid-Bugs-To: ggarra13@gmail.com\n"
-"POT-Creation-Date: 2026-12-07 04:50-0300\n"
+"POT-Creation-Date: 2026-12-09 07:14-0300\n"
 "PO-Revision-Date: 2023-02-11 13:42-0300\n"
 "Last-Translator: Gonzalo Garramuño <ggarra13@gmail.com>\n"
 "Language: pt\n"
@@ -2606,6 +2606,14 @@ msgstr "Tamanho da caneta:"
 msgid "Selects the current pen size."
 msgstr "Seleciona o tamanho atual da caneta."
 
+msgid "Use Tablet Pressure"
+msgstr "Usar pressão da mesa digitalizadora"
+
+msgid "Pen size changes with tablet pressure."
+msgstr ""
+"O tamanho da caneta muda de acordo com a pressão exercida na mesa "
+"digitalizadora."
+
 msgid "Ghosting"
 msgstr "Ghosting"
 
@@ -3193,6 +3201,9 @@ msgstr "Ferramenta de Esfregagem"
 
 msgid "Area Select Tool"
 msgstr "Ferramenta de Seleco de reas"
+
+msgid "Manipulator of Drawings."
+msgstr "Manipulador de desenhos."
 
 msgid "Freehand Drawing Tool"
 msgstr "Ferramenta de desenho  mo livre"
@@ -6686,9 +6697,6 @@ msgstr "Grupo de Telha"
 
 msgid "ViewGroup"
 msgstr "Grupo de Telha"
-
-msgid "Manipulator of Drawings."
-msgstr "Manipulador de desenhos."
 
 msgid "Eraser Tool"
 msgstr "Ferramenta de eliminao"

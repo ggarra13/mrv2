@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: mrv2 v1.2.8\n"
 "Report-Msgid-Bugs-To: ggarra13@gmail.com\n"
-"POT-Creation-Date: 2026-12-07 04:50-0300\n"
+"POT-Creation-Date: 2026-12-09 07:14-0300\n"
 "PO-Revision-Date: 2023-02-11 13:42-0300\n"
 "Last-Translator: Gonzalo Garramuño <ggarra13@gmail.com>\n"
 "Language-Team: Spanish <es@tp.org.es>\n"
@@ -2656,6 +2656,12 @@ msgstr "Tamaño del Lápiz:"
 msgid "Selects the current pen size."
 msgstr "Seleccion el tamaño del lápiz."
 
+msgid "Use Tablet Pressure"
+msgstr "Usar Presión de la Tableta"
+
+msgid "Pen size changes with tablet pressure."
+msgstr "El tamaño del lápiz cambia con la presión de la tableta."
+
 msgid "Ghosting"
 msgstr "Fanstasma"
 
@@ -3252,6 +3258,9 @@ msgstr "Herramienta de Fregado"
 
 msgid "Area Select Tool"
 msgstr "Herramienta de Selección de Area"
+
+msgid "Manipulator of Drawings."
+msgstr "Manipulador de dibujos."
 
 msgid "Freehand Drawing Tool"
 msgstr "Herramienta de Dibujo a Mano Alzada"
@@ -6725,9 +6734,6 @@ msgstr "TileGroup"
 
 msgid "ViewGroup"
 msgstr "ViewGroup"
-
-msgid "Manipulator of Drawings."
-msgstr "Manipulador de dibujos."
 
 msgid "Eraser Tool"
 msgstr "Herramienta de Borrar"

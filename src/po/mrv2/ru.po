@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: mrv2 v1.6.3\n"
 "Report-Msgid-Bugs-To: ggarra13@gmail.com\n"
-"POT-Creation-Date: 2026-12-07 04:50-0300\n"
+"POT-Creation-Date: 2026-12-09 07:14-0300\n"
 "PO-Revision-Date: 2023-02-11 13:42-0300\n"
 "Last-Translator: Gonzalo Garramuño <ggarra13@gmail.com>\n"
 "Language: ru\n"
@@ -2634,6 +2634,12 @@ msgstr "Размер карандаша:"
 msgid "Selects the current pen size."
 msgstr "Выбирает текущий размер ручки."
 
+msgid "Use Tablet Pressure"
+msgstr "Использовать давление пера"
+
+msgid "Pen size changes with tablet pressure."
+msgstr "Размер пера изменяется в зависимости от силы нажатия на планшет."
+
 msgid "Ghosting"
 msgstr "Прозрачность"
 
@@ -3224,6 +3230,9 @@ msgstr "Инструмент скруббирования"
 
 msgid "Area Select Tool"
 msgstr "Выделить область"
+
+msgid "Manipulator of Drawings."
+msgstr "Инструмент управления рисунками."
 
 msgid "Freehand Drawing Tool"
 msgstr "Инструмент свободного рисования"
@@ -6701,9 +6710,6 @@ msgstr "Группа TileGroup"
 
 msgid "ViewGroup"
 msgstr "Группа TileGroup"
-
-msgid "Manipulator of Drawings."
-msgstr "Инструмент управления рисунками."
 
 msgid "Eraser Tool"
 msgstr "Стереть инструмент"

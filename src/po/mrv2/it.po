@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: mrv2 v1.2.7nReport-Msgid-Bugs-To: ggarra13@gmail.com\n"
 "Report-Msgid-Bugs-To: ggarra13@gmail.com\n"
-"POT-Creation-Date: 2026-12-07 04:50-0300\n"
+"POT-Creation-Date: 2026-12-09 07:14-0300\n"
 "PO-Revision-Date: 2023-02-11 13:42-0300\n"
 "Last-Translator: Gonzalo Garramuño <ggarra13@gmail.com>\n"
 "Language: it\n"
@@ -2629,6 +2629,14 @@ msgstr "Dimensione della penna:"
 msgid "Selects the current pen size."
 msgstr "Seleziona la dimensione attuale della penna."
 
+msgid "Use Tablet Pressure"
+msgstr "Usa la pressione della tavoletta"
+
+msgid "Pen size changes with tablet pressure."
+msgstr ""
+"La dimensione della penna cambia in base alla pressione esercitata sulla "
+"tavoletta."
+
 msgid "Ghosting"
 msgstr "Fantasma"
 
@@ -3218,6 +3226,9 @@ msgstr "Strumento di sfregamento"
 
 msgid "Area Select Tool"
 msgstr "Strumento di selezione area"
+
+msgid "Manipulator of Drawings."
+msgstr "Strumento di manipolazione dei disegni."
 
 msgid "Freehand Drawing Tool"
 msgstr "Strumento di disegno a mano libera"
@@ -6714,9 +6725,6 @@ msgstr "Gruppo piastrelle"
 
 msgid "ViewGroup"
 msgstr "Gruppo piastrelle"
-
-msgid "Manipulator of Drawings."
-msgstr "Strumento di manipolazione dei disegni."
 
 msgid "Eraser Tool"
 msgstr "Strumento di cancellazione"
