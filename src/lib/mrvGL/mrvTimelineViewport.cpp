@@ -190,14 +190,6 @@ namespace mrv
         {
             TLRENDER_P();
 
-            // p.selectedHasCorners indicates whether the selected shape
-            // has resizing corners.
-            p.selectedHasCorners = false;
-            if (auto s = std::dynamic_pointer_cast<GLArrowShape>(p.selectedShape))
-            {
-                p.selectedHasCorners = true;
-            }
-
             // p.selectedShape is the std::shared_ptr<draw::Shape> you set from
             // the _pickShape result (empty on a miss).
             if (auto s = std::dynamic_pointer_cast<GLPathShape>(p.selectedShape))

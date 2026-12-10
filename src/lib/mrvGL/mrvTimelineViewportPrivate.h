@@ -277,9 +277,6 @@ namespace mrv
             //! Selected annotation shape before any transformation.
             std::shared_ptr<draw::Shape> beforeShape;
 
-            //! Selected shape has corners.
-            bool selectedHasCorners = false;
-
             //! Selected annotation shape selected resizing corner.
             int activeCorner = -1;
 

@@ -373,30 +373,23 @@ namespace mrv
             // width in raster units; dividing by zoom makes it 1 screen pixel.
             util::drawRectOutline(wgpu.render, "shapeSelection", box, color,
                                   1.F / p.viewZoom);
+            // Corner squares: constant 8 screen pixels regardless of zoom.
+            const float s = 8.F / p.viewZoom;
+            const float half = s * 0.5F;
 
-            const math::Box2i cornerBox1(box.min.x + 1,
-                                         box.min.y + 1,
-                                         2, 2);
+            const math::Vector2f corners[4] = {
+                { static_cast<float>(box.min.x), static_cast<float>(box.min.y) },
+                { static_cast<float>(box.max.x), static_cast<float>(box.min.y) },
+                { static_cast<float>(box.max.x), static_cast<float>(box.max.y) },
+                { static_cast<float>(box.min.x), static_cast<float>(box.max.y) }
+            };
 
-            wgpu.render->drawRect(cornerBox1, color, "rect");
-
-            const math::Box2i cornerBox2(box.max.x - 3,
-                                         box.max.y - 3,
-                                         2, 2);
-
-            wgpu.render->drawRect(cornerBox2, color, "rect");
-
-            const math::Box2i cornerBox3(box.min.x + 1,
-                                         box.max.y - 3,
-                                         2, 2);
-
-            wgpu.render->drawRect(cornerBox3, color, "rect");
-
-            const math::Box2i cornerBox4(box.max.x - 3,
-                                         box.min.y + 1,
-                                         2, 2);
-
-            wgpu.render->drawRect(cornerBox4, color, "rect");
+            for (const auto& c : corners)
+            {
+                util::drawRectFilled(
+                    wgpu.render, "shapeSelection",
+                    math::Box2f(c.x - half, c.y - half, s, s), color);
+            }
 
             wgpu.render->setTransform(oldTransform);
         }

@@ -348,12 +348,6 @@ namespace mrv
 
             // p.selectedShape is the std::shared_ptr<draw::Shape> you set from
             // the _pickShape result (empty on a miss).
-            p.selectedHasCorners = false;
-            if (auto s = std::dynamic_pointer_cast<VKArrowShape>(p.selectedShape))
-            {
-                p.selectedHasCorners = true;
-            }
-
             if (auto s = std::dynamic_pointer_cast<VKPathShape>(p.selectedShape))
             {
                 if (!s->getBBox(min, max))
