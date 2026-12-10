@@ -335,14 +335,8 @@ namespace mrv
             math::Box2i box;
             math::Vector2f min, max;
 
-            // p.selectedShape is the std::shared_ptr<draw::Shape> you set from
+            // p.selectedShape is the std::shared_ptr<draw::Shape> we set from
             // the _pickShape result (empty on a miss).
-            p.selectedHasCorners = false;
-            if (auto s = std::dynamic_pointer_cast<WGPUArrowShape>(p.selectedShape))
-            {
-                p.selectedHasCorners = true;
-            }
-
             if (auto s = std::dynamic_pointer_cast<WGPUPathShape>(p.selectedShape))
             {
                 if (!s->getBBox(min, max))

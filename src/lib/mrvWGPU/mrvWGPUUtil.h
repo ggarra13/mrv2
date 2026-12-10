@@ -48,7 +48,7 @@ namespace mrv
 
         //! Integer overload for convenience.
         inline void drawRectFilled(
-            const std::shared_ptr<timeline_vlk::Render>& render,
+            const std::shared_ptr<timeline_wgpu::Render>& render,
             const std::string& pipelineName,
             const math::Box2i& rect, const image::Color4f& color)
         {
