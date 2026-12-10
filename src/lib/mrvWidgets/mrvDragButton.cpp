@@ -29,12 +29,10 @@ namespace
 
 namespace mrv
 {
-    static bool dragging = false;
-
     static void update_drag_cb(void* v)
     {
         DragButton* self = static_cast<DragButton*>(v);
-        if (!dragging) return;
+        if (!self->dragging) return;
         self->update_drag(); // compute new position
         Fl::repeat_timeout(kTimeout, update_drag_cb, v);
     }
@@ -115,13 +113,16 @@ namespace mrv
                 if (desktop::Wayland())
                 {
                     dragging = true;
-                    Fl::add_timeout(kTimeout,
-                                    (Fl_Timeout_Handler)update_drag_cb, this);
+                    Fl::remove_timeout(update_drag_cb, this);
+                    Fl::add_timeout(kTimeout, update_drag_cb, this);
                 }
 #endif
                 return 1;
             case Fl::Pen::DRAW:
             case FL_DRAG:
+
+                if (!dragging)            // ignore the trailing DRAW after LIFT
+                    return ret;
 
                 if (was_docked)
                 {
@@ -142,20 +143,15 @@ namespace mrv
                     _drag_screen = window()->screen_num();
                 }
 #endif
-
-                dragging = true;
-#ifndef VULKAN_BACKEND
-                update_drag();
-#else
-                if (!desktop::Wayland())
-                    update_drag();
-
-#endif
                 return 1;
             case Fl::Pen::LIFT:
             case FL_RELEASE:
-                dragging = false;
-                update_drag();
+                if (dragging)
+                {
+                    dragging = false;
+                    Fl::remove_timeout(update_drag_cb, this);
+                    update_drag();
+                }
 
                 // Finalize the dock state.
                 if (would_dock())
@@ -206,6 +202,10 @@ namespace mrv
                 tw->position(posX, posY);
                 if (tw->parent())
                     tw->parent()->init_sizes();
+
+                dragging = true;
+                Fl::remove_timeout(update_drag_cb, this);
+                Fl::add_timeout(kTimeout, update_drag_cb, this);
             }
             ret = 1;
             break;

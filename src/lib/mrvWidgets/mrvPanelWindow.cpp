@@ -31,12 +31,10 @@ namespace mrv
 
     std::vector<PanelWindow*> PanelWindow::active_list;
 
-    static bool resizing = false;
-
     static void resize_idle_cb(void* v)
     {
         PanelWindow* self = static_cast<PanelWindow*>(v);
-        if (!resizing) return;
+        if (!self->resizing) return;
         self->update_resize(); // compute new position
         Fl::repeat_timeout(kTimeout, resize_idle_cb, v);
     }
@@ -257,9 +255,8 @@ namespace mrv
                 last_y = ey;
 
                 resizing = true;
-                Fl::add_timeout(kTimeout,
-                                (Fl_Timeout_Handler) resize_idle_cb, this);
-
+                Fl::remove_timeout(resize_idle_cb, this);   // avoid duplicates
+                Fl::add_timeout(kTimeout, resize_idle_cb, this);
                 return 1;
             }
             break;
@@ -267,6 +264,8 @@ namespace mrv
         case Fl::Pen::DRAW:
         case FL_DRAG:
         {
+            if (!resizing)            // ignore the trailing DRAW after LIFT
+                return ret;
             int diffX = ex - last_x;
             int diffY = ey - last_y;
             if (valid == Direction::kRight)
@@ -351,7 +350,12 @@ namespace mrv
         case Fl::Pen::LIFT:
         case FL_RELEASE:
         {
-            resizing = false;
+            if (resizing)
+            {
+                resizing = false;
+                Fl::remove_timeout(resize_idle_cb, this);
+                update_resize();
+            }
 
             if (children())
             {

@@ -51,6 +51,8 @@ namespace mrv
 
         void update_resize();
 
+        bool resizing = false;
+
         virtual ~PanelWindow();
 
         int handle(int event) override;
