@@ -50,11 +50,28 @@ namespace mrv
             }
             return 1;
 #ifndef _WIN32
-            // Windows subscribed responds to FL_PUSH, so we must not handle
-            // Fl::Pen::TOUCH.
         case Fl::Pen::TOUCH:
-            if (!ret)
-                do_callback();
+            if (!ret && active_r())
+            {
+                value(1);              // show pressed state
+                redraw();
+            }
+            return 1;
+        case Fl::Pen::DRAW:
+            if (!ret && value() && !Fl::event_inside(this))
+            {
+                value(0);              // dragged off the button: cancel
+                redraw();
+            }
+            return 1;
+        case Fl::Pen::LIFT:
+            if (!ret && value())
+            {
+                value(0);
+                redraw();
+                if (Fl::event_inside(this))
+                    do_callback();     // window may be hidden here: do nothing after
+            }
             return 1;
 #endif
         case Fl::Pen::LEAVE:
@@ -96,11 +113,28 @@ namespace mrv
         case FL_ENTER:
             return 1;
 #ifndef _WIN32
-            // Windows subscribed responds to FL_PUSH, so we must not handle
-            // Fl::Pen::TOUCH.
         case Fl::Pen::TOUCH:
-            if (!ret)
-                do_callback();
+            if (!ret && active_r())
+            {
+                value(1);              // show pressed state
+                redraw();
+            }
+            return 1;
+        case Fl::Pen::DRAW:
+            if (!ret && value() && !Fl::event_inside(this))
+            {
+                value(0);              // dragged off the button: cancel
+                redraw();
+            }
+            return 1;
+        case Fl::Pen::LIFT:
+            if (!ret && value())
+            {
+                value(0);
+                redraw();
+                if (Fl::event_inside(this))
+                    do_callback();     // window may be hidden here: do nothing after
+            }
             return 1;
 #endif
         case Fl::Pen::LEAVE:

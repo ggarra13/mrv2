@@ -101,6 +101,7 @@ namespace mrv
         w->end();
         w->set_modal();
         Fl_Group::current(previously_current_group);
+        Fl::focus(w);
         return w;
     }
 
