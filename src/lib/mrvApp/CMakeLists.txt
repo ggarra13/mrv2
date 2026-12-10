@@ -18,6 +18,11 @@ set(SOURCES
     mrvSettingsObject.cpp
 )
 
+if(APPLE)
+    list(APPEND SOURCES
+	macIcon.mm)
+endif()
+
 add_library(mrvApp ${SOURCES} ${HEADERS})
 if (NOT EMSCRIPTEN)
     files_to_absolute_paths()
@@ -32,6 +37,8 @@ if (TLRENDER_NDI)
 endif()
 
 target_link_libraries(mrvApp PUBLIC ${LIBRARIES} )
+target_compile_definitions(mrvApp PRIVATE
+    MRV2_ICON_PATH="${CMAKE_SOURCE_DIR}/../src/etc/macOS/mrv2.icns")
 target_include_directories(mrvApp PUBLIC ${INCLUDES} )
 set_target_properties(mrvApp PROPERTIES FOLDER lib)
 

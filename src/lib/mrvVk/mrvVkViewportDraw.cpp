@@ -335,6 +335,90 @@ namespace mrv
             }
         }
 
+        void Viewport::_drawShapeSelection() noexcept
+        {
+            TLRENDER_P();
+            MRV2_VK();
+
+            if (!p.selectedShape)
+                return;
+
+            math::Box2i box;
+            math::Vector2f min, max;
+
+            // p.selectedShape is the std::shared_ptr<draw::Shape> you set from
+            // the _pickShape result (empty on a miss).
+            p.selectedHasCorners = false;
+            if (auto s = std::dynamic_pointer_cast<VKArrowShape>(p.selectedShape))
+            {
+                p.selectedHasCorners = true;
+            }
+
+            if (auto s = std::dynamic_pointer_cast<VKPathShape>(p.selectedShape))
+            {
+                if (!s->getBBox(min, max))
+                    return;
+            }
+            else if (auto s = std::dynamic_pointer_cast<VKShape>(p.selectedShape))
+            {
+                if (!s->getBBox(min, max))
+                    return;
+            }
+
+            // Raster-space box, expanded to whole pixels.
+            box.min = math::Vector2i(
+                static_cast<int>(std::floor(min.x)),
+                static_cast<int>(std::floor(min.y)));
+            box.max = math::Vector2i(
+                static_cast<int>(std::ceil(max.x)),
+                static_cast<int>(std::ceil(max.y)));
+
+            const image::Color4f color(1.F, 1.F, 1.F, 1.F);
+
+            // raster -> viewport
+            const math::Matrix4x4f& mvp = projectionMatrix();
+            const VkRenderPass oldRenderPass = vk.render->getRenderPass();
+            const math::Matrix4x4f oldTransform = vk.render->getTransform();
+
+            vk.render->setRenderPass(renderPass());
+            vk.render->setTransform(mvp);
+
+            // width in raster units; dividing by zoom makes it 1 screen pixel.
+            util::drawRectOutline(vk.render, "shapeSelection", box, color,
+                                  1.F / p.viewZoom, renderPass());
+
+            const math::Box2i cornerBox1(box.min.x + 1,
+                                         box.min.y + 1,
+                                         2, 2);
+
+            vk.render->drawRectViewport("shapeSelection",
+                                        cornerBox1, color);
+
+            const math::Box2i cornerBox2(box.max.x - 3,
+                                         box.max.y - 3,
+                                         2, 2);
+
+            vk.render->drawRectViewport("shapeSelection",
+                                        cornerBox2, color);
+
+            const math::Box2i cornerBox3(box.min.x + 1,
+                                         box.max.y - 3,
+                                         2, 2);
+
+            vk.render->drawRectViewport("shapeSelection",
+                                        cornerBox3, color);
+
+            const math::Box2i cornerBox4(box.max.x - 3,
+                                         box.min.y + 1,
+                                         2, 2);
+
+            vk.render->drawRectViewport("shapeSelection",
+                                        cornerBox4, color);
+
+            vk.render->setTransform(oldTransform);
+            vk.render->setRenderPass(oldRenderPass);
+        }
+
 #ifdef TLRENDER_FFMPEG
         void Viewport::_drawAnnotations(
             const std::shared_ptr<tl::vlk::OffscreenBuffer>& annotationBuffer,

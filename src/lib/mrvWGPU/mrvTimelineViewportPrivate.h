@@ -274,6 +274,24 @@ namespace mrv
             //! Editing.
             std::shared_ptr<WGPUTextShape> multilineText;
 
+            //! Selected annotation shape if any.
+            std::shared_ptr<draw::Shape> selectedShape;
+
+            //! Selected shape has corners.
+            bool selectedHasCorners = false;
+
+            //! Selected annotation shape has resizing corners.
+            int activeCorner = -1;
+
+            //! Active annotation corner.
+            math::Vector2f resizeCorner;
+
+            //! Active resize anchor corner.
+            math::Vector2f resizeAnchor;
+
+            //! Previous annotation shape before change (at gesture start).
+            std::shared_ptr<draw::Shape> beforeShape;
+
             //! Overlay.
             std::shared_ptr<image::Image> overlayImage;
 

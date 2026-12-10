@@ -68,6 +68,7 @@ set(SOURCES
     Python.cpp
     Rectangle.cpp
     Redo.cpp
+    Redo_deactive.cpp
     RefreshDir.cpp
     Reset.cpp
     Save.cpp
@@ -84,6 +85,7 @@ set(SOURCES
     TracksFromA.cpp
     Trashcan.cpp
     Undo.cpp
+    Undo_deactive.cpp
     UpFolder.cpp
     USD.cpp
     Vectorscope.cpp

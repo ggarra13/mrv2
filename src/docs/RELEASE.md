@@ -27,7 +27,7 @@ The same license works for both **mrv2** and **vmrv2**, so you can have both ins
 Without a donation license, the following features are unavailable:
 
 ```
-Full Annotations and Color Area Selection (Solo+)
+Color Area Selection (Solo+)
 Python Plugins and Baking scripts (Standard+)
 Editing (Edit+)
 Voice and Link Annotations (Pro)
@@ -41,6 +41,7 @@ Tone-mapping (OpenGL) and HDR (Vulkan)
 OpenEXR layer switching
 Python Editor for interactive editing of pyrhon scripts.
 Saving Images and Movies with Audio
+Annotations
 Limited WebRTC Remote Reviews (2 artists for 30 minutes)
 ```
 

@@ -271,6 +271,24 @@ namespace mrv
             std::shared_ptr<observer::ListObserver<timeline::VideoFrame> >
             videoDataObserver;
 
+            //! Selected annotation shape if any.
+            std::shared_ptr<draw::Shape> selectedShape;
+
+            //! Selected annotation shape before any transformation.
+            std::shared_ptr<draw::Shape> beforeShape;
+
+            //! Selected shape has corners.
+            bool selectedHasCorners = false;
+
+            //! Selected annotation shape selected resizing corner.
+            int activeCorner = -1;
+
+            //! Active annotation corner.
+            math::Vector2f resizeCorner;
+
+            //! Active resize anchor corner.
+            math::Vector2f resizeAnchor;
+
             //! Overlay.
             std::shared_ptr<image::Image> overlayImage;
 

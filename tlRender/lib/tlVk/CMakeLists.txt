@@ -5,6 +5,7 @@ set(HEADERS
     OffscreenBuffer.h
     Shader.h
     ShaderBindingSet.h
+    StagingArena.h
     Texture.h
     TextureAtlas.h
     Util.h
@@ -18,6 +19,7 @@ set(SOURCE
     Mesh.cpp
     OffscreenBuffer.cpp
     Shader.cpp
+    StagingArena.cpp
     Texture.cpp
     TextureAtlas.cpp
     Util.cpp

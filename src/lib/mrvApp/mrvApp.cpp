@@ -198,6 +198,11 @@ namespace mrv
 #endif // TLRENDER_USD
     };
 
+#ifdef __EMSCRIPTEN__
+    #undef MRV2_PY_LOCAL
+    #define MRV2_PY_LOCAL
+#endif
+
     struct MRV2_PY_LOCAL App::Private
     {
         Options options;
@@ -272,6 +277,14 @@ namespace mrv
     {
         OSXfiles.push_back(filename);
     }
+    
+#ifdef __APPLE__
+    extern "C" void mrv2_set_dock_icon(const char* path);
+#endif
+
+// ... in main(), once the UI is up:
+#ifdef __APPLE__
+#endif
 
     static void beat_cb(void* data)
     {
@@ -306,7 +319,7 @@ namespace mrv
         }
 
     } // namespace
-
+    
     App::App(
         int argc, char** argv,
         const std::shared_ptr<system::Context>& context) :
@@ -805,6 +818,10 @@ namespace mrv
 #ifdef TLRENDER_WEBCODECS
             Fl::check();
             webcodecs::setContext(ui->uiView->webgpu_context());
+#endif
+#ifdef __APPLE__
+            if (file::isReadable(MRV2_ICON_PATH))
+                mrv2_set_dock_icon(MRV2_ICON_PATH);
 #endif
         }
 
@@ -1983,8 +2000,8 @@ namespace mrv
         io::Options out;
 
 #ifdef TLRENDER_WEBCODECS
-        // \@bug: sometimes decodes black frames.
-        //out["WebCodecs/Textures"] = "1";
+        // \@bug: using textures would decode black every 10 seconds or so.
+        // out["WebCodecs/Textures"] = "1";
 #endif
 
         out["SequenceIO/ThreadCount"] = string::Format("{0}").arg(

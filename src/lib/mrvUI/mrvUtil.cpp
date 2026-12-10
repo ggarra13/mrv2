@@ -117,6 +117,7 @@ namespace mrv
 
     bool feature_needs_solo_or_later()
     {
+#ifndef __EMSCRIPTEN__
         if (!mrv::app::soporta_annotations)
         {
             std::string question = _("This feature needs a Solo donation or "
@@ -131,11 +132,13 @@ namespace mrv
             }
             return false;
         }
+#endif
         return true;
     }
 
     bool feature_needs_standard_or_later()
     {
+#ifndef __EMSCRIPTEN__
         if (!mrv::app::soporta_python)
         {
             std::string question = _("This feature needs a Standard donation "
@@ -150,11 +153,13 @@ namespace mrv
             }
             return false;
         }
+#endif
         return true;
     }
 
     bool feature_needs_edit_or_later()
     {
+#ifndef __EMSCRIPTEN__
         if (!mrv::app::soporta_editing)
         {
             std::string question = _("This feature needs an Edit donation "
@@ -169,11 +174,13 @@ namespace mrv
             }
             return false;
         }
+#endif
         return true;
     }
 
     bool feature_needs_pro_or_later()
     {
+#ifndef __EMSCRIPTEN__
         if (!mrv::app::soporta_voice)
         {
             std::string question = _("This feature needs a Pro donation "
@@ -188,6 +195,7 @@ namespace mrv
             }
             return false;
         }
+#endif
         return true;
     }
 

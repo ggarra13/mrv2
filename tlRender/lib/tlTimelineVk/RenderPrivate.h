@@ -252,6 +252,10 @@ namespace tl
             };
             std::array<FrameGarbage, vlk::MAX_FRAMES_IN_FLIGHT> garbage;
 
+            // One arena per frame in flight; an arena is only rewritten after
+            // that frame's fence has signalled.
+            std::array<std::unique_ptr<vlk::StagingArena>, vlk::MAX_FRAMES_IN_FLIGHT> stagingArenas;
+
             //! Per-shader pool of binding sets, reused across frames.
             //!
             //! Creating a ShaderBindingSet is expensive (MAX_FRAMES_IN_FLIGHT

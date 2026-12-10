@@ -4981,6 +4981,7 @@ namespace mrv
         settings->setValue(kPenColorG, (int)g);
         settings->setValue(kPenColorB, (int)b);
         settings->setValue(kPenColorA, (int)a);
+        ui->uiView->updateSelectedShape();
 
         if (annotationsPanel)
             annotationsPanel->redraw();
@@ -5079,6 +5080,8 @@ namespace mrv
         settings->setValue(kOldPenColorG, (int)g);
         settings->setValue(kOldPenColorB, (int)b);
         settings->setValue(kOldPenColorA, (int)a);
+
+        ui->uiView->updateSelectedShape();
     }
 
     static void image_version_cb(

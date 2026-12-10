@@ -8,7 +8,6 @@
 
 #include <tlWGPU/WGPU.h>
 #include <tlWGPU/Mesh.h>
-// #include <tlWGPU/Util.h>
 
 #include <tlCore/Math.h>
 #include <tlCore/StringFormat.h>
@@ -54,6 +53,19 @@ namespace tl
                 return index < imageOptions.size() ?
                     imageOptions[index].imageFilters :
                     timeline::ImageFilters();
+            }
+
+            std::shared_ptr<wgpu::Texture>
+            gpuTexture(const std::shared_ptr<void>& f)
+            {
+                return std::static_pointer_cast<wgpu::Texture>(f);
+            }
+
+            image::Info frameInfo(
+                const std::shared_ptr<image::Image>& image,
+                const std::shared_ptr<wgpu::Texture>& tex)
+            {
+                return tex ? tex->getInfo() : image->getInfo();
             }
         }
 
@@ -419,7 +431,7 @@ namespace tl
                 _vaoDraw("wipe");
 
                 // 2. Video where the stencil equals the reference.
-                p.vbos["video"]->copy(convert(geom::box(boxes[0]),
+                p.vbos["video"]->copy(convert(geom::box(boxes[0], true),
                                               p.vbos["video"]->getType()));
                 {
                     wgpu::StencilFaceStateInfo face;
@@ -567,7 +579,7 @@ namespace tl
 
                     if (p.vbos["video"] && !boxes.empty())
                     {
-                        p.vbos["video"]->copy(convert(geom::box(boxes[0]),
+                        p.vbos["video"]->copy(convert(geom::box(boxes[0], true),
                                                       p.vbos["video"]->getType()));
                     }
                     _vaoDraw("video");
@@ -769,26 +781,32 @@ namespace tl
                                                             *imageOptions :
                                                             layer.imageOptions;
                                 dissolveImageOptions.alphaBlend = timeline::AlphaBlend::Straight;
+                                const auto tex = gpuTexture(layer.gpuFrame);
                                 drawImage(
                                     p.buffers["dissolve"], layer.image,
+                                    tex,
                                     getBox(
                                         layerBox(layer.bounds),
-                                        layer.image->getInfo(),
+                                        frameInfo(layer.image, tex),
                                         displayOptions.aspect),
-                                    image::Color4f(1.F, 1.F, 1.F, v), dissolveImageOptions);
+                                    image::Color4f(1.F, 1.F, 1.F, v),
+                                    dissolveImageOptions);
                             }
                             if (p.buffers["dissolve2"])
                             {
                                 float v = d2 = layer.transitionValue;
                                 auto dissolveImageOptions = imageOptions.get() ? *imageOptions : layer.imageOptionsB;
                                 dissolveImageOptions.alphaBlend = timeline::AlphaBlend::Straight;
+                                const auto tex = gpuTexture(layer.gpuFrame);
                                 drawImage(
                                     p.buffers["dissolve2"], layer.imageB,
+                                    tex,
                                     getBox(
                                         layerBox(layer.boundsB),
-                                        layer.imageB->getInfo(),
+                                        frameInfo(layer.imageB, tex),
                                         displayOptions.aspect),
-                                    image::Color4f(1.F, 1.F, 1.F, v), dissolveImageOptions);
+                                    image::Color4f(1.F, 1.F, 1.F, v),
+                                    dissolveImageOptions);
                             }
 
                             if (p.buffers["dissolve"] && p.buffers["dissolve2"])
@@ -884,22 +902,25 @@ namespace tl
                         }
                         else if (layer.image)
                         {
+                            const auto tex = gpuTexture(layer.gpuFrame);
                             drawImage(
-                                p.buffers["video"], layer.image,
+                                p.buffers["video"], layer.image, tex,
                                 getBox(
                                     layerBox(layer.bounds),
-                                    layer.image->getInfo(),
+                                    frameInfo(layer.image, tex),
                                     displayOptions.aspect),
                                 image::Color4f(1.F, 1.F, 1.F, 1.F - layer.transitionValue), imageOptions.get() ? *imageOptions : layer.imageOptions,
                                 clearRenderPass);
                         }
                         else if (layer.imageB)
                         {
+                            const auto tex = gpuTexture(layer.gpuFrameB);
                             drawImage(
                                 p.buffers["video"], layer.imageB,
+                                tex,
                                 getBox(
                                     layerBox(layer.boundsB),
-                                    layer.imageB->getInfo(),
+                                    frameInfo(layer.imageB, tex),
                                     displayOptions.aspect),
                                 image::Color4f(1.F, 1.F, 1.F, layer.transitionValue), imageOptions.get() ? *imageOptions : layer.imageOptionsB,
                                 clearRenderPass);
@@ -909,13 +930,19 @@ namespace tl
                     default:
                         if (layer.image)
                         {
+                            const auto tex = gpuTexture(layer.gpuFrame);
                             drawImage(
                                 p.buffers["video"], layer.image,
+                                tex,
                                 getBox(
                                     layerBox(layer.bounds),
-                                    layer.image->getInfo(),
+                                    frameInfo(layer.image, tex),
                                     displayOptions.aspect),
-                                image::Color4f(1.F, 1.F, 1.F), imageOptions.get() ? *imageOptions : layer.imageOptions, clearRenderPass);
+                                image::Color4f(1.F, 1.F, 1.F),
+                                imageOptions.get() ?
+                                *imageOptions :
+                                layer.imageOptions,
+                                clearRenderPass);
                         }
                         break;
                     }

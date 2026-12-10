@@ -33,6 +33,8 @@ namespace mrv
             std::shared_ptr<wgpu::Shader> hardShader;
             std::shared_ptr<wgpu::VBO> vbo;
             std::shared_ptr<wgpu::VAO> vao;
+
+            std::optional<image::Color4f> pickColor;
         };
 
         Lines::Lines(Fl_WebGPU_Context& webgpu_ctx) :
@@ -42,6 +44,12 @@ namespace mrv
         }
 
         Lines::~Lines() {}
+
+
+        void Lines::setPickColor(const std::optional<image::Color4f>& c)
+        {
+            _p->pickColor = c;
+        }
 
         void Lines::drawMesh(
             const std::shared_ptr<timeline_wgpu::Render>& render,
@@ -159,6 +167,41 @@ namespace mrv
             drawMesh(render, mesh, color, soft, pipelineName);
         }
 
+        void Lines::drawEllipse(
+            const std::shared_ptr<timeline_wgpu::Render>& render,
+            const math::Vector2f& center, const float radiusX,
+            const float radiusY, const float width,
+            const image::Color4f& colorIn, const bool softIn,
+            const std::string& pipelineName)
+        {
+            TLRENDER_P();
+
+            const bool soft = softIn && !p.pickColor;
+            const image::Color4f& color = p.pickColor ? *p.pickColor : colorIn;
+
+            // More segments for big shapes so they do not look faceted.
+            const float maxRadius = std::max(radiusX, radiusY);
+            const int triangleAmount =
+                std::clamp(static_cast<int>(maxRadius / 2.F), 30, 200);
+            const double twoPi = math::pi * 2.0;
+
+            draw::PointList verts;
+            verts.reserve(triangleAmount);
+            for (int i = 0; i < triangleAmount; ++i)
+            {
+                draw::Point pt(
+                    center.x + (radiusX * cos(i * twoPi / triangleAmount)),
+                    center.y + (radiusY * sin(i * twoPi / triangleAmount)));
+                verts.push_back(pt);
+            }
+
+            drawLines(
+                render, verts, color, width, soft,
+                draw::Polyline2D::JointStyle::ROUND,
+                draw::Polyline2D::EndCapStyle::JOINT,
+                false, false, pipelineName);
+        }
+
         void Lines::drawLine(
             const std::shared_ptr<timeline_wgpu::Render>& render,
             const math::Vector2i& start, const math::Vector2i& end,
@@ -190,27 +233,11 @@ namespace mrv
         void Lines::drawCircle(
             const std::shared_ptr<timeline_wgpu::Render>& render,
             const math::Vector2f& center, const float radius, const float width,
-            const image::Color4f& color, const bool soft,
+            const image::Color4f& colorIn, const bool softIn,
             const std::string& pipelineName)
         {
-            const int triangleAmount = 30;
-            const double twoPi = math::pi * 2.0;
-
-            draw::PointList verts;
-            verts.reserve(triangleAmount);
-            for (int i = 0; i < triangleAmount; ++i)
-            {
-                draw::Point pt(
-                    center.x + (radius * cos(i * twoPi / triangleAmount)),
-                    center.y + (radius * sin(i * twoPi / triangleAmount)));
-                verts.push_back(pt);
-            }
-
-            drawLines(
-                render, verts, color, width, soft,
-                draw::Polyline2D::JointStyle::ROUND,
-                draw::Polyline2D::EndCapStyle::JOINT,
-                false, false, pipelineName);
+            drawEllipse(render, center, radius, radius, width, colorIn,
+                        softIn, pipelineName);
         }
 
         void Lines::drawCursor(

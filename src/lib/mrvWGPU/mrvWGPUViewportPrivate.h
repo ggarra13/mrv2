@@ -33,14 +33,26 @@ namespace mrv
             //! We must not read pixels when wgpu.buffer is just created.
             bool readPixels = false;
 
+            //! Boolean used to turn on reading of WGPU selection.
+            struct PendingPick
+            {
+                std::vector<TimelineViewport::PickResult> hits;
+                int x0, y0, rw, rh, cx, cy;
+            };
+            std::optional<PendingPick> pendingPick;
+            bool pickShape = false;
+
             // WGPU variables
             //! Webgpu Offscreen buffers
             image::PixelType colorBufferType = image::PixelType::RGBA_F32;
 
             std::shared_ptr<timeline_wgpu::Render> render;
+
             std::shared_ptr<tl::wgpu::OffscreenBuffer> buffer;
             std::shared_ptr<tl::wgpu::OffscreenBuffer> stereoBuffer;
+            std::shared_ptr<tl::wgpu::OffscreenBuffer> pickBuffer;
             std::shared_ptr<tl::wgpu::OffscreenBuffer> annotation;
+
             std::shared_ptr<tl::image::Image> annotationImage;
 
             WGPURenderPipeline pipeline = nullptr;

@@ -38,6 +38,7 @@
 
 #include <tlCore/ValueObserver.h>
 
+#include <tlDraw/Annotation.h>
 #include <tlDraw/Shape.h>
 
 
@@ -290,6 +291,9 @@ namespace mrv
 
             void setPlayback(const timeline::Playback) noexcept;
 
+            //! Update colors and width of selected shape if any.
+            void updateSelectedShape();
+
             //! Set the Annotation previous ghost frames.
             void setGhostPrevious(int);
 
@@ -453,6 +457,54 @@ namespace mrv
         protected:
             void _init();
 
+            bool _isPenMiddlePanActive() const noexcept;
+            bool _isPenAltZoomActive() const noexcept;
+            void _beginPenViewGesture() noexcept;
+            int _handlePenAltZoom() noexcept;
+            int _handlePenViewGesture() noexcept;
+            int _handlePenButton(bool pressed);
+
+            // --- Event handling (mrvTimelineViewportEvents.cpp) ---
+
+            //! Dispatch a left button push / drag to the active compare mode.
+            int _handleCompare() noexcept;
+
+            int _handleMouseEnter(bool pen);
+            int _handleMouseLeave();
+            int _handleMousePush();
+            int _handleMouseMove();
+            int _handleMouseDrag();
+            int _handleMouseRelease(bool pen);
+            int _handleMouseWheel();
+
+            int _handlePenTouch();
+            int _handlePenDraw();
+
+            int _handleKeyboard(int fallback);
+            bool _handleVoiceOverKey(unsigned rawkey);
+
+            int _hitSelectedCorner(const math::Vector2f& r);
+            int _getSelectedShapeBBox(math::Vector2f& min,
+                                      math::Vector2f& max);
+            int _handleVoicePush() noexcept;
+            void _handleReleaseScrub(bool pen);
+            int _handleReleaseDrawing();
+            int _handleReleaseManipulator();
+
+            //! Remember the playback mode so a scrub / pan can restore it.
+            void _storePlaybackMode() noexcept;
+
+            //! Size multiplier of the voice over / link buttons.
+            float _getButtonScale() noexcept;
+
+            void _updateLinkTooltip();
+            void _hideLinkTooltip();
+
+#if defined(VULKAN_BACKEND) || defined(WEBGPU_BACKEND)
+            bool _handleMultilineEvent(int event, int& ret);
+            bool _handleMultilineClick(int event, int& ret);
+#endif
+
             void _updateActionMode(const ActionMode mode);
 
             void _updateDevices() const noexcept;
@@ -596,6 +648,19 @@ namespace mrv
             voice::MouseData currentMouseData;
             std::shared_ptr<voice::VoiceOver> currentVoiceOver;
             std::shared_ptr<tl::draw::Shape>  currentLink;
+
+            struct PickResult
+            {
+                std::shared_ptr<tl::draw::Annotation> annotation;
+                std::shared_ptr<tl::draw::Shape> shape;
+            };
+
+            virtual
+            PickResult _pickShape(
+                int mx, int my, const math::Matrix4x4f& mvp,
+                const OTIO_NS::RationalTime& time,
+                const std::vector<std::shared_ptr<tl::draw::Annotation>>& annotations,
+                int radius = 4) = 0;
 
             TLRENDER_PRIVATE();
         };

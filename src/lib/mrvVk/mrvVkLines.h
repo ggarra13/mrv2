@@ -19,7 +19,7 @@ namespace mrv
     {
         using namespace tl;
 
-        //! Vulkan Lines renderer 
+        //! Vulkan Lines renderer
         class Lines
         {
         public:
@@ -38,7 +38,7 @@ namespace mrv
                           const image::Color4f& color,
                           const bool soft = false,
                           const std::string& pipelineName = "annotation");
-            
+
             //! Draw a set of connected line segments.
             void drawLines(
                 const std::shared_ptr<timeline_vlk::Render>& render,
@@ -52,6 +52,14 @@ namespace mrv
                 const bool allowOverlap = false,
                 const std::string& pipelineName = "annotation");
 
+            //! Draw an ellipse outline (radiusX, radiusY are semi-axes).
+            void drawEllipse(
+                const std::shared_ptr<timeline_vlk::Render>& render,
+                const math::Vector2f& center, const float radiusX,
+                const float radiusY, const float width,
+                const image::Color4f& color, const bool soft = false,
+                const std::string& pipelineName = "cursor");
+
             //! Draw a circle.
             void drawCircle(
                 const std::shared_ptr<timeline_vlk::Render>& render,
@@ -59,7 +67,7 @@ namespace mrv
                 const float width, const image::Color4f& color,
                 const bool soft = false,
                 const std::string& pipelineName = "cursor");
-            
+
             //! Draw a circle.
             void drawFilledCircle(
                 const std::shared_ptr<timeline_vlk::Render>& render,
@@ -73,11 +81,13 @@ namespace mrv
                 const image::Color4f& color);
 
             inline VkRenderPass getRenderPass() { return m_renderPass; }
-            
+
+            void setPickColor(const std::optional<image::Color4f>& c);
+
         private:
             Fl_Vk_Context& ctx;
             VkRenderPass m_renderPass;
-            
+
             TLRENDER_PRIVATE();
         };
     } // namespace opengl

@@ -165,7 +165,7 @@ namespace tl
             // Each draw gets its own copy, just like vkCmdPushConstants.
             PushConstants pc;
             pc.mvp = transform;
-            pc.color = color;
+            pc.color = _pickColor ? *_pickColor : color;
 
             _bindDescriptorSets(p.renderPass, shader, &pc);
             _vaoDraw(meshName);
@@ -188,7 +188,9 @@ namespace tl
             TLRENDER_P();
             _setupRectCommon(box);
 
-            const bool enableBlending = (color.a < 0.95F);
+            const image::Color4f& c = _pickColor ? *_pickColor : color;
+            const bool enableBlending = (c.a < 0.95F);
+
             const std::string pipelineName = enableBlending ? "rect_blending" : "rect";
             createPipeline(p.fbo, pipelineName, "rect", "rect", "rect",
                            enableBlending);
@@ -499,7 +501,9 @@ namespace tl
 
         void Render::_drawImageCommon(
             const std::shared_ptr<wgpu::OffscreenBuffer>& fbo,
-            const std::shared_ptr<image::Image>& image, const math::Box2i& box,
+            const std::shared_ptr<image::Image>& image,
+            const std::shared_ptr<wgpu::Texture>& gpuFrame,
+            const math::Box2i& box,
             const image::Color4f& color,
             const timeline::ImageOptions& imageOptions,
             const bool clearRenderPass,
@@ -509,30 +513,44 @@ namespace tl
             TLRENDER_P();
             ++(p.currentStats.images);
 
-            const auto& info = image->getInfo();
+            image::Info info = image->getInfo();
+            std::vector<std::shared_ptr<wgpu::Texture> > gpuTextures;
+            std::vector<std::shared_ptr<wgpu::Texture> >* texturesPtr = nullptr;
 
-            const int ordinal = p.imageOrdinal[fbo.get()]++;
-            const std::string key =
-                std::to_string(reinterpret_cast<uintptr_t>(fbo.get())) + ":" +
-                std::to_string(ordinal) + ":" +
-                std::to_string(static_cast<int>(info.pixelType)) + ":" +
-                std::to_string(info.size.w) + "x" +
-                std::to_string(info.size.h) + ":" +
-                std::to_string(static_cast<int>(imageOptions.imageFilters.minify)) + "*" +
-                std::to_string(static_cast<int>(imageOptions.imageFilters.magnify));
-
-            auto& slot = p.imageSlots[key];
-            if (slot.textures.empty())
-                slot.textures = getTextures(ctx, info,
-                                            imageOptions.imageFilters);
-
-            if (slot.last != image)
+            if (gpuFrame)
             {
-                copyTextures(image, slot.textures);
-                slot.last = image;
+                auto tex = std::static_pointer_cast<wgpu::Texture>(gpuFrame);
+                info = tex->getInfo();               // RGBA_U8, the real size
+                gpuTextures.push_back(tex);
+                texturesPtr = &gpuTextures;
+                p.heldGpuFrames.push_back(gpuFrame); // see below
+            }
+            else
+            {
+                const int ordinal = p.imageOrdinal[fbo.get()]++;
+                const std::string key =
+                    std::to_string(reinterpret_cast<uintptr_t>(fbo.get())) + ":" +
+                    std::to_string(ordinal) + ":" +
+                    std::to_string(static_cast<int>(info.pixelType)) + ":" +
+                    std::to_string(info.size.w) + "x" +
+                    std::to_string(info.size.h) + ":" +
+                    std::to_string(static_cast<int>(imageOptions.imageFilters.minify)) + "*" +
+                    std::to_string(static_cast<int>(imageOptions.imageFilters.magnify));
+
+                auto& slot = p.imageSlots[key];
+                if (slot.textures.empty())
+                    slot.textures = getTextures(ctx, info,
+                                                imageOptions.imageFilters);
+
+                if (slot.last != image)
+                {
+                    copyTextures(image, slot.textures);
+                    slot.last = image;
+                }
+                texturesPtr = &slot.textures;
             }
 
-            auto& textures = slot.textures;
+            auto& textures = *texturesPtr;
 
             auto shader = p.shaders["image"];
             _createBindingSet(shader);
@@ -674,18 +692,22 @@ namespace tl
 
         void Render::drawImage(
             const std::shared_ptr<wgpu::OffscreenBuffer>& fbo,
-            const std::shared_ptr<image::Image>& image, const math::Box2i& box,
+            const std::shared_ptr<image::Image>& image,
+            const std::shared_ptr<wgpu::Texture>& tex,
+            const math::Box2i& box,
             const image::Color4f& color,
             const timeline::ImageOptions& imageOptions,
             const bool clearRenderPass)
         {
             _drawImageCommon(
-                fbo, image, box, color, imageOptions, clearRenderPass,
+                fbo, image, tex, box, color, imageOptions, clearRenderPass,
                 /* flip = */ true, /* applyClipRect = */ false);
         }
 
         void Render::drawImage(
-            const std::shared_ptr<image::Image>& image, const math::Box2i& box,
+            const std::shared_ptr<image::Image>& image,
+            const std::shared_ptr<wgpu::Texture>& tex,
+            const math::Box2i& box,
             const image::Color4f& color,
             const timeline::ImageOptions& imageOptions)
         {
@@ -694,7 +716,7 @@ namespace tl
             // This is used in the timeline, so we need to use a load
             // render pass.
             _drawImageCommon(
-                p.fbo, image, box, color, imageOptions,
+                p.fbo, image, tex, box, color, imageOptions,
                 /* clearRenderPass = */ false,
                 /* flip             = */ false,
                 /* applyClipRect    = */ true);

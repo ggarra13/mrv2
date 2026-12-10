@@ -138,10 +138,15 @@ namespace mrv
 #endif
 
 #ifdef WEBGPU_BACKEND
-            const std::vector<std::string>& fontList = fonts::list();
+            const std::vector<fs::path>& fontList = image::discoverSystemFonts();
             for (const auto& font : fontList)
             {
-                c->add(font.c_str());
+                auto u8 = font.filename().u8string();
+                std::string fileName = std::string(u8.begin(), u8.end());
+                file::Path path(fileName);
+                std::string fontName = path.getBaseName() + path.getNumber() +
+                                       path.getSuffix();
+                c->add(fontName.c_str());
             }
 #endif
 
@@ -323,7 +328,7 @@ namespace mrv
                 [=, this](auto o)
                 {
                     settings->setValue(kSoftBrush, 0);
-                    redraw();
+                    p.ui->uiView->redrawWindows();
                 });
 
             bt = softBrush = bW = new Widget< Button >(X + 200, Y, 25, 25);
@@ -342,7 +347,7 @@ namespace mrv
                 [=, this](auto o)
                 {
                     settings->setValue(kSoftBrush, 1);
-                    redraw();
+                    p.ui->uiView->redrawWindows();
                 });
 
             pg->resizable(0);
@@ -358,8 +363,24 @@ namespace mrv
                 [=, this](auto o)
                 {
                     settings->setValue(kPenSize, static_cast<int>(o->value()));
+                    p.ui->uiView->updateSelectedShape();
                     p.ui->uiView->redrawWindows();
                 });
+
+            cB = new Widget< Fl_Check_Button >(X, Y +  60, g->w(), 20 ,
+                                               _("Use Tablet Pressure"));
+            cb = cB;
+            bool tablet = settings->getValue<bool>(kTabletPressure);
+            cb->value(tablet);
+            cb->tooltip(_("Pen size changes with tablet pressure."));
+            cB->callback(
+                [=, this](auto o)
+                    {
+                        settings->setValue(kTabletPressure,
+                                           static_cast<int>(o->value()));
+                        p.ui->uiView->updateSelectedShape();
+                        p.ui->uiView->redrawWindows();
+                    });
 
             cg->end();
 
@@ -385,7 +406,7 @@ namespace mrv
                     const std::string& prefix = annotationsPanel->tab_prefix();
                     const std::string key = prefix + "Ghosting";
 
-                    App* app = App::ui->app;
+                    App* app = App::app;
                     auto settings = app->settings();
                     settings->setValue(key, static_cast<int>(cg->is_open()));
 

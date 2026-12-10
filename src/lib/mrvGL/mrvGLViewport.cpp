@@ -97,6 +97,7 @@ namespace mrv
             gl.lines.reset();
             gl.buffer.reset();
             gl.annotation.reset();
+            gl.pickBuffer.reset();
             gl.overlay.reset();
             gl.shader.reset();
             gl.annotationShader.reset();
@@ -872,10 +873,13 @@ namespace mrv
                     p.actionMode != ActionMode::kSelection &&
                     p.actionMode != ActionMode::kRotate &&
                     p.actionMode != ActionMode::kLink &&
+                    p.actionMode != ActionMode::kManipulator &&
                     Fl::belowmouse() == this)
                 {
                     _drawCursor(mvp);
                 }
+
+                _drawShapeSelection();
 
                 if (p.hudActive && p.hud != HudDisplay::kNone)
                     _drawHUD(alpha);

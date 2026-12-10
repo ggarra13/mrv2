@@ -60,6 +60,37 @@ namespace mrv
             delete data;
         }
 
+
+        using AnnotationList = std::vector<std::shared_ptr<draw::Annotation> >;
+
+        AnnotationList::iterator
+        findAt(AnnotationList& list, const OTIO_NS::RationalTime& time)
+        {
+            return std::find_if(
+                list.begin(), list.end(),
+                [time](const auto& a)
+                    { return a->time.almost_equal(time, kOTIOFuzzy); });
+        }
+
+        //! Take an annotation that has no shapes left out of the timeline,
+        //! but keep it (with its undo/redo history) so undo and redo can
+        //! bring it back.  There is one parked annotation per time.
+        void parkEmptyAnnotation(
+            AnnotationList& annotations, AnnotationList& parked,
+            const std::shared_ptr<draw::Annotation>& annotation)
+        {
+            const auto time = annotation->time;
+            annotations.erase(
+                std::remove(annotations.begin(), annotations.end(),
+                            annotation),
+                annotations.end());
+
+            auto old = findAt(parked, time);
+            if (old != parked.end())
+                parked.erase(old);
+            parked.push_back(annotation);
+        }
+
     } // namespace
 
     struct TimelinePlayer::Private
@@ -89,10 +120,13 @@ namespace mrv
         //! List of annotations ( drawings/text per time ).
         std::vector<std::shared_ptr<draw::Annotation> > annotations;
 
-        //! Last annotation undone.
+        //! Clear-all/clear-frame snapshot
         std::vector<std::shared_ptr<draw::Annotation> > undoAnnotations;
 
-#if defined(TLRENDER_FFMPEG) && !defined(__EMSCRIPTEN__) 
+        //! Emptied by undo, one per time
+        std::vector<std::shared_ptr<draw::Annotation> > redoAnnotations;
+
+#if defined(TLRENDER_FFMPEG) && !defined(__EMSCRIPTEN__)
         //! List of voice annotations.
         std::vector<std::shared_ptr<voice::Annotation> > voiceAnnotations;
 
@@ -806,9 +840,14 @@ namespace mrv
 
         if (found == p.annotations.end())
         {
+            auto stale = findAt(p.redoAnnotations, time);
+            if (stale != p.redoAnnotations.end())
+                p.redoAnnotations.erase(stale);
+
             auto annotation =
                 std::make_shared< draw::Annotation >(time, all_frames);
             p.annotations.push_back(annotation);
+
 #ifdef MRV2_NETWORK
             bool send = App::ui->uiPrefs->SendAnnotations->value();
             if (send)
@@ -840,6 +879,7 @@ namespace mrv
     {
         _p->annotations = value;
         _p->undoAnnotations.clear();
+        _p->redoAnnotations.clear();
     }
 
     void TimelinePlayer::mergeAllAnnotations(
@@ -874,7 +914,7 @@ namespace mrv
 
                 // Clear the local undo buffer since new shapes were added
                 // (Matches the behavior of Annotation::push_back)
-                existingAnnotation->undo_shapes.clear();
+                existingAnnotation->undo_edits.clear();
             }
             else
             {
@@ -885,11 +925,16 @@ namespace mrv
 
         // Clear global undo annotations since the timeline state has been modified externally
         p.undoAnnotations.clear();
+        p.redoAnnotations.clear();
     }
 
     void TimelinePlayer::clearFrameAnnotation(const OTIO_NS::RationalTime& time)
     {
         TLRENDER_P();
+
+        auto stale = findAt(p.redoAnnotations, time);
+        if (stale != p.redoAnnotations.end())
+            p.redoAnnotations.erase(stale);
 
         auto found = std::find_if(
             p.annotations.begin(), p.annotations.end(),
@@ -915,6 +960,7 @@ namespace mrv
     {
         _p->undoAnnotations = _p->annotations;
         _p->annotations.clear();
+        _p->redoAnnotations.clear();
     }
 
     void TimelinePlayer::removeAnnotation(
@@ -928,51 +974,104 @@ namespace mrv
             p.annotations.end());
     }
 
-    void TimelinePlayer::undoAnnotation()
+    draw::Annotation::Swap TimelinePlayer::undoAnnotation()
     {
         TLRENDER_P();
 
         auto annotation = getAnnotation();
         if (!annotation)
         {
-            if (!p.undoAnnotations.empty())
+            // An annotation parked because its last shape was deleted (or
+            // undone) may still have something to undo, like the deletion.
+            if (playback() == timeline::Playback::Stop)
             {
-                p.annotations = p.undoAnnotations;
-                p.undoAnnotations.clear();
-                return;
-            }
-            if (!annotation)
-                return;
-        }
-
-        annotation->undo();
-        if (annotation->empty())
-        {
-            // If no shapes we remove the annotation too
-            removeAnnotation(annotation);
-        }
-    }
-
-    void TimelinePlayer::redoAnnotation()
-    {
-        TLRENDER_P();
-
-        auto annotation = getAnnotation();
-        if (!annotation)
-        {
-            if (!p.undoAnnotations.empty())
-            {
-                annotation = getUndoAnnotation();
-                if (annotation)
+                auto it = findAt(p.redoAnnotations, currentTime());
+                if (it != p.redoAnnotations.end() && (*it)->hasUndo())
                 {
+                    annotation = *it;
+                    p.redoAnnotations.erase(it);
                     p.annotations.push_back(annotation);
-                    p.undoAnnotations.clear();
                 }
             }
         }
         if (!annotation)
-            return;
-        annotation->redo();
+        {
+            // Undo of a clear-frame / clear-all.
+            if (!p.undoAnnotations.empty())
+            {
+                p.annotations = p.undoAnnotations;
+                p.undoAnnotations.clear();
+            }
+            return {};
+        }
+
+        const auto swap = annotation->undo();
+
+        // No shapes left at this time: remove the annotation from the
+        // timeline, but keep it (with its redo history) for redo.
+        if (annotation->empty())
+            parkEmptyAnnotation(p.annotations, p.redoAnnotations, annotation);
+        return swap;
+    }
+
+    draw::Annotation::Swap TimelinePlayer::redoAnnotation()
+    {
+        TLRENDER_P();
+
+        auto annotation = getAnnotation();
+        if (!annotation)
+        {
+            if (playback() != timeline::Playback::Stop)
+                return {};
+
+            const auto time = currentTime();
+
+            // 1. Annotation emptied by undo at this time: put it back.
+            auto it = findAt(p.redoAnnotations, time);
+            if (it != p.redoAnnotations.end() && (*it)->hasRedo())
+            {
+                annotation = *it;
+                p.redoAnnotations.erase(it);
+                p.annotations.push_back(annotation);
+            }
+            // 2. Redo of a clear-frame (previous behavior).
+            else if ((annotation = getUndoAnnotation()))
+            {
+                p.annotations.push_back(annotation);
+                p.undoAnnotations.clear();
+            }
+        }
+        if (!annotation)
+            return {};
+
+        const auto swap = annotation->redo();
+
+        // Redoing a deletion can empty the annotation again.
+        if (annotation->empty())
+            parkEmptyAnnotation(p.annotations, p.redoAnnotations, annotation);
+        return swap;
+    }
+
+    bool TimelinePlayer::removeShape(
+        const std::shared_ptr<draw::Annotation>& annotation,
+        const std::shared_ptr<draw::Shape>& shape)
+    {
+        TLRENDER_P();
+
+        if (!annotation || !annotation->removeShape(shape))
+            return false;
+
+        // A new edit invalidates a clear-frame / clear-all snapshot.
+        p.undoAnnotations.clear();
+
+        // No more shapes: remove the annotation from the timeline, keeping
+        // it so that undo can bring the shape (and annotation) back.
+        if (annotation->empty())
+            parkEmptyAnnotation(p.annotations, p.redoAnnotations, annotation);
+
+        if (timelineViewport)
+            timelineViewport->updateUndoRedoButtons();
+        return true;
     }
 
     void
@@ -984,13 +1083,19 @@ namespace mrv
     bool TimelinePlayer::hasUndo() const
     {
         TLRENDER_P();
+
         auto annotation = getAnnotation();
         if (!annotation)
         {
-            if (p.undoAnnotations.empty())
-                return false;
+            if (!p.undoAnnotations.empty())
+                return true;
+
+            // Parked annotation (its last shape was deleted).
+            auto list = p.redoAnnotations;      // copy: findAt takes non-const
+            auto it = findAt(list, currentTime());
+            return it != list.end() && (*it)->hasUndo();
         }
-        return true;
+        return annotation->hasUndo();
     }
 
     bool TimelinePlayer::hasRedo() const
@@ -998,17 +1103,16 @@ namespace mrv
         TLRENDER_P();
 
         auto annotation = getAnnotation();
-        if (!annotation)
+        if (!annotation && playback() == timeline::Playback::Stop)
         {
-            if (!p.undoAnnotations.empty())
-            {
+            auto list = p.redoAnnotations;                 // copy: findAt takes non-const
+            auto it = findAt(list, currentTime());
+            if (it != list.end())
+                annotation = *it;
+            else
                 annotation = getUndoAnnotation();
-            }
         }
-        if (!annotation)
-            return false;
-
-        return !annotation->undo_shapes.empty();
+        return annotation && annotation->hasRedo();
     }
 
 #if defined(TLRENDER_FFMPEG) && !defined(__EMSCRIPTEN__)
@@ -1163,6 +1267,21 @@ namespace mrv
             p.voiceAnnotations.end());
     }
 #endif
+
+    void TimelinePlayer::commitShapeEdit(
+        const std::shared_ptr<draw::Annotation>& annotation,
+        const std::shared_ptr<draw::Shape>& current,
+        const std::shared_ptr<draw::Shape>& before)
+    {
+        TLRENDER_P();
+        if (!annotation)
+            return;
+        annotation->commitModify(current, before);
+        p.undoAnnotations.clear();
+        if (timelineViewport)
+            timelineViewport->updateUndoRedoButtons();
+        // Network: see note below.
+    }
 
     void TimelinePlayer::timerEvent()
     {

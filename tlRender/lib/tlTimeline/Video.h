@@ -21,10 +21,13 @@ namespace tl
         struct VideoLayer
         {
             std::shared_ptr<image::Image> image;
+            std::shared_ptr<void> gpuFrame;
             ImageOptions imageOptions;
 
             std::shared_ptr<image::Image> imageB;
+            std::shared_ptr<void> gpuFrameB;
             ImageOptions imageOptionsB;
+
 
             //! The box the image occupies within the timeline canvas, when the
             //! clip provides OTIO spatial coordinates (see the

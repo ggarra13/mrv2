@@ -5,6 +5,8 @@
 #    error "The WebCodecs plugin is only available when building for WebAssembly."
 #endif
 
+//#define DEBUG_CODEC 1
+
 #include <tlIO/WebCodecs.h>
 
 #include <tlCore/Audio.h>
@@ -157,7 +159,7 @@ EM_JS(void, tlWebCodecsStart,
                     {
                         if (!wc.sync)
                         {
-                            wc.sunc = new OffscreenCanvas(1, 1);
+                            wc.sync = new OffscreenCanvas(1, 1);
                             wc.syncCtx = wc.probe.getContext(
                                 '2d', { willReadFrequently: true });
                         }
@@ -274,6 +276,9 @@ namespace tl
 
                 ~Session()
                 {
+#if DEBUG_CODEC
+                    TlWcLog() << "tl::webcodecs: close handle " << _handle;
+#endif
                     if (_opened)
                     {
                         // The worker polls the block until it sees this, so
@@ -288,6 +293,9 @@ namespace tl
                             { Module._tlWebCodecsRelease($0); }, _c);
                     }
                 }
+
+                bool stopped() const { return _stop; }
+                int handle() const { return _handle; }
 
                 void stop() { _stop = true; }
                 const Control& control() const { return *_c; }
@@ -313,6 +321,10 @@ namespace tl
                         int audio;
                         void* device;
                     };
+#if DEBUG_CODEC
+                    TlWcLog() << "tl::webcodecs: open handle " << handle
+                              << " audio=" << audio << " url=" << url;
+#endif
                     emscripten_proxy_async(
                         emscripten_proxy_get_system_queue(),
                         emscripten_main_runtime_thread_id(),
@@ -470,7 +482,9 @@ namespace tl
 
             void fail(const std::string& message)
             {
+#if DEBUG_CODEC
                 TlWcLog() << "tl::webcodecs: " << message;
+#endif
                 std::lock_guard<std::mutex> l(mutex);
                 if (error.empty())
                 {
@@ -529,10 +543,19 @@ namespace tl
                     dst = image->getData();
                     cap = image->getDataByteCount();
                 }
-                if (!session->request(us, dst, cap, textures, readTimeoutMs))
+                const auto t0 = std::chrono::steady_clock::now();
+                const bool ok = session->request(us, dst, cap, textures,
+                                                 readTimeoutMs);
+                const double ms = std::chrono::duration<double, std::milli>(
+                    std::chrono::steady_clock::now() - t0).count();
+                if (!ok)
                 {
                     orphan = image;
-                    fail("WebCodecs: timed out reading " + url);
+                    fail(std::string(session->stopped() ?
+                                     "WebCodecs: read cancelled (reader destroyed) " :
+                                     "WebCodecs: timed out reading ") +
+                         url + " handle " + std::to_string(session->handle()) +
+                         " after " + std::to_string(ms) + "ms");
                     return out;
                 }
                 orphan.reset();
@@ -712,8 +735,10 @@ namespace tl
         void VideoRead::_run()
         {
             TLRENDER_P();
+#if DEBUG_CODEC
             TlWcLog() << "tl::webcodecs: opening video " << p.url
                       << (p.textures ? " (textures)" : " (cpu)");
+#endif
             const bool answered = p.session->open(p.url, false);
             const Control& c = p.session->control();
             if (answered && c.width > 0 && c.height > 0 && c.frameCount > 0 &&
@@ -775,8 +800,10 @@ namespace tl
                 }
                 for (auto& r : declined)
                 {
+#ifdef DEBUG_CODEC
                     TlWcLog() << "tl::webcodecs: declined "
                               << r.time.to_seconds();
+#endif
                     io::VideoData d;
                     d.time = r.time;
                     d.declined = true;
@@ -1138,7 +1165,9 @@ tlWebCodecsAcquire(tl::webcodecs::Control* key, int w, int h)
     }
     catch (const std::exception& e)
     {
+#if DEBUG_CODEC
         TlWcLog() << "tl::webcodecs: texture: " << e.what();
+#endif
         return nullptr;
     }
 }

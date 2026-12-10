@@ -23,10 +23,22 @@ namespace
 {
     // Minimum distance to move for undocking
     const int kDragMinDistance = 10;
+
+    const float kTimeout = 0.008;
 }
 
 namespace mrv
 {
+    static bool dragging = false;
+
+    static void update_drag_cb(void* v)
+    {
+        DragButton* self = static_cast<DragButton*>(v);
+        if (!dragging) return;
+        self->update_drag(); // compute new position
+        Fl::repeat_timeout(kTimeout, update_drag_cb, v);
+    }
+
     DragButton::DragButton(int x, int y, int w, int h, const char* l) :
         Fl_Box(x, y, w, h, l)
     {
@@ -76,14 +88,16 @@ namespace mrv
         if (event == FL_ENTER || event == FL_MOVE ||
             event == Fl::Pen::ENTER || event == Fl::Pen::HOVER)
         {
-            if (window())
-                window()->cursor(FL_CURSOR_MOVE);
+            if (top_window())
+                top_window()->cursor(FL_CURSOR_MOVE);
             ret = 1;
         }
-        else if (event == FL_LEAVE || event == Fl::Pen::LIFT)
+        else if (event == FL_LEAVE ||
+                 event == Fl::Pen::LIFT ||
+                 event == Fl::Pen::LEAVE)
         {
-            if (window())
-                window()->cursor(FL_CURSOR_DEFAULT);
+            if (top_window())
+                top_window()->cursor(FL_CURSOR_DEFAULT);
             ret = 1;
         }
 
@@ -97,6 +111,14 @@ namespace mrv
                 get_global_coords(fromx, fromy);
                 get_window_coords(winx, winy);
                 if (window()) _drag_screen = window()->screen_num();
+#ifdef VULKAN_BACKEND
+                if (desktop::Wayland())
+                {
+                    dragging = true;
+                    Fl::add_timeout(kTimeout,
+                                    (Fl_Timeout_Handler)update_drag_cb, this);
+                }
+#endif
                 return 1;
             case Fl::Pen::DRAW:
             case FL_DRAG:
@@ -121,11 +143,18 @@ namespace mrv
                 }
 #endif
 
+                dragging = true;
+#ifndef VULKAN_BACKEND
                 update_drag();
+#else
+                if (!desktop::Wayland())
+                    update_drag();
+
+#endif
                 return 1;
             case Fl::Pen::LIFT:
             case FL_RELEASE:
-
+                dragging = false;
                 update_drag();
 
                 // Finalize the dock state.

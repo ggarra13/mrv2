@@ -7,6 +7,8 @@
 #include "mrvVk/mrvVkShaders.h"
 #include "mrvVk/mrvVkLines.h"
 
+#include <algorithm>
+
 #include <tlVk/Mesh.h>
 #include <tlVk/Util.h>
 #include <tlVk/Shader.h>
@@ -34,6 +36,8 @@ namespace mrv
             std::shared_ptr<vlk::Shader> hardShader;
             std::shared_ptr<vlk::VBO> vbo;
             std::shared_ptr<vlk::VAO> vao;
+
+            std::optional<image::Color4f> pickColor;
         };
 
         Lines::Lines(Fl_Vk_Context& vulkan_ctx, VkRenderPass renderPass) :
@@ -45,23 +49,33 @@ namespace mrv
 
         Lines::~Lines() {}
 
+        void Lines::setPickColor(const std::optional<image::Color4f>& c)
+        {
+            _p->pickColor = c;
+        }
+
         void Lines::drawMesh(
             const std::shared_ptr<timeline_vlk::Render>& render,
             const geom::TriangleMesh2& mesh,
-            const image::Color4f& color,
-            const bool soft,
+            const image::Color4f& colorIn,
+            const bool softIn,
             const std::string& pipelineName)
         {
+            TLRENDER_P();
+
             bool enableBlending = false;
-            if (color.a < 0.99F)
+            if (colorIn.a < 0.99F)
                 enableBlending = true;
-        
+
             VkBlendFactor srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA;
             VkBlendFactor dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
             VkBlendFactor srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
             VkBlendFactor dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
 
             std::string shaderName = "hard";
+
+            const bool soft = softIn && !p.pickColor;
+            const image::Color4f& color = p.pickColor ? *p.pickColor : colorIn;
 
             if (soft)
             {
@@ -96,11 +110,11 @@ namespace mrv
                 render->setRenderPass(oldRenderPass);
             }
         }
-        
+
         void Lines::drawLines(
             const std::shared_ptr<timeline_vlk::Render>& render,
-            const draw::PointList& pts, const image::Color4f& color,
-            const float width, const bool soft,
+            const draw::PointList& pts, const image::Color4f& colorIn,
+            const float width, const bool softIn,
             const draw::Polyline2D::JointStyle jointStyle,
             const draw::Polyline2D::EndCapStyle endStyle,
             const bool catmullRomSpline, const bool allowOverlap,
@@ -108,6 +122,9 @@ namespace mrv
         {
             TLRENDER_P();
             using namespace tl::draw;
+
+            const bool soft = softIn && !p.pickColor;
+            const image::Color4f& color = p.pickColor ? *p.pickColor : colorIn;
 
             Polyline2D path;
             path.setWidth(width);
@@ -193,21 +210,44 @@ namespace mrv
         void Lines::drawFilledCircle(
             const std::shared_ptr<timeline_vlk::Render>& render,
             const math::Vector2f& center, const float radius,
-            const image::Color4f& color, const unsigned sides)
+            const image::Color4f& colorIn, const unsigned sides)
         {
+            TLRENDER_P();
+
             auto mesh = geom::circleFilled(center, radius, sides);
+            const image::Color4f& color = p.pickColor ? *p.pickColor : colorIn;
+
             render->drawMeshViewport("viewport", "mesh", "mesh",
                                      mesh, math::Vector2i(0, 0),
                                      color);
         }
-        
+
         void Lines::drawCircle(
             const std::shared_ptr<timeline_vlk::Render>& render,
             const math::Vector2f& center, const float radius, const float width,
-            const image::Color4f& color, const bool soft,
+            const image::Color4f& colorIn, const bool softIn,
             const std::string& pipelineName)
         {
-            const int triangleAmount = 30;
+            drawEllipse(render, center, radius, radius, width, colorIn,
+                        softIn, pipelineName);
+        }
+
+        void Lines::drawEllipse(
+            const std::shared_ptr<timeline_vlk::Render>& render,
+            const math::Vector2f& center, const float radiusX,
+            const float radiusY, const float width,
+            const image::Color4f& colorIn, const bool softIn,
+            const std::string& pipelineName)
+        {
+            TLRENDER_P();
+
+            const bool soft = softIn && !p.pickColor;
+            const image::Color4f& color = p.pickColor ? *p.pickColor : colorIn;
+
+            // More segments for big shapes so they do not look faceted.
+            const float maxRadius = std::max(radiusX, radiusY);
+            const int triangleAmount =
+                std::clamp(static_cast<int>(maxRadius / 2.F), 30, 200);
             const double twoPi = math::pi * 2.0;
 
             draw::PointList verts;
@@ -215,8 +255,8 @@ namespace mrv
             for (int i = 0; i < triangleAmount; ++i)
             {
                 draw::Point pt(
-                    center.x + (radius * cos(i * twoPi / triangleAmount)),
-                    center.y + (radius * sin(i * twoPi / triangleAmount)));
+                    center.x + (radiusX * cos(i * twoPi / triangleAmount)),
+                    center.y + (radiusY * sin(i * twoPi / triangleAmount)));
                 verts.push_back(pt);
             }
 

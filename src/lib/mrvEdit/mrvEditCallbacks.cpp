@@ -22,15 +22,20 @@
 
 #include "mrvWidgets/mrvProgressReport.h"
 
+#include "mrvIcons/Undo.h"
+#include "mrvIcons/Undo_deactive.h"
+#include "mrvIcons/Redo.h"
+#include "mrvIcons/Redo_deactive.h"
+
 #include "mrvCore/mrvHome.h"
 #include "mrvCore/mrvFile.h"
 
 #include "mrvOS/mrvI8N.h"
 
-
 #include <set>
 #include <fstream>
 #include <algorithm>
+#include <memory>
 
 #include <filesystem>
 namespace fs = std::filesystem;
@@ -56,10 +61,6 @@ namespace fs = std::filesystem;
 #include <opentimelineio/timeline.h>
 #include <opentimelineio/transition.h>
 
-
-
-
-
 namespace
 {
     const char* kModule = "edit";
@@ -80,102 +81,215 @@ namespace mrv
 
     namespace
     {
+        using OtioChildren = std::vector<
+            OTIO_NS::SerializableObject::Retainer<OTIO_NS::Composable> >;
+
+        using AnnotationList = std::vector<std::shared_ptr<draw::Annotation> >;
+
         struct FrameInfo
         {
-            int trackIndex;
-            double rate;
+            int trackIndex = 0;
+            double rate = 0.0;
             std::string kind;
             OTIO_NS::SerializableObject::Retainer<Item> item;
         };
 
         //! Frames copied.  We store in a vector to copy from multiple tracks,
         //! (Audio and Video for example).
-        static std::vector<FrameInfo> copiedFrames;
+        std::vector<FrameInfo> copiedFrames;
 
         //! Undo/Redo queue element
         struct UndoRedo
         {
             std::string json;
             std::string fileName;
-            std::vector<std::shared_ptr<draw::Annotation>> annotations;
+            AnnotationList annotations;
         };
 
-        static std::vector<UndoRedo> undoBuffer;
-        static std::vector<UndoRedo> redoBuffer;
+        std::vector<UndoRedo> undoBuffer;
+        std::vector<UndoRedo> redoBuffer;
 
+        size_t otioIndex = 1;
+        file::Path savedPath, savedAudioPath;
+
+        //! Common start of the edit menu callbacks.  Shows or clears the
+        //! status bar message on focus events.
+        //!
+        //! \return true if the callback was a focus event and the caller
+        //!         should return immediately.
+        bool handleFocusEvent(ViewerUI* ui, const char* message)
+        {
+            switch (Fl::callback_reason())
+            {
+            case FL_REASON_GOT_FOCUS:
+                ui->uiStatusBar->message(message);
+                return true;
+            case FL_REASON_LOST_FOCUS:
+                ui->uiStatusBar->message("");
+                return true;
+            default:
+                return false;
+            }
+        }
+
+        //
+        // Timeline navigation helpers.
+        //
+
+        //! Return only the tracks of a stack (skipping nested stacks).
+        std::vector<Track*> getTrackList(OTIO_NS::Stack* stack)
+        {
+            std::vector<Track*> out;
+            for (const auto& child : stack->children())
+            {
+                if (auto track = dynamic_cast<Track*>(child.value))
+                    out.push_back(track);
+            }
+            return out;
+        }
+
+        //! Return the compositions (tracks) of a timeline.
         std::vector<Composition*> getTracks(OTIO_NS::Timeline* timeline)
         {
             std::vector<Composition*> out;
-            auto tracks = timeline->tracks()->children();
-            for (auto child : tracks)
+            if (!timeline)
+                return out;
+            for (const auto& child : timeline->tracks()->children())
             {
-                auto composition =
-                    OTIO_NS::dynamic_retainer_cast<Composition>(child);
-                if (!composition)
-                    continue;
-                out.push_back(composition);
+                if (auto composition = dynamic_cast<Composition*>(child.value))
+                    out.push_back(composition);
             }
             return out;
         }
 
         std::vector<Composition*> getTracks(TimelinePlayer* player)
         {
-            auto timeline = player->getTimeline();
-            return getTracks(timeline);
+            return getTracks(player->getTimeline());
         }
 
-        OTIO_NS::Item* toItem(OTIO_NS::Timeline* timeline,
-                              const timeline::MoveData& move)
+        //! Return the tracks of a certain kind (video or audio).
+        std::vector<Track*> filterTracks(
+            const std::vector<Composition*>& compositions,
+            const std::string& kind)
         {
-            OTIO_NS::Item* out = nullptr;
-            if (move.fromTrack >= 0 &&
-                move.fromTrack < timeline->tracks()->children().size())
+            std::vector<Track*> out;
+            for (auto composition : compositions)
             {
-                if (auto track = OTIO_NS::dynamic_retainer_cast<OTIO_NS::Track>(
-                        timeline->tracks()->children()[move.fromTrack]))
+                auto track = dynamic_cast<Track*>(composition);
+                if (track && track->kind() == kind)
+                    out.push_back(track);
+            }
+            return out;
+        }
+
+        bool hasTrackOfKind(
+            const std::vector<Composition*>& compositions,
+            const std::string& kind)
+        {
+            return !filterTracks(compositions, kind).empty();
+        }
+
+        Track* trackAt(const OtioChildren& tracks, int index)
+        {
+            if (index < 0 || static_cast<size_t>(index) >= tracks.size())
+                return nullptr;
+            return dynamic_cast<Track*>(tracks[index].value);
+        }
+
+        OTIO_NS::Composable* childAt(const Track* track, int index)
+        {
+            if (!track || index < 0 ||
+                static_cast<size_t>(index) >= track->children().size())
+                return nullptr;
+            return track->children()[index].value;
+        }
+
+        //! Find the first video item (or clip) at a given time.
+        Item* findFirstVideoItem(
+            const std::vector<Composition*>& compositions,
+            const RationalTime& time, bool onlyClips)
+        {
+            OTIO_NS::ErrorStatus errorStatus;
+            for (auto track :
+                 filterTracks(compositions, Track::Kind::video))
+            {
+                auto child = track->child_at_time(time, &errorStatus).value;
+                Item* item = onlyClips
+                                 ? static_cast<Item*>(dynamic_cast<Clip*>(child))
+                                 : dynamic_cast<Item*>(child);
+                if (item)
+                    return item;
+            }
+            return nullptr;
+        }
+
+        //! Call fn(track, clip) for each clip of the timeline's tracks.
+        //! If onlyVideoAndAudio is set, other kinds of tracks are skipped.
+        template <typename Fn>
+        void forEachClip(OTIO_NS::Stack* stack, bool onlyVideoAndAudio, Fn fn)
+        {
+            for (auto track : getTrackList(stack))
+            {
+                if (onlyVideoAndAudio &&
+                    track->kind() != Track::Kind::video &&
+                    track->kind() != Track::Kind::audio)
+                    continue;
+
+                for (const auto& child : track->children())
                 {
-                    out = OTIO_NS::dynamic_retainer_cast<OTIO_NS::Item>(track->children()[move.fromIndex]);
+                    if (auto clip = dynamic_cast<Clip*>(child.value))
+                        fn(track, clip);
                 }
             }
-            return out;
         }
 
-        OTIO_NS::Transition* toTransition(OTIO_NS::Timeline* timeline,
-                                          const timeline::MoveData& move)
+        //! Call fn(media) for all the media references of a clip.
+        template <typename Fn>
+        void forEachMedia(Clip* clip, Fn fn)
         {
-            OTIO_NS::Transition* out = nullptr;
-            if (move.fromTrack >= 0 &&
-                move.fromTrack < timeline->tracks()->children().size())
+            const auto medias = clip->media_references();
+            if (!medias.empty())
             {
-                if (auto track = OTIO_NS::dynamic_retainer_cast<OTIO_NS::Track>(
-                        timeline->tracks()->children()[move.fromTrack]))
-                {
-                    out = dynamic_cast<OTIO_NS::Transition*>(track->children()[move.fromIndex].value);
-                }
+                for (const auto& entry : medias)
+                    fn(entry.second);
             }
-            return out;
+            else
+            {
+                fn(clip->media_reference());
+            }
         }
 
-        std::vector<OTIO_NS::Transition*>
-        getSelectedTransitions(OTIO_NS::Timeline* timeline,
-                               const std::vector<timeline::MoveData>& moves)
+        //! Convert a move's from track / from index to a composable.
+        OTIO_NS::Composable* toComposable(
+            OTIO_NS::Timeline* timeline, const timeline::MoveData& move)
         {
-            std::vector<OTIO_NS::Transition*> out;
-            for (auto move : moves)
-            {
-                out.push_back(toTransition(timeline, move));
-            }
-            return out;
+            auto track =
+                trackAt(timeline->tracks()->children(), move.fromTrack);
+            return childAt(track, move.fromIndex);
         }
 
-        std::vector<OTIO_NS::Item*> getSelectedItems(OTIO_NS::Timeline* timeline,
-                                                     const std::vector<timeline::MoveData>& moves)
+        //! Return the item for each move (nullptr if it is not an item).
+        std::vector<OTIO_NS::Item*> getSelectedItems(
+            OTIO_NS::Timeline* timeline,
+            const std::vector<timeline::MoveData>& moves)
         {
             std::vector<OTIO_NS::Item*> out;
-            for (auto move : moves)
-            {
-                out.push_back(toItem(timeline, move));
-            }
+            for (const auto& move : moves)
+                out.push_back(
+                    dynamic_cast<Item*>(toComposable(timeline, move)));
+            return out;
+        }
+
+        //! Return the transition for each move (nullptr if it is not a
+        //! transition).
+        std::vector<OTIO_NS::Transition*> getSelectedTransitions(
+            OTIO_NS::Timeline* timeline,
+            const std::vector<timeline::MoveData>& moves)
+        {
+            std::vector<OTIO_NS::Transition*> out;
+            for (const auto& move : moves)
+                out.push_back(
+                    dynamic_cast<Transition*>(toComposable(timeline, move)));
             return out;
         }
 
@@ -183,9 +297,54 @@ namespace mrv
         {
             const OTIO_NS::TimeRange timeline_range = player->timeRange();
             const OTIO_NS::RationalTime startTime = timeline_range.start_time();
-            const OTIO_NS::RationalTime out = player->currentTime() - startTime;
-            return out;
+            return player->currentTime() - startTime;
         }
+
+        //! Add a child at the end of a composition, logging any error.
+        void appendChild(Composition* parent, OTIO_NS::Composable* child)
+        {
+            OTIO_NS::ErrorStatus errorStatus;
+            parent->append_child(child, &errorStatus);
+            if (OTIO_NS::is_error(errorStatus))
+            {
+                LOG_DEBUG("append_child(" << child->name() << ") failed with:");
+                LOG_ERROR(errorStatus.full_description);
+            }
+        }
+
+        //! Insert a child at an index, or append it if the index is not
+        //! valid.
+        void insertOrAppendChild(
+            Composition* parent, int index, OTIO_NS::Composable* child)
+        {
+            if (index < 0 ||
+                static_cast<size_t>(index) >= parent->children().size())
+            {
+                appendChild(parent, child);
+                return;
+            }
+
+            OTIO_NS::ErrorStatus errorStatus;
+            parent->insert_child(index, child, &errorStatus);
+            if (OTIO_NS::is_error(errorStatus))
+            {
+                LOG_DEBUG(
+                    "insert_child(" << child->name() << ") " << index
+                                    << " failed with:");
+                LOG_ERROR(errorStatus.full_description);
+            }
+        }
+
+        //! Add an audio track to the timeline if it has none.
+        //!
+        //! \return true if a track was added.
+        bool ensureAudioTrack(
+            OTIO_NS::Timeline* timeline, ViewerUI* ui, TimelinePlayer* player,
+            std::vector<Composition*>& compositions);
+
+        //
+        // Timeline (de)serialization helpers.
+        //
 
         OTIO_NS::Timeline* createTimelineFromString(const std::string& s)
         {
@@ -194,7 +353,7 @@ namespace mrv
                 OTIO_NS::Timeline::from_json_string(s, &error));
             if (!timeline)
             {
-                LOG_DEBUG("Could not crete timeline object:");
+                LOG_DEBUG("Could not create timeline object:");
                 LOG_ERROR(error.full_description);
                 LOG_ERROR(".json string that failed:");
                 LOG_ERROR(s);
@@ -203,24 +362,30 @@ namespace mrv
             return timeline;
         }
 
+        //! Duplicate a timeline.  Returns nullptr on failure.
         OTIO_NS::Timeline* duplicateTimeline(const OTIO_NS::Timeline* timeline)
         {
             const auto startTimeOpt = timeline->global_start_time();
-            const std::string json = timeline->to_json_string();
-            auto out = createTimelineFromString(json);
+            auto out = createTimelineFromString(timeline->to_json_string());
+            if (!out)
+                return nullptr;
             out->set_global_start_time(startTimeOpt);
             return out;
         }
 
-        int getIndex(const OTIO_NS::Composable* composable)
+        AnnotationList deepCopyAnnotations(const AnnotationList& originalAnnotations)
         {
-            auto parent = composable->parent();
-            return parent->index_of_child(composable);
-        }
+            std::vector<draw::Annotation> flatAnnotations;
+            for (const auto& annotation : originalAnnotations)
+                flatAnnotations.push_back(*annotation);
 
-        std::vector<std::shared_ptr<draw::Annotation> > deepCopyAnnotations(
-            const std::vector<std::shared_ptr<draw::Annotation> >&
-                originalAnnotations);
+            Message json = flatAnnotations;
+
+            AnnotationList annotations;
+            for (const auto& j : json)
+                annotations.push_back(draw::messageToAnnotation(j));
+            return annotations;
+        }
 
         void updateTimeline(OTIO_NS::Timeline* timeline, ViewerUI* ui)
         {
@@ -233,9 +398,8 @@ namespace mrv
             const auto startTimeOpt = timeline->global_start_time();
 
             // The global start time (an .otio timecode start time) is reset
-            // below, so the timeline will start at 0.  The annotations are
-            auto annotations = player->getAllAnnotations();
-            annotations = deepCopyAnnotations(annotations);
+            // below, so the timeline will start at 0.
+            auto annotations = deepCopyAnnotations(player->getAllAnnotations());
 
 #ifndef __EMSCRIPTEN__
             auto voannotations = player->getAllVoiceAnnotations();
@@ -276,20 +440,16 @@ namespace mrv
         //! Return whether a timeline has all empty tracks.
         bool hasEmptyTracks(OTIO_NS::Stack* stack)
         {
-            auto tracks = stack->children();
-            for (int i = 0; i < tracks.size(); ++i)
+            for (auto track : getTrackList(stack))
             {
-                auto track = OTIO_NS::dynamic_retainer_cast<Track>(tracks[i]);
-                if (!track)
-                    continue;
-                if (track->children().size() > 0)
+                if (!track->children().empty())
                     return false;
             }
             return true;
         }
 
-        // Routine to verify a clip is available and it is not an .otio file.
-        bool verifySourceItem(int index, ViewerUI* ui)
+        // Routine to verify a clip is available.
+        bool verifySourceItem(int index)
         {
             auto model = App::app->filesModel();
             const auto& sourceItems = model->observeFiles()->get();
@@ -311,93 +471,98 @@ namespace mrv
                 LOG_ERROR(composition->name() << " is not a track.");
                 return;
             }
-            auto transition = dynamic_cast<Transition*>(item);
-            if (transition)
-            {
-                return;
-            }
 
             OTIO_NS::ErrorStatus errorStatus;
-            FrameInfo frame;
-
-            auto parent = composition->parent();
-            frame.trackIndex = parent->index_of_child(composition);
-            frame.kind = track->kind();
-            auto trackRange = track->trimmed_range();
-            double rate = trackRange.duration().rate();
-            frame.rate = rate;
-
-            auto clonedItem = dynamic_cast<Item*>(item->clone());
-            if (!clonedItem)
-                return;
-
-            auto clip_range = item->trimmed_range(&errorStatus);
+            const auto clip_range = item->trimmed_range(&errorStatus);
             if (is_error(errorStatus))
             {
                 LOG_DEBUG(item->name() << " has no trimmed_range.");
                 return;
             }
-            auto track_range = item->trimmed_range_in_parent(&errorStatus);
+            const auto track_range = item->trimmed_range_in_parent(&errorStatus);
             if (is_error(errorStatus))
             {
                 LOG_DEBUG(item->name() << " is not attached to a track.");
                 return;
             }
-            auto one_frame = RationalTime(1.0, time.rate());
-            auto range = TimeRange(
+
+            auto clonedItem = dynamic_cast<Item*>(item->clone());
+            if (!clonedItem)
+                return;
+
+            const auto one_frame = RationalTime(1.0, time.rate());
+            clonedItem->set_source_range(TimeRange(
                 time - track_range.value().start_time() +
                     clip_range.start_time(),
-                one_frame);
-            clonedItem->set_source_range(range);
+                one_frame));
+
+            FrameInfo frame;
+            frame.trackIndex = composition->parent()->index_of_child(composition);
+            frame.kind = track->kind();
+            frame.rate = track->trimmed_range().duration().rate();
             frame.item = clonedItem;
             copiedFrames.push_back(frame);
         }
 
-        std::vector<std::shared_ptr<draw::Annotation> > deepCopyAnnotations(
-            const std::vector<std::shared_ptr<draw::Annotation> >&
-                originalAnnotations)
+        //! Highest video and sample rates of the copied frames.
+        void getCopiedFrameRates(double& videoRate, double& sampleRate)
         {
-            // First, do a deep copy of all annotations.
-            std::vector<std::shared_ptr<draw::Annotation>> annotations;
-            std::vector< draw::Annotation > flatAnnotations;
-            for (const auto& annotation : originalAnnotations)
+            for (const auto& frame : copiedFrames)
             {
-                flatAnnotations.push_back(*annotation.get());
+                if (frame.kind == Track::Kind::video)
+                    videoRate = std::max(videoRate, frame.rate);
+                else if (frame.kind == Track::Kind::audio)
+                    sampleRate = std::max(sampleRate, frame.rate);
             }
-            Message json = flatAnnotations;
-            for (const auto& j : json)
-            {
-                std::shared_ptr< draw::Annotation > tmp =
-                    draw::messageToAnnotation(j);
-                annotations.push_back(tmp);
-            }
-
-            return annotations;
         }
 
-        static size_t otioIndex = 1;
-        file::Path savedPath, savedAudioPath;
+        //
+        // Media path helpers.
+        //
 
-        void makeMediaToTemp(OTIO_NS::MediaReference* media,
-                             const std::string& directory,
-                             const file::PathOptions options)
+        std::string currentDirectory()
+        {
+            char currentDir[4096];
+            if (fl_getcwd(currentDir, sizeof(currentDir)) == nullptr)
+            {
+                LOG_ERROR(_("Could not get current path."));
+                return std::string();
+            }
+            return currentDir;
+        }
+
+        //! Return the absolute directory of a path.
+        std::string absoluteDirectory(const file::Path& path)
+        {
+            if (path.isAbsolute())
+                return path.getDirectory();
+
+            std::string out = currentDirectory();
+            out += '/' + path.getDirectory();
+            return out;
+        }
+
+        void makeMediaToTemp(
+            OTIO_NS::MediaReference* media, const std::string& directory,
+            const file::PathOptions& options)
         {
             if (auto ref = dynamic_cast<OTIO_NS::ExternalReference*>(media))
             {
                 auto path = timeline::getPath(media, directory, options);
                 const bool listdir = false;
-                std::string fileName = directory + path.getFileName(listdir);
-                ref->set_target_url(fileName);
+                ref->set_target_url(directory + path.getFileName(listdir));
             }
-            else if (auto ref = dynamic_cast<OTIO_NS::ImageSequenceReference*>(media))
+            else if (
+                auto ref =
+                    dynamic_cast<OTIO_NS::ImageSequenceReference*>(media))
             {
                 ref->set_target_url_base(directory);
             }
         }
 
-        void makeMediaAbsolute(OTIO_NS::MediaReference* media,
-                               const std::string& directory,
-                               const file::PathOptions options)
+        void makeMediaAbsolute(
+            OTIO_NS::MediaReference* media, const std::string& directory,
+            const file::PathOptions& options)
         {
             if (auto ref = dynamic_cast<OTIO_NS::ExternalReference*>(media))
             {
@@ -408,7 +573,9 @@ namespace mrv
                     ref->set_target_url(urlPath.get());
                 }
             }
-            else if (auto ref = dynamic_cast<OTIO_NS::ImageSequenceReference*>(media))
+            else if (
+                auto ref =
+                    dynamic_cast<OTIO_NS::ImageSequenceReference*>(media))
             {
                 file::Path urlPath(ref->target_url_base());
                 if (!urlPath.isAbsolute())
@@ -423,131 +590,53 @@ namespace mrv
         //! It uses the information from the current media item.
         void makePathsAbsolute(OTIO_NS::Timeline* timeline, ViewerUI* ui)
         {
-            auto stack = timeline->tracks();
             auto model = App::app->filesModel();
-            auto tracks = stack->children();
             auto item = model->observeA()->get();
             if (!item)
                 return;
+
+            auto stack = timeline->tracks();
             auto path = item->path;
             auto audioPath = item->audioPath.isEmpty() ? path : item->audioPath;
-            std::string directory, audioDirectory;
 
             if (file::isTemporaryEDL(path))
             {
+                // A timeline with a single video (or audio) clip uses the
+                // path we saved the last time.
                 int videoClips = 0;
                 int audioClips = 0;
-                for (int i = 0; i < tracks.size(); ++i)
-                {
-                    auto track = OTIO_NS::dynamic_retainer_cast<Track>(tracks[i]);
-                    if (!track)
-                        continue;
-                    if (track->kind() == OTIO_NS::Track::Kind::video)
+                forEachClip(
+                    stack, true,
+                    [&](Track* track, Clip*)
                     {
-                        for (auto child : track->children())
-                        {
-                            auto clip =
-                                OTIO_NS::dynamic_retainer_cast<Clip>(child);
-                            if (!clip)
-                                continue;
+                        if (track->kind() == Track::Kind::video)
                             ++videoClips;
-                        }
-                    }
-                    else if (track->kind() == OTIO_NS::Track::Kind::audio)
-                    {
-                        for (auto child : track->children())
-                        {
-                            auto clip =
-                                OTIO_NS::dynamic_retainer_cast<Clip>(child);
-                            if (!clip)
-                                continue;
+                        else
                             ++audioClips;
-                        }
-                    }
-                }
+                    });
                 if (videoClips == 1)
                     path = savedPath;
                 if (audioClips == 1)
                     audioPath = savedAudioPath;
             }
 
-            char currentDir[4096];
-            if (fl_getcwd(currentDir, 4096) == nullptr)
-            {
-                LOG_ERROR(_("Could not get current path."));
-            }
-
-            if (path.isAbsolute())
-            {
-                directory = path.getDirectory();
-            }
-            else
-            {
-                directory = currentDir;
-                directory += '/' + path.getDirectory();
-            }
-
-            if (audioPath.isAbsolute())
-            {
-                audioDirectory = audioPath.getDirectory();
-            }
-            else
-            {
-                audioDirectory = currentDir;
-                audioDirectory += '/' + audioPath.getDirectory();
-            }
+            const std::string directory = absoluteDirectory(path);
+            const std::string audioDirectory = absoluteDirectory(audioPath);
 
             file::PathOptions options;
-            for (int i = 0; i < tracks.size(); ++i)
-            {
-                auto track = OTIO_NS::dynamic_retainer_cast<Track>(tracks[i]);
-                if (!track)
-                    continue;
-                if (track->kind() == OTIO_NS::Track::Kind::video)
+            forEachClip(
+                stack, true,
+                [&](Track* track, Clip* clip)
                 {
-                    for (auto child : track->children())
-                    {
-                        auto clip = OTIO_NS::dynamic_retainer_cast<Clip>(child);
-                        if (!clip)
-                            continue;
-                        auto medias = clip->media_references();
-                        if (!medias.empty())
-                        {
-                            for (auto [_, media] : medias)
-                            {
-                                makeMediaAbsolute(media, directory, options);
-                            }
-                        }
-                        else
-                        {
-                            auto media = clip->media_reference();
-                            makeMediaAbsolute(media, directory, options);
-                        }
-                    }
-                }
-                else if (track->kind() == OTIO_NS::Track::Kind::audio)
-                {
-                    for (auto child : track->children())
-                    {
-                        auto clip = OTIO_NS::dynamic_retainer_cast<Clip>(child);
-                        if (!clip)
-                            continue;
-                        auto medias = clip->media_references();
-                        if (!medias.empty())
-                        {
-                            for (auto [_, media] : medias)
-                            {
-                                makeMediaAbsolute(media, directory, options);
-                            }
-                        }
-                        else
-                        {
-                            auto media = clip->media_reference();
-                            makeMediaAbsolute(media, directory, options);
-                        }
-                    }
-                }
-            }
+                    const std::string& dir =
+                        track->kind() == Track::Kind::video ? directory
+                                                            : audioDirectory;
+                    forEachMedia(
+                        clip,
+                        [&](OTIO_NS::MediaReference* media)
+                        { makeMediaAbsolute(media, dir, options); });
+                });
+
             savedPath = path;
             savedAudioPath = audioPath;
         }
@@ -556,22 +645,14 @@ namespace mrv
         //! relative to the otioFile location.
         void makePathsRelative(OTIO_NS::Stack* stack, const std::string& otioFile)
         {
-            auto tracks = stack->children();
             fs::path otioFilePath(otioFile);
-            file::PathOptions options;
-            for (int i = 0; i < tracks.size(); ++i)
-            {
-                auto track = OTIO_NS::dynamic_retainer_cast<Track>(tracks[i]);
-                if (!track)
-                    continue;
-                for (auto child : track->children())
+            forEachClip(
+                stack, false,
+                [&](Track*, Clip* clip)
                 {
-                    auto clip = OTIO_NS::dynamic_retainer_cast<Clip>(child);
-                    if (!clip)
-                        continue;
                     auto media = clip->media_reference();
                     if (auto ref =
-                        dynamic_cast<OTIO_NS::ExternalReference*>(media))
+                            dynamic_cast<OTIO_NS::ExternalReference*>(media))
                     {
                         file::Path urlPath(ref->target_url());
                         urlPath = getRelativePath(urlPath, otioFilePath);
@@ -579,17 +660,16 @@ namespace mrv
                     }
                     else if (
                         auto ref =
-                        dynamic_cast<OTIO_NS::ImageSequenceReference*>(media))
+                            dynamic_cast<OTIO_NS::ImageSequenceReference*>(
+                                media))
                     {
                         file::Path urlPath(
                             ref->target_url_base() + "/" + ref->name_prefix());
                         urlPath = getRelativePath(urlPath, otioFilePath);
                         ref->set_target_url_base(urlPath.getDirectory());
                     }
-                }
-            }
+                });
         }
-
 
         bool isOTIOZ()
         {
@@ -597,10 +677,7 @@ namespace mrv
             auto item = model->observeA()->get();
             if (!item)
                 return false;
-
-            auto path = item->path;
-
-            return file::isOTIOZ(path);
+            return file::isOTIOZ(item->path);
         }
 
         //! This routine makes paths absolute to /tmp directory if possible.
@@ -608,110 +685,53 @@ namespace mrv
         void makePathsToTemp(OTIO_NS::Timeline* timeline, ViewerUI* ui)
         {
 #ifndef __EMSCRIPTEN__
-            auto stack = timeline->tracks();
             auto model = App::app->filesModel();
-            auto tracks = stack->children();
             auto item = model->observeA()->get();
-            if (!item)
-                return;
-            auto path = item->path;
-            auto audioPath = item->audioPath.isEmpty() ? path :
-                             item->audioPath;
-
-            if (!file::isOTIOZ(path))
+            if (!item || !file::isOTIOZ(item->path))
                 return;
 
-            std::string directory = mrv::tmppath() + "/media/";
+            const std::string directory = mrv::tmppath() + "/media/";
 
             file::PathOptions options;
-            for (int i = 0; i < tracks.size(); ++i)
-            {
-                auto track = OTIO_NS::dynamic_retainer_cast<Track>(tracks[i]);
-                if (!track)
-                    continue;
-                if (track->kind() == OTIO_NS::Track::Kind::video)
+            forEachClip(
+                timeline->tracks(), true,
+                [&](Track*, Clip* clip)
                 {
-                    for (auto child : track->children())
-                    {
-                        auto clip = OTIO_NS::dynamic_retainer_cast<Clip>(child);
-                        if (!clip)
-                            continue;
-                        auto medias = clip->media_references();
-                        if (!medias.empty())
-                        {
-                            for (auto [_, media] : medias)
-                            {
-                                makeMediaToTemp(media, directory, options);
-                            }
-                        }
-                        else
-                        {
-                            auto media = clip->media_reference();
-                            makeMediaToTemp(media, directory, options);
-                        }
-                    }
-                }
-                else if (track->kind() == OTIO_NS::Track::Kind::audio)
-                {
-                    for (auto child : track->children())
-                    {
-                        auto clip = OTIO_NS::dynamic_retainer_cast<Clip>(child);
-                        if (!clip)
-                            continue;
-                        auto medias = clip->media_references();
-                        if (!medias.empty())
-                        {
-                            for (auto [_, media] : medias)
-                            {
-                                makeMediaToTemp(media, directory, options);
-                            }
-                        }
-                        else
-                        {
-                            auto media = clip->media_reference();
-                            makeMediaToTemp(media, directory, options);
-                        }
-                    }
-                }
-            }
+                    forEachMedia(
+                        clip,
+                        [&](OTIO_NS::MediaReference* media)
+                        { makeMediaToTemp(media, directory, options); });
+                });
 #endif
         }
 
         std::string _otioFilename(ViewerUI* ui)
         {
-            char buf[256];
 #ifdef _WIN32
-            snprintf(buf, 256, "EDL0x%p.%zu.otio", ui, otioIndex);
+            const char* prefix = "EDL0x";
 #else
-            snprintf(buf, 256, "EDL%p.%zu.otio", ui, otioIndex);
+            const char* prefix = "EDL";
 #endif
-            auto out = tmppath() + '/' + buf;
-            return out;
+            char buf[256];
+            snprintf(buf, sizeof(buf), "%s%p.%zu.otio", prefix, ui, otioIndex);
+            return tmppath() + '/' + buf;
         }
 
-        void toOtioFile(OTIO_NS::Timeline* otioTimeline, ViewerUI* ui)
+        void toOtioFile(OTIO_NS::Timeline* timeline, ViewerUI* ui)
         {
             auto model = App::app->filesModel();
-            int index = model->observeAIndex()->get();
-            if (index < 0)
+            if (model->observeAIndex()->get() < 0)
                 return;
-
-            auto timeline = otioTimeline;
 
             auto item = model->observeA()->get();
-            auto path = item->path;
-            auto stack = timeline->tracks();
-            auto tracks = stack->children();
-            if (tracks.size() < 1)
+            if (!item || timeline->tracks()->children().empty())
                 return;
 
-            bool reloadMedia = false;
-            bool refreshCache = true; //hasEmptyTracks(stack);
-
             std::string otioFile;
-            if (file::isTemporaryEDL(path))
+            bool reloadMedia = false;
+            if (file::isTemporaryEDL(item->path))
             {
-                otioFile = path.get();
+                otioFile = item->path.get();
             }
             else
             {
@@ -720,9 +740,6 @@ namespace mrv
                 // Needed to reload the movie and change it from .otioz to
                 // EDL0x****.otio
                 reloadMedia = true;
-
-                // Needed to refresh the file caches.
-                refreshCache = true;
             }
 
             timeline->to_json_file(otioFile);
@@ -735,149 +752,126 @@ namespace mrv
                 refresh_media_cb(nullptr, ui);
             }
 
-            if (refreshCache)
+            // Needed to refresh the file caches.
+            refresh_file_cache_cb(nullptr, ui);
+        }
+
+        //! Round all the items of a track to a rate.
+        void roundItemsToRate(Track* track, double rate)
+        {
+            if (rate <= 0.0)
+                return;
+            for (const auto& child : track->children())
             {
-                refresh_file_cache_cb(nullptr, ui);
+                auto item = dynamic_cast<Item*>(child.value);
+                if (!item)
+                    continue;
+                const auto range = item->trimmed_range();
+                item->set_source_range(TimeRange(
+                    range.start_time().rescaled_to(rate).round(),
+                    range.duration().rescaled_to(rate).round()));
             }
         }
 
         //! Change clips' source range to use the highest video and audio
         //! sample rate.  Also returns the largest time range for the timeline.
+        //!
+        //! videoRate and sampleRate are in/out parameters: they are only
+        //! raised, never lowered.
         void sanitizeVideoAndAudioRates(
             OTIO_NS::Timeline* timeline, TimeRange& timeRange, double& videoRate,
             double& sampleRate)
         {
             timeRange = time::invalidTimeRange;
-            auto stack = timeline->tracks();
-            auto tracks = stack->children();
-            for (int i = 0; i < tracks.size(); ++i)
+            const auto tracks = getTrackList(timeline->tracks());
+
+            // Find the highest video and audio rates.
+            for (auto track : tracks)
             {
-                auto track = OTIO_NS::dynamic_retainer_cast<Track>(tracks[i]);
-                if (!track)
+                double* rate = nullptr;
+                if (track->kind() == Track::Kind::video)
+                    rate = &videoRate;
+                else if (track->kind() == Track::Kind::audio)
+                    rate = &sampleRate;
+                if (!rate)
                     continue;
-                if (track->kind() == OTIO_NS::Track::Kind::video)
+
+                for (const auto& child : track->children())
                 {
-                    for (auto child : track->children())
-                    {
-                        auto clip = OTIO_NS::dynamic_retainer_cast<Item>(child);
-                        if (!clip)
-                            continue;
-                        auto range = clip->trimmed_range();
-                        if (range.duration().rate() > videoRate)
-                            videoRate = range.duration().rate();
-                    }
-                }
-                else if (track->kind() == OTIO_NS::Track::Kind::audio)
-                {
-                    for (auto child : track->children())
-                    {
-                        auto clip = OTIO_NS::dynamic_retainer_cast<Item>(child);
-                        if (!clip)
-                            continue;
-                        auto range = clip->trimmed_range();
-                        if (range.duration().rate() > sampleRate)
-                            sampleRate = range.duration().rate();
-                    }
+                    if (auto item = dynamic_cast<Item*>(child.value))
+                        *rate = std::max(
+                            *rate, item->trimmed_range().duration().rate());
                 }
             }
 
-            for (int i = 0; i < tracks.size(); ++i)
+            // Change all items to those rates.
+            for (auto track : tracks)
             {
-                auto track = OTIO_NS::dynamic_retainer_cast<Track>(tracks[i]);
-                if (!track)
-                    continue;
-                if (track->kind() == OTIO_NS::Track::Kind::video)
+                if (track->kind() == Track::Kind::video)
                 {
-                    for (auto child : track->children())
-                    {
-                        auto item = OTIO_NS::dynamic_retainer_cast<Item>(child);
-                        if (!item)
-                            continue;
-                        if (videoRate > 0)
-                        {
-                            auto range = item->trimmed_range();
-                            auto start = range.start_time()
-                                             .rescaled_to(videoRate)
-                                             .round();
-                            auto duration =
-                                range.duration().rescaled_to(videoRate).round();
-                            range = TimeRange(start, duration);
-                            item->set_source_range(range);
-                        }
-                    }
+                    roundItemsToRate(track, videoRate);
                     const TimeRange range = track->trimmed_range();
                     if (range.duration() >= timeRange.duration())
-                    {
                         timeRange = range;
-                    }
                 }
-                else if (track->kind() == OTIO_NS::Track::Kind::audio)
+                else if (track->kind() == Track::Kind::audio)
                 {
-                    for (auto child : track->children())
-                    {
-                        auto item = OTIO_NS::dynamic_retainer_cast<Item>(child);
-                        if (!item)
-                            continue;
-                        if (sampleRate > 0)
-                        {
-                            auto range = item->trimmed_range();
-                            auto start = range.start_time()
-                                             .rescaled_to(sampleRate)
-                                             .round();
-                            auto duration = range.duration()
-                                                .rescaled_to(sampleRate)
-                                                .round();
-                            range = TimeRange(start, duration);
-                            duration = duration.rescaled_to(videoRate);
-                            item->set_source_range(range);
-                        }
-                    }
+                    roundItemsToRate(track, sampleRate);
                 }
             }
         }
 
+        //
+        // Annotation helpers.
+        //
+
         //! Remove annotations that are not in the time range.
-        std::vector<std::shared_ptr<draw::Annotation>> removeAnnotations(
-            const TimeRange& range,
-            const std::vector<std::shared_ptr<draw::Annotation>>& annotations)
+        AnnotationList removeAnnotations(
+            const TimeRange& range, const AnnotationList& annotations)
         {
-            std::vector<std::shared_ptr<draw::Annotation>> out;
+            AnnotationList out;
             // Add annotations that are for all frames.
-            for (auto a : annotations)
+            for (const auto& a : annotations)
             {
                 if (a->allFrames)
                     out.push_back(a);
             }
             // Append annotations that intersect the range.
-            for (auto a : annotations)
+            for (const auto& a : annotations)
             {
-                if (range.contains(a->time))
-                {
+                if (!a->allFrames && range.contains(a->time))
                     out.push_back(a);
-                }
             }
             return out;
         }
 
-        //! Offset annotations by offset time.  Used in cut/insert frame.
-        std::vector<std::shared_ptr<draw::Annotation>> offsetAnnotations(
+        //! Offset annotations after time by offset.  Used in cut/insert frame.
+        //!
+        //! A positive offset (insert) shifts all annotations at or after
+        //! time.  A negative offset (cut) removes the annotations in
+        //! [time, time - offset) and shifts all the ones after.
+        //!
+        //! The annotations passed in are shared with the undo/redo queues,
+        //! so shifted ones are copied instead of modified in place.
+        AnnotationList offsetAnnotations(
             const RationalTime& time, const RationalTime& offset,
-            const std::vector<std::shared_ptr<draw::Annotation>>& annotations)
+            const AnnotationList& annotations)
         {
-            std::vector<std::shared_ptr<draw::Annotation>> out;
-            // Append annotations that come before.
-            for (auto a : annotations)
+            const RationalTime firstShifted =
+                offset.value() < 0.0 ? time - offset : time;
+
+            AnnotationList out;
+            for (const auto& a : annotations)
             {
                 if (a->allFrames || a->time < time)
-                    out.push_back(a);
-            }
-            // Append annotations that come after.
-            for (auto a : annotations)
-            {
-                if (a->time > time + offset)
                 {
                     out.push_back(a);
-                    out.back()->time += offset;
+                }
+                else if (a->time >= firstShifted)
+                {
+                    auto shifted = std::make_shared<draw::Annotation>(*a);
+                    shifted->time += offset;
+                    out.push_back(shifted);
                 }
             }
             return out;
@@ -885,40 +879,32 @@ namespace mrv
 
         //! Routine used to add annotations to the end of the timeline,
         //! once a clip is added.
-        std::vector<std::shared_ptr<draw::Annotation>> addAnnotations(
-            const RationalTime& duration,
-            const std::vector<std::shared_ptr<draw::Annotation>>&
-                playerAnnotations,
-            const TimeRange& clipRange,
-            const std::vector<std::shared_ptr<draw::Annotation>>&
-                clipAnnotations)
+        AnnotationList addAnnotations(
+            const RationalTime& duration, const AnnotationList& playerAnnotations,
+            const TimeRange& clipRange, const AnnotationList& clipAnnotations)
         {
-            std::vector<std::shared_ptr<draw::Annotation>> out;
-
             // Shallow copy player annotations
-            for (auto a : playerAnnotations)
-            {
-                out.push_back(a);
-            }
+            AnnotationList out = playerAnnotations;
 
-            // First, do a deep copy of all clip annotations.
-            auto annotations = deepCopyAnnotations(clipAnnotations);
-            for (auto& a : annotations)
+            // Do a deep copy of all clip annotations.
+            for (auto& a : deepCopyAnnotations(clipAnnotations))
             {
-                auto& time = a->time;
-                if (!clipRange.contains(time))
+                if (!clipRange.contains(a->time))
                     continue;
-                time += duration;
+                a->time += duration;
                 out.push_back(a);
             }
             return out;
         }
 
+        //
+        // Undo / Redo helpers.
+        //
+
         //! Switches to EDL clip for timeline processing during an Undo/Redo.
-        bool switchToEDL(const std::string& fileName, ViewerUI* ui)
+        bool switchToEDL(const std::string& fileName)
         {
             auto model = App::app->filesModel();
-            auto Aindex = model->observeAIndex()->get();
             auto Aitem = model->observeA()->get();
             if (!Aitem)
                 return false;
@@ -927,18 +913,12 @@ namespace mrv
                 return true;
 
             // Not on undo/redo EDL item, look for it.
-            int idx = -1;
-            auto items = model->observeFiles()->get();
-            for (int i = 0; i < items.size(); ++i)
-            {
-                if (items[i]->path.get() == fileName)
-                {
-                    idx = i;
-                    break;
-                }
-            }
+            const auto items = model->observeFiles()->get();
+            const auto it = std::find_if(
+                items.begin(), items.end(),
+                [&](const auto& item) { return item->path.get() == fileName; });
 
-            if (idx == -1)
+            if (it == items.end())
             {
                 /* xgettext:c++-format */
                 std::string err =
@@ -948,11 +928,9 @@ namespace mrv
                 LOG_ERROR(err);
                 return false;
             }
-            else
-            {
-                model->setA(idx);
-                return true;
-            }
+
+            model->setA(static_cast<int>(it - items.begin()));
+            return true;
         }
 
         //! Return the EDL name for the Undo/Redo queue.
@@ -960,12 +938,23 @@ namespace mrv
         {
             auto model = App::app->filesModel();
             auto Aitem = model->observeA()->get();
-
-            const file::Path path = Aitem->path;
-            if (!file::isTemporaryEDL(path))
+            if (!Aitem || !file::isTemporaryEDL(Aitem->path))
                 return _otioFilename(ui);
+            return Aitem->path.get();
+        }
 
-            return path.get();
+        //! Drop the undo entry that edit_store_undo() just pushed, when the
+        //! operation turned out not to change anything.
+        void discardUndo(size_t sizeBefore, ViewerUI* ui)
+        {
+            if (undoBuffer.size() <= sizeBefore)
+                return;
+            undoBuffer.pop_back();
+            if (undoBuffer.empty())
+            {
+                ui->uiUndoEdit->bind_image(MRV2_LOAD_SVG(Undo_deactive));
+                ui->uiUndoEdit->deactivate();
+            }
         }
 
     } // anonymous namespace
@@ -1009,14 +998,18 @@ namespace mrv
     {
         player->stop();
 
+        auto currentTimeline = player->getTimeline();
+        if (!currentTimeline)
+            return;
+
         UndoRedo buffer;
         buffer.annotations = player->getAllAnnotations();
 
-        auto timeline = player->getTimeline();
+        OTIO_NS::SerializableObject::Retainer<Timeline> timeline(
+            duplicateTimeline(currentTimeline));
         if (!timeline)
             return;
 
-        timeline = duplicateTimeline(timeline);
         if (isOTIOZ())
         {
             auto model = App::app->filesModel();
@@ -1026,32 +1019,28 @@ namespace mrv
 
             makePathsToTemp(timeline, ui);
 
-            ProgressReport* progress = new ProgressReport(App::ui->uiMain,
-                                                          0, 100,
-                                                          _("Unzipping"));
-            progress->show();
-            Fl::check();
+            if (item->timeline)
+            {
+                auto progress = std::make_unique<ProgressReport>(
+                    App::ui->uiMain, 0, 100, _("Unzipping"));
+                progress->show();
+                Fl::check();
 
-            std::string dir = mrv::tmppath() + "/media";
-            item->timeline->expandOTIOZ(dir, [&](
-                                            bool& aborted,
-                                            const std::string& title,
-                                            size_t done,
-                                            size_t total)
-                {
-                    // Safely update the UI
-                    progress->set_end(total);
-                    progress->set_value(done);
+                const std::string dir = mrv::tmppath() + "/media";
+                item->timeline->expandOTIOZ(
+                    dir,
+                    [&](bool& aborted, const std::string&, size_t done,
+                        size_t total)
+                    {
+                        progress->set_end(total);
+                        progress->set_value(done);
 
-                    if (!progress->window() ||
-                        (progress->window() &&
-                         !progress->window()->shown()))
-                        aborted = true;
+                        if (!progress->window() || !progress->window()->shown())
+                            aborted = true;
 
-                    Fl::check();
-                });
-
-            delete progress;
+                        Fl::check();
+                    });
+            }
             item->timeline.reset();
         }
         else
@@ -1060,19 +1049,15 @@ namespace mrv
         }
 
         const std::string state = timeline->to_json_string();
-        if (!undoBuffer.empty())
-        {
-            // Don't store anything if no change.
-            if (undoBuffer.back().json == state)
-            {
-                return;
-            }
-        }
+
+        // Don't store anything if no change.
+        if (!undoBuffer.empty() && undoBuffer.back().json == state)
+            return;
 
         // Update view's with the undoBuffer contents.
         // We update the timeline viewport at the end of the operations.
         player = ui->uiView->getTimelinePlayer();
-        player->setTimeline(timeline);
+        player->setTimeline(timeline.value);
 
         // Store timeline string and EDL name.
         buffer.json = state;
@@ -1080,12 +1065,14 @@ namespace mrv
 
         undoBuffer.push_back(buffer);
         ui->uiUndoEdit->activate();
+        ui->uiUndoEdit->bind_image(MRV2_LOAD_SVG(Undo));
     }
 
     void edit_clear_redo(ViewerUI* ui)
     {
         redoBuffer.clear();
         ui->uiRedoEdit->deactivate();
+        ui->uiRedoEdit->bind_image(MRV2_LOAD_SVG(Redo_deactive));
 
         App::unsaved_edits = true;
         ui->uiMain->update_title_bar();
@@ -1106,18 +1093,15 @@ namespace mrv
         auto timeline = player->getTimeline();
         if (!timeline)
             return;
-        auto view = ui->uiView;
+
         const std::string state = timeline->to_json_string();
-        if (!redoBuffer.empty())
-        {
-            // Don't store anything if no change.
-            if (redoBuffer.back().json == state)
-            {
-                return;
-            }
-        }
+
+        // Don't store anything if no change.
+        if (!redoBuffer.empty() && redoBuffer.back().json == state)
+            return;
 
         toOtioFile(timeline, ui);
+
         UndoRedo buffer;
         buffer.json = state;
         buffer.fileName = getEDLName(ui);
@@ -1125,81 +1109,67 @@ namespace mrv
         buffer.annotations = player->getAllAnnotations();
         redoBuffer.push_back(buffer);
         ui->uiRedoEdit->activate();
+        ui->uiRedoEdit->bind_image(MRV2_LOAD_SVG(Redo));
     }
+
+    namespace
+    {
+        //! Copy the frame(s) at the current time to copiedFrames.
+        void copyFramesAtCurrentTime(ViewerUI* ui)
+        {
+            auto player = ui->uiView->getTimelinePlayer();
+            if (!player)
+                return;
+
+            auto timeline = player->getTimeline();
+            if (!timeline)
+                return;
+
+            if (isOTIOZ())
+                makePathsToTemp(timeline, ui);
+            else
+                makePathsAbsolute(timeline, ui);
+
+            const auto time = getTime(player);
+
+            copiedFrames.clear();
+
+            for (auto composition : getTracks(timeline))
+            {
+                OTIO_NS::ErrorStatus errorStatus;
+                auto item = dynamic_cast<Item*>(
+                    composition->child_at_time(time, &errorStatus).value);
+                if (!item || OTIO_NS::is_error(errorStatus))
+                    continue;
+                copy_frame_from_track(composition, item, time);
+            }
+
+#ifdef MRV2_NETWORK
+            tcp->pushMessage("Edit/Frame/Copy", time);
+#endif
+        }
+    } // anonymous namespace
 
     void edit_frame_copy_cb(Fl_Menu_* m, ViewerUI* ui)
     {
-        switch(Fl::callback_reason())
-        {
-        case FL_REASON_GOT_FOCUS:
-            ui->uiStatusBar->message(_("Copy a Frame."));
-            return;
-        case FL_REASON_LOST_FOCUS:
-            ui->uiStatusBar->message("");
-            return;
-        default:
-            break;
-        }
-        auto player = ui->uiView->getTimelinePlayer();
-        if (!player)
+        if (handleFocusEvent(ui, _("Copy a Frame.")))
             return;
 
-        auto timeline = player->getTimeline();
-        if (!timeline)
-            return;
-
-        if (isOTIOZ())
-        {
-            makePathsToTemp(timeline, ui);
-        }
-        else
-        {
-            makePathsAbsolute(timeline, ui);
-        }
-
-        const auto time = getTime(player);
-
-        copiedFrames.clear();
-
-        OTIO_NS::ErrorStatus errorStatus;
-        auto tracks = timeline->tracks()->children();
-        for (auto child : tracks)
-        {
-            auto composition = OTIO_NS::dynamic_retainer_cast<Composition>(child);
-            if (!composition)
-                continue;
-            auto item = OTIO_NS::dynamic_retainer_cast<Item>(
-                composition->child_at_time(time, &errorStatus));
-            if (!item || OTIO_NS::is_error(errorStatus))
-                continue;
-            copy_frame_from_track(composition, item, time);
-        }
-
-#ifdef MRV2_NETWORK
-        tcp->pushMessage("Edit/Frame/Copy", time);
-#endif
+        copyFramesAtCurrentTime(ui);
     }
 
     void edit_frame_cut_cb(Fl_Menu_* m, ViewerUI* ui)
     {
-        switch(Fl::callback_reason())
-        {
-        case FL_REASON_GOT_FOCUS:
-            ui->uiStatusBar->message(_("Cut a Frame."));
+        if (handleFocusEvent(ui, _("Cut a Frame.")))
             return;
-        case FL_REASON_LOST_FOCUS:
-            ui->uiStatusBar->message("");
-            return;
-        default:
-            break;
-        }
+
         auto player = ui->uiView->getTimelinePlayer();
         if (!player)
             return;
 
         auto time = getTime(player);
 
-        edit_frame_copy_cb(m, ui);
+        copyFramesAtCurrentTime(ui);
 
         edit_store_undo(player, ui);
 
@@ -1207,7 +1177,7 @@ namespace mrv
         if (!timeline)
             return;
 
-        auto tracks = timeline->tracks()->children();
+        const auto tracks = timeline->tracks()->children();
 
         const auto one_frame = RationalTime(1.0, time.rate());
         const auto half_frame = RationalTime(0.4, time.rate());
@@ -1216,17 +1186,11 @@ namespace mrv
         OTIO_NS::ErrorStatus errorStatus;
         for (const auto& frame : copiedFrames)
         {
-            const int trackIndex = frame.trackIndex;
-            if (trackIndex < 0 ||
-                static_cast<size_t>(trackIndex) >= tracks.size())
-                continue;
-
-            auto track = OTIO_NS::dynamic_retainer_cast<Track>(tracks[trackIndex]);
+            auto track = trackAt(tracks, frame.trackIndex);
             if (!track)
                 continue;
-            auto item = OTIO_NS::dynamic_retainer_cast<Item>(
-                track->child_at_time(time, &errorStatus));
-            if (!item)
+
+            if (!dynamic_cast<Item*>(track->child_at_time(time, &errorStatus).value))
                 continue;
 
             // Cut first at current time
@@ -1237,17 +1201,17 @@ namespace mrv
 
             // Adjust time by almost half a frame to avoid rounding issues in
             // the audio tracks.
-            auto trackTime = time + half_frame;
+            const auto trackTime = time + half_frame;
 
             // Get the cut item
-            item = OTIO_NS::dynamic_retainer_cast<Item>(
-                track->child_at_time(trackTime, &errorStatus));
+            auto item = dynamic_cast<Item*>(
+                track->child_at_time(trackTime, &errorStatus).value);
             if (!item)
                 continue;
 
-            int index = track->index_of_child(item);
-            auto children_size = track->children().size();
-            if (index < 0 || static_cast<size_t>(index) >= children_size)
+            const int index = track->index_of_child(item);
+            if (index < 0 ||
+                static_cast<size_t>(index) >= track->children().size())
                 continue;
 
             // Remove the cut item (ie. one frame).
@@ -1270,17 +1234,9 @@ namespace mrv
     // Works with .otioz
     void edit_frame_paste_cb(Fl_Menu_* m, ViewerUI* ui)
     {
-        switch(Fl::callback_reason())
-        {
-        case FL_REASON_GOT_FOCUS:
-            ui->uiStatusBar->message(_("Paste a Frame."));
+        if (handleFocusEvent(ui, _("Paste a Frame.")))
             return;
-        case FL_REASON_LOST_FOCUS:
-            ui->uiStatusBar->message("");
-            return;
-        default:
-            break;
-        }
+
         auto player = ui->uiView->getTimelinePlayer();
         if (!player || copiedFrames.empty())
             return;
@@ -1292,28 +1248,11 @@ namespace mrv
         auto timeline = player->getTimeline();
         if (!timeline)
             return;
-        auto stack = timeline->tracks();
-        if (!stack)
-            return;
 
-        auto tracks = stack->children();
+        const auto tracks = timeline->tracks()->children();
 
-
-        double videoRate = 0.F, sampleRate = 0.F;
-
-        for (const auto& frame : copiedFrames)
-        {
-            if (frame.kind == Track::Kind::video)
-            {
-                if (frame.rate > videoRate)
-                    videoRate = frame.rate;
-            }
-            else if (frame.kind == Track::Kind::audio)
-            {
-                if (frame.rate > sampleRate)
-                    sampleRate = frame.rate;
-            }
-        }
+        double videoRate = 0.0, sampleRate = 0.0;
+        getCopiedFrameRates(videoRate, sampleRate);
 
         TimeRange timeRange;
         sanitizeVideoAndAudioRates(timeline, timeRange, videoRate, sampleRate);
@@ -1323,23 +1262,15 @@ namespace mrv
 
         for (auto& frame : copiedFrames)
         {
+            auto track = trackAt(tracks, frame.trackIndex);
+            if (!track || track->kind() != frame.kind)
+                continue;
+
             auto item = dynamic_cast<Item*>(frame.item->clone());
             if (!item)
                 continue;
-            const int trackIndex = frame.trackIndex;
-            if (trackIndex < 0 ||
-                static_cast<size_t>(trackIndex) >= tracks.size())
-                continue;
 
-            auto track = OTIO_NS::dynamic_retainer_cast<Track>(tracks[trackIndex]);
-            if (!track)
-                continue;
-
-            if (track->kind() != frame.kind)
-                continue;
-
-            auto track_range = track->trimmed_range();
-            auto rate = track_range.duration().rate();
+            const auto rate = track->trimmed_range().duration().rate();
             TimeRange rescaledRange = range;
             if (rate > range.duration().rate())
             {
@@ -1377,17 +1308,9 @@ namespace mrv
 
     void edit_frame_insert_cb(Fl_Menu_* m, ViewerUI* ui)
     {
-        switch(Fl::callback_reason())
-        {
-        case FL_REASON_GOT_FOCUS:
-            ui->uiStatusBar->message(_("Insert a Cut or Copied Frame."));
+        if (handleFocusEvent(ui, _("Insert a Cut or Copied Frame.")))
             return;
-        case FL_REASON_LOST_FOCUS:
-            ui->uiStatusBar->message("");
-            return;
-        default:
-            break;
-        }
+
         auto player = ui->uiView->getTimelinePlayer();
         if (!player || copiedFrames.empty())
             return;
@@ -1399,37 +1322,24 @@ namespace mrv
         auto timeline = player->getTimeline();
         if (!timeline)
             return;
-        auto tracks = timeline->tracks()->children();
 
-        double videoRate = 0.F, sampleRate = 0.F;
-        for (const auto& frame : copiedFrames)
-        {
-            if (frame.kind == Track::Kind::video)
-            {
-                if (frame.rate > videoRate)
-                    videoRate = frame.rate;
-            }
-            else if (frame.kind == Track::Kind::audio)
-            {
-                if (frame.rate > sampleRate)
-                    sampleRate = frame.rate;
-            }
-        }
+        const auto tracks = timeline->tracks()->children();
+
+        double videoRate = 0.0, sampleRate = 0.0;
+        getCopiedFrameRates(videoRate, sampleRate);
+        if (videoRate <= 0.0)
+            videoRate = time.rate(); // only audio frames were copied.
 
         const RationalTime scaledTime = time.rescaled_to(videoRate);
 
         for (auto& frame : copiedFrames)
         {
-            auto item = dynamic_cast<Item*>(frame.item->clone());
-            if (!item)
-                continue;
-            const int trackIndex = frame.trackIndex;
-            if (trackIndex < 0 ||
-                static_cast<size_t>(trackIndex) >= tracks.size())
+            auto track = trackAt(tracks, frame.trackIndex);
+            if (!track || track->kind() != frame.kind)
                 continue;
 
-            auto track = OTIO_NS::dynamic_retainer_cast<Track>(tracks[trackIndex]);
-            if (track->kind() != frame.kind)
+            auto item = dynamic_cast<Item*>(frame.item->clone());
+            if (!item)
                 continue;
 
             mrv::algo::insert(item, track, scaledTime);
@@ -1453,22 +1363,13 @@ namespace mrv
 #endif
     }
 
-
     // Works with .otioz
     void edit_time_slice_clip_cb(Fl_Menu_* m, ViewerUI* ui)
     {
-        switch(Fl::callback_reason())
-        {
-        case FL_REASON_GOT_FOCUS:
-            ui->uiStatusBar->message(_("Slice the timeline at the current "
-                                          "time."));
+        if (handleFocusEvent(
+                ui, _("Slice the timeline at the current time.")))
             return;
-        case FL_REASON_LOST_FOCUS:
-            ui->uiStatusBar->message("");
-            return;
-        default:
-            break;
-        }
+
         auto player = ui->uiView->getTimelinePlayer();
         if (!player)
             return;
@@ -1476,6 +1377,7 @@ namespace mrv
         const OTIO_NS::RationalTime time = getTime(player);
         auto itemIndices = ui->uiTimeline->getSelectedItems();
 
+        const size_t undoSize = undoBuffer.size();
         edit_store_undo(player, ui);
 
         const auto tracks = getTracks(player);
@@ -1484,46 +1386,39 @@ namespace mrv
         if (!timeline)
             return;
 
-        bool remove_undo = true;
         OTIO_NS::ErrorStatus errorStatus;
-        auto selected = getSelectedItems(timeline, itemIndices);
+        const auto selected = getSelectedItems(timeline, itemIndices);
 
+        bool sliced = false;
         for (auto track : tracks)
         {
-            auto item = OTIO_NS::dynamic_retainer_cast<Item>(
-                track->child_at_time(time, &errorStatus));
+            auto item =
+                dynamic_cast<Item*>(track->child_at_time(time, &errorStatus).value);
             if (!item)
                 continue;
-            if (!selected.empty())
-            {
-                bool found = false;
-                for (auto& sel : selected)
-                {
-                    if (item == sel)
-                    {
-                        found = true;
-                        break;
-                    }
-                }
-                if (!found)
-                    continue;
-            }
-            auto cut_range =
-                item->trimmed_range_in_parent(&errorStatus).value();
+
+            // If there is a selection, only slice the selected items.
+            if (!selected.empty() &&
+                std::find(selected.begin(), selected.end(), item) ==
+                    selected.end())
+                continue;
+
+            const auto cut_range = item->trimmed_range_in_parent().value();
 
             // For slicing, if we slice at the same point of another slice,
             // we may get an useless undo.  We avoid it.
             if (cut_range.start_time() == time ||
                 cut_range.end_time_exclusive() == time)
                 continue;
-            remove_undo = false;
+
+            sliced = true;
             OTIO_NS::algo::slice(track, time);
         }
 
-        // // If we sliced on the start or end of all clips, we don't need to
-        // // store the undo.
-        if (remove_undo)
-            undoBuffer.pop_back();
+        // If we sliced on the start or end of all clips, we don't need to
+        // store the undo.
+        if (!sliced)
+            discardUndo(undoSize, ui);
 
         edit_clear_redo(ui);
 
@@ -1537,18 +1432,9 @@ namespace mrv
 
     void edit_time_remove_clip_cb(Fl_Menu_* m, ViewerUI* ui)
     {
-        switch(Fl::callback_reason())
-        {
-        case FL_REASON_GOT_FOCUS:
-            ui->uiStatusBar->message(_("Remove clip(s) at the current "
-                                          "time."));
+        if (handleFocusEvent(ui, _("Remove clip(s) at the current time.")))
             return;
-        case FL_REASON_LOST_FOCUS:
-            ui->uiStatusBar->message("");
-            return;
-        default:
-            break;
-        }
+
         auto player = ui->uiView->getTimelinePlayer();
         if (!player)
             return;
@@ -1562,18 +1448,14 @@ namespace mrv
         auto timeline = player->getTimeline();
         if (!timeline)
             return;
-        auto stack = timeline->tracks();
 
+        // Adjust time by almost half a frame to avoid rounding issues
+        // in the audio tracks.
         const auto half_frame = RationalTime(0.4, time.rate());
+        const auto trackTime = time + half_frame;
 
         for (auto track : tracks)
-        {
-            // Adjust time by almost half a frame to avoid rounding issues
-            // in the audio tracks.
-            auto trackTime = time + half_frame;
-
             OTIO_NS::algo::remove(track, trackTime, false);
-        }
 
         updateTimeline(timeline, ui);
 
@@ -1597,8 +1479,156 @@ namespace mrv
 #endif
     }
 
-    void edit_time_insert_audio_clip(ViewerUI* ui,
-                                     const std::string& audioFile)
+    namespace
+    {
+        bool ensureAudioTrack(
+            OTIO_NS::Timeline* timeline, ViewerUI* ui, TimelinePlayer* player,
+            std::vector<Composition*>& compositions)
+        {
+            if (hasTrackOfKind(compositions, Track::Kind::audio))
+                return false;
+
+            // Append a new audio track
+            appendChild(
+                timeline->tracks(),
+                new Track("Audio", std::nullopt, Track::Kind::audio));
+
+            updateTimeline(timeline, ui);
+            compositions = getTracks(player);
+            return true;
+        }
+
+        //! Insert a gap in all tracks of a kind, using the first video item
+        //! at the current time as reference.
+        //!
+        //! \param onlyClips only use video clips (not gaps) as reference.
+        void insertGapsAtCurrentTime(
+            ViewerUI* ui, const std::string& kind, bool onlyClips,
+            [[maybe_unused]] const char* tcpCommand)
+        {
+            auto player = ui->uiView->getTimelinePlayer();
+            if (!player)
+                return;
+
+            const RationalTime time = getTime(player);
+
+            // Look for the reference item first, so we don't store an undo
+            // when there is nothing to do.
+            if (!findFirstVideoItem(getTracks(player), time, onlyClips))
+                return;
+
+            edit_store_undo(player, ui);
+
+            auto timeline = player->getTimeline();
+            if (!timeline)
+                return;
+
+            // Get the item again, as the timeline changed in the undo.
+            auto compositions = getTracks(timeline);
+            auto item = findFirstVideoItem(compositions, time, onlyClips);
+            if (!item)
+                return;
+
+            const auto itemRange = item->trimmed_range();
+            const auto range = item->trimmed_range_in_parent().value();
+
+            // Check if no audio tracks.  If that's the case, add one audio
+            // track.
+            bool modified = false;
+            if (kind == Track::Kind::audio)
+                modified = ensureAudioTrack(timeline, ui, player, compositions);
+
+            OTIO_NS::ErrorStatus errorStatus;
+            for (auto track : filterTracks(compositions, kind))
+            {
+                const auto rate = track->trimmed_range().duration().rate();
+
+                const TimeRange rangeInTrack(
+                    range.start_time().rescaled_to(rate),
+                    range.duration().rescaled_to(rate));
+
+                auto existing = dynamic_cast<Item*>(
+                    track->child_at_time(time, &errorStatus).value);
+
+                // If already a gap in the range, skip it.
+                if (existing && dynamic_cast<Gap*>(existing) &&
+                    existing->trimmed_range_in_parent().value() == rangeInTrack)
+                    continue;
+
+                modified = true;
+
+                const int index = existing ? track->index_of_child(existing) : -1;
+                const TimeRange gapRange(
+                    itemRange.start_time().rescaled_to(rate),
+                    itemRange.duration().rescaled_to(rate));
+                insertOrAppendChild(track, index, new Gap(gapRange));
+            }
+
+            updateTimeline(timeline, ui);
+            toOtioFile(timeline, ui);
+
+            if (modified)
+                edit_clear_redo(ui);
+
+            panel::redrawThumbnails();
+
+#ifdef MRV2_NETWORK
+            tcp->pushMessage(tcpCommand, time);
+#endif
+        }
+
+        //! Remove the child of type T at the current time, in all tracks of
+        //! a kind.
+        template <typename T>
+        void removeChildAtCurrentTime(
+            ViewerUI* ui, const std::string& kind,
+            [[maybe_unused]] const char* tcpCommand)
+        {
+            auto player = ui->uiView->getTimelinePlayer();
+            if (!player)
+                return;
+
+            const RationalTime time = getTime(player);
+
+            edit_store_undo(player, ui);
+
+            auto timeline = player->getTimeline();
+            if (!timeline)
+                return;
+
+            bool modified = false;
+            OTIO_NS::ErrorStatus errorStatus;
+            for (auto track : filterTracks(getTracks(timeline), kind))
+            {
+                auto child =
+                    dynamic_cast<T*>(track->child_at_time(time, &errorStatus).value);
+                if (!child)
+                    continue;
+
+                const int index = track->index_of_child(child);
+                if (index < 0 ||
+                    static_cast<size_t>(index) >= track->children().size())
+                    continue;
+
+                modified = true;
+                track->remove_child(index);
+            }
+
+            updateTimeline(timeline, ui);
+            toOtioFile(timeline, ui);
+
+            if (modified)
+                edit_clear_redo(ui);
+
+            panel::redrawThumbnails();
+
+#ifdef MRV2_NETWORK
+            tcp->pushMessage(tcpCommand, time);
+#endif
+        }
+    } // anonymous namespace
+
+    void edit_time_insert_audio_clip(ViewerUI* ui, const std::string& audioFile)
     {
         auto player = ui->uiView->getTimelinePlayer();
         if (!player)
@@ -1606,155 +1636,71 @@ namespace mrv
 
         const OTIO_NS::RationalTime time = getTime(player);
 
-        auto compositions = getTracks(player);
+        // Find the first video clip at the current time, before storing the
+        // undo.
+        if (!findFirstVideoItem(getTracks(player), time, true))
+            return;
+
+        edit_store_undo(player, ui);
 
         auto timeline = player->getTimeline();
         if (!timeline)
             return;
 
-        tl::file::Path audioPath(audioFile);
-
-        // Find first video clip at current time.
-        int clipIndex = -1;
-        OTIO_NS::ErrorStatus errorStatus;
-        OTIO_NS::Clip* clip = nullptr;
-        for (auto composition : compositions)
-        {
-            auto track = dynamic_cast<OTIO_NS::Track*>(composition);
-            if (!track)
-                continue;
-
-            // Find first video track
-            if (track->kind() != OTIO_NS::Track::Kind::video)
-                continue;
-
-            clip = OTIO_NS::dynamic_retainer_cast<Clip>(
-                track->child_at_time(time, &errorStatus));
-            if (!clip)
-                continue;
-
-            clipIndex = track->index_of_child(clip);
-            break;
-        }
-
-        if (!clip || clipIndex < 0)
+        // Get the clip again, as the timeline changed in the undo.
+        auto compositions = getTracks(timeline);
+        auto clip = findFirstVideoItem(compositions, time, true);
+        if (!clip)
             return;
 
-        edit_store_undo(player, ui);
-
-        auto clipRange = clip->trimmed_range();
-        auto range = clip->trimmed_range_in_parent().value();
+        const auto range = clip->trimmed_range_in_parent().value();
 
         // Check if no audio tracks.  If that's the case, add one audio track
-        bool refreshMedia = false;
-        bool hasAudioTrack = false;
-        for (auto composition : compositions)
-        {
-            auto track = dynamic_cast<OTIO_NS::Track*>(composition);
-            if (!track)
-                continue;
+        bool modified = ensureAudioTrack(timeline, ui, player, compositions);
+        const bool refreshMedia = modified;
 
-            if (track->kind() != OTIO_NS::Track::Kind::audio)
-                continue;
-
-            hasAudioTrack = true;
-            break;
-        }
-
-        bool modified = false;
-        if (!hasAudioTrack)
-        {
-            auto stack = timeline->tracks();
-
-            // Append a new audio track
-            auto track = new OTIO_NS::Track(
-                "Audio", std::nullopt, OTIO_NS::Track::Kind::audio);
-            stack->append_child(track, &errorStatus);
-            if (is_error(errorStatus))
-            {
-                LOG_DEBUG("stack->append_child(track) failed with:");
-                LOG_ERROR(errorStatus.full_description);
-            }
-
-            modified = true;
-            refreshMedia = true;
-
-            updateTimeline(timeline, ui);
-            compositions = getTracks(player);
-        }
-
+        tl::file::Path audioPath(audioFile);
         auto context = App::app->getContext();
         auto ioSystem = context->getSystem<io::ReadSystem>();
 
-        for (auto composition : compositions)
+        OTIO_NS::ErrorStatus errorStatus;
+        for (auto track : filterTracks(compositions, Track::Kind::audio))
         {
-            auto track = dynamic_cast<OTIO_NS::Track*>(composition);
-            if (!track)
-                continue;
+            const auto sampleRate = track->trimmed_range().duration().rate();
 
-            if (track->kind() != OTIO_NS::Track::Kind::audio)
-                continue;
-
-            auto sampleRate = track->trimmed_range().duration().rate();
-
-            auto rangeInTrack = OTIO_NS::TimeRange(
+            const TimeRange rangeInTrack(
                 range.start_time().rescaled_to(sampleRate),
                 range.duration().rescaled_to(sampleRate));
 
-            auto audioItem = OTIO_NS::dynamic_retainer_cast<Item>(
-                track->child_at_time(time, &errorStatus));
+            auto audioItem = dynamic_cast<Item*>(
+                track->child_at_time(time, &errorStatus).value);
 
-            if (audioItem)
-            {
-                auto audioRange = audioItem->trimmed_range_in_parent().value();
-                if (audioRange == rangeInTrack &&
-                    OTIO_NS::dynamic_retainer_cast<OTIO_NS::Clip>(audioItem))
-                    continue;
+            // Skip tracks that already have an item covering the clip.
+            if (audioItem &&
+                audioItem->trimmed_range_in_parent().value() == rangeInTrack)
+                continue;
 
-                if (audioRange == rangeInTrack)
-                    continue;
-            }
-
-            int audioIndex = track->index_of_child(audioItem);
+            const int audioIndex =
+                audioItem ? track->index_of_child(audioItem) : -1;
 
             const timeline::Options options;
-            if (auto read = ioSystem->audioRead(audioPath, options.ioOptions))
-            {
-                const auto info = read->getInfo().get();
-                if (!info.audio.isValid())
-                    continue;
+            auto read = ioSystem->audioRead(audioPath, options.ioOptions);
+            if (!read)
+                continue;
 
-                OTIO_NS::Clip* audioClip = new OTIO_NS::Clip;
-                audioClip->set_source_range(info.audioTime);
-                audioClip->set_media_reference(new OTIO_NS::ExternalReference(
-                                                   audioPath.get(),
-                                                   info.audioTime));
+            const auto info = read->getInfo().get();
+            if (!info.audio.isValid())
+                continue;
 
-                if (audioIndex < 0 || audioIndex >= track->children().size())
-                {
-                    track->append_child(audioClip, &errorStatus);
-                    if (is_error(errorStatus))
-                    {
-                        LOG_DEBUG(
-                            "track->append_child(audioClip) failed with:");
-                        LOG_ERROR(errorStatus.full_description);
-                    }
-                }
-                else
-                {
-                    track->insert_child(audioIndex, audioClip, &errorStatus);
-                    if (is_error(errorStatus))
-                    {
-                        LOG_DEBUG(
-                            "track->insert_child(audioClip) "
-                            << audioIndex << " failed with:");
-                        LOG_ERROR(errorStatus.full_description);
-                    }
-                }
+            auto audioClip = new Clip;
+            audioClip->set_source_range(info.audioTime);
+            audioClip->set_media_reference(
+                new OTIO_NS::ExternalReference(audioPath.get(), info.audioTime));
 
-                modified = true;
-                break;
-            }
+            insertOrAppendChild(track, audioIndex, audioClip);
+
+            modified = true;
+            break;
         }
 
         updateTimeline(timeline, ui);
@@ -1775,18 +1721,9 @@ namespace mrv
 
     void edit_time_insert_audio_clip_cb(Fl_Menu_* w, ViewerUI* ui)
     {
-        switch(Fl::callback_reason())
-        {
-        case FL_REASON_GOT_FOCUS:
-            ui->uiStatusBar->message(_("Insert audio clip at the current "
-                                          "time."));
+        if (handleFocusEvent(ui, _("Insert audio clip at the current time.")))
             return;
-        case FL_REASON_LOST_FOCUS:
-            ui->uiStatusBar->message("");
-            return;
-        default:
-            break;
-        }
+
 #ifndef __EMSCRIPTEN__
         std::string audioFile = open_audio_file(nullptr);
         if (audioFile.empty())
@@ -1797,245 +1734,57 @@ namespace mrv
 
     void edit_time_insert_audio_gap_cb(Fl_Menu_* m, ViewerUI* ui)
     {
-        switch(Fl::callback_reason())
-        {
-        case FL_REASON_GOT_FOCUS:
-            ui->uiStatusBar->message(_("Insert audio gap(s) at the current "
-                                          "time."));
-            return;
-        case FL_REASON_LOST_FOCUS:
-            ui->uiStatusBar->message("");
-            return;
-        default:
-            break;
-        }
-        auto player = ui->uiView->getTimelinePlayer();
-        if (!player)
+        if (handleFocusEvent(
+                ui, _("Insert audio gap(s) at the current time.")))
             return;
 
-        const OTIO_NS::RationalTime time = getTime(player);
-
-        edit_store_undo(player, ui);
-
-        auto compositions = getTracks(player);
-
-        auto timeline = player->getTimeline();
-        if (!timeline)
-            return;
-
-        // Find first video item at current time.
-        int itemIndex = -1;
-        OTIO_NS::ErrorStatus errorStatus;
-        OTIO_NS::Item* item = nullptr;
-        for (auto composition : compositions)
-        {
-            auto track = dynamic_cast<OTIO_NS::Track*>(composition);
-            if (!track)
-                continue;
-
-            // Find first video track
-            if (track->kind() != OTIO_NS::Track::Kind::video)
-                continue;
-
-            item = OTIO_NS::dynamic_retainer_cast<Item>(
-                track->child_at_time(time, &errorStatus));
-            if (!item)
-                continue;
-
-            itemIndex = track->index_of_child(item);
-            break;
-        }
-
-        if (!item || itemIndex < 0)
-            return;
-
-        auto itemRange = item->trimmed_range();
-        auto range = item->trimmed_range_in_parent().value();
-
-        // Check if no audio tracks.  If that's the case, add one audio track
-        bool hasAudioTrack = false;
-        for (auto composition : compositions)
-        {
-            auto track = dynamic_cast<OTIO_NS::Track*>(composition);
-            if (!track)
-                continue;
-
-            if (track->kind() != OTIO_NS::Track::Kind::audio)
-                continue;
-
-            hasAudioTrack = true;
-            break;
-        }
-
-        bool modified = false;
-        if (!hasAudioTrack)
-        {
-            auto stack = timeline->tracks();
-
-            // Append a new audio track
-            auto track = new OTIO_NS::Track(
-                "Audio", std::nullopt, OTIO_NS::Track::Kind::audio);
-            stack->append_child(track, &errorStatus);
-            if (is_error(errorStatus))
-            {
-                LOG_DEBUG("stack->append_child(track) failed with:");
-                LOG_ERROR(errorStatus.full_description);
-            }
-
-            modified = true;
-            updateTimeline(timeline, ui);
-            compositions = getTracks(player);
-        }
-
-        for (auto composition : compositions)
-        {
-            auto track = dynamic_cast<OTIO_NS::Track*>(composition);
-            if (!track)
-                continue;
-
-            if (track->kind() != OTIO_NS::Track::Kind::audio)
-                continue;
-
-
-            auto sampleRate = track->trimmed_range().duration().rate();
-
-            auto rangeInTrack = OTIO_NS::TimeRange(
-                range.start_time().rescaled_to(sampleRate),
-                range.duration().rescaled_to(sampleRate));
-
-            auto audioItem = OTIO_NS::dynamic_retainer_cast<Item>(
-                track->child_at_time(time, &errorStatus));
-
-            if (audioItem)
-            {
-                auto audioRange = audioItem->trimmed_range_in_parent().value();
-                if (audioRange == rangeInTrack &&
-                    OTIO_NS::dynamic_retainer_cast<OTIO_NS::Gap>(audioItem))
-                    continue;
-            }
-
-            modified = true;
-
-            int audioIndex = track->index_of_child(audioItem);
-            auto audioClipRange = OTIO_NS::TimeRange(
-                itemRange.start_time().rescaled_to(sampleRate),
-                itemRange.duration().rescaled_to(sampleRate));
-            OTIO_NS::Gap* gap = new Gap(audioClipRange);
-            if (audioIndex < 0 || audioIndex >= track->children().size())
-            {
-                track->append_child(gap, &errorStatus);
-                if (is_error(errorStatus))
-                {
-                    LOG_DEBUG("track->append_child(gap) failed with:");
-                    LOG_ERROR(errorStatus.full_description);
-                }
-            }
-            else
-            {
-                track->insert_child(audioIndex, gap, &errorStatus);
-                if (is_error(errorStatus))
-                {
-                    LOG_DEBUG(
-                        "track->insert_child(gap) " << audioIndex
-                                                    << " failed with:");
-                    LOG_ERROR(errorStatus.full_description);
-                }
-            }
-        }
-
-        updateTimeline(timeline, ui);
-        toOtioFile(timeline, ui);
-
-        if (modified)
-            edit_clear_redo(ui);
-
-        panel::redrawThumbnails();
-
-#ifdef MRV2_NETWORK
-        tcp->pushMessage("Edit/Time/Audio Gap/Insert", time);
-#endif
+        insertGapsAtCurrentTime(
+            ui, Track::Kind::audio, false, "Edit/Time/Audio Gap/Insert");
     }
 
     void edit_time_remove_audio_clip_cb(Fl_Menu_* m, ViewerUI* ui)
     {
-        switch(Fl::callback_reason())
-        {
-        case FL_REASON_GOT_FOCUS:
-            ui->uiStatusBar->message(_("Remove audio clips at the current "
-                                          "time."));
-            return;
-        case FL_REASON_LOST_FOCUS:
-            ui->uiStatusBar->message("");
-            return;
-        default:
-            break;
-        }
-        auto player = ui->uiView->getTimelinePlayer();
-        if (!player)
+        if (handleFocusEvent(
+                ui, _("Remove audio clips at the current time.")))
             return;
 
-        const OTIO_NS::RationalTime time = getTime(player);
-
-        edit_store_undo(player, ui);
-
-        auto compositions = getTracks(player);
-
-        auto timeline = player->getTimeline();
-        if (!timeline)
-            return;
-
-        bool modified = false;
-        OTIO_NS::ErrorStatus errorStatus;
-        for (auto composition : compositions)
-        {
-            auto track = dynamic_cast<OTIO_NS::Track*>(composition);
-            if (!track)
-                continue;
-
-            // Find first audio track
-            if (track->kind() != OTIO_NS::Track::Kind::audio)
-                continue;
-
-            auto clip = OTIO_NS::dynamic_retainer_cast<Clip>(
-                track->child_at_time(time, &errorStatus));
-            if (!clip)
-                continue;
-
-            int clipIndex = track->index_of_child(clip);
-            if (clipIndex < 0 || clipIndex >= track->children().size())
-                continue;
-
-            modified = true;
-            track->remove_child(clipIndex);
-        }
-
-        updateTimeline(timeline, ui);
-        toOtioFile(timeline, ui);
-
-        if (modified)
-            edit_clear_redo(ui);
-
-        panel::redrawThumbnails();
-
-#ifdef MRV2_NETWORK
-        tcp->pushMessage("Edit/Time/Audio Clip/Remove", time);
-#endif
+        removeChildAtCurrentTime<Clip>(
+            ui, Track::Kind::audio, "Edit/Time/Audio Clip/Remove");
     }
 
+    void edit_time_remove_audio_gap_cb(Fl_Menu_* m, ViewerUI* ui)
+    {
+        if (handleFocusEvent(
+                ui, _("Remove audio gap(s) at the current time.")))
+            return;
+
+        removeChildAtCurrentTime<Gap>(
+            ui, Track::Kind::audio, "Edit/Time/Audio Gap/Remove");
+    }
+
+    void edit_time_insert_video_gap_cb(Fl_Menu_* m, ViewerUI* ui)
+    {
+        if (handleFocusEvent(ui, _("Insert video gap(s) at current time.")))
+            return;
+
+        insertGapsAtCurrentTime(
+            ui, Track::Kind::video, true, "Edit/Time/Video Gap/Insert");
+    }
+
+    void edit_time_remove_video_gap_cb(Fl_Menu_* m, ViewerUI* ui)
+    {
+        if (handleFocusEvent(ui, _("Remove video gap(s) at current time.")))
+            return;
+
+        removeChildAtCurrentTime<Gap>(
+            ui, Track::Kind::video, "Edit/Video Gap/Remove");
+    }
 
     void edit_selected_remove_cb(Fl_Menu_* m, ViewerUI* ui)
     {
-        switch(Fl::callback_reason())
-        {
-        case FL_REASON_GOT_FOCUS:
-            ui->uiStatusBar->message(_("Remove selected items."));
+        if (handleFocusEvent(ui, _("Remove selected items.")))
             return;
-        case FL_REASON_LOST_FOCUS:
-            ui->uiStatusBar->message("");
-            return;
-        default:
-            break;
-        }
+
         auto player = ui->uiView->getTimelinePlayer();
         if (!player)
             return;
@@ -2044,6 +1793,7 @@ namespace mrv
         auto itemIndices = ui->uiTimeline->getSelectedItems();
         auto transitionIndices = ui->uiTimeline->getSelectedTransitions();
 
+        const size_t undoSize = undoBuffer.size();
         edit_store_undo(player, ui);
 
         auto compositions = getTracks(player);
@@ -2052,87 +1802,50 @@ namespace mrv
         if (!timeline)
             return;
 
-        bool modified = false;
-
-        OTIO_NS::ErrorStatus errorStatus;
-        auto selected = getSelectedItems(timeline, itemIndices);
-
-        for (auto& item : selected)
+        // Gather the selected items and transitions.
+        std::set<const OTIO_NS::Composable*> selected;
+        for (auto item : getSelectedItems(timeline, itemIndices))
         {
-            if (!item)
-                continue;
-            for (auto composition : compositions)
-            {
-                auto track = dynamic_cast<OTIO_NS::Track*>(composition);
-                if (!track)
-                    continue;
-
-                std::vector<int> indices;
-                for (auto& child : track->children())
-                {
-                    if (item == OTIO_NS::dynamic_retainer_cast<Item>(child))
-                    {
-                        int childIndex = track->index_of_child(child);
-                        indices.push_back(childIndex);
-                        modified = true;
-                    }
-                }
-
-                std::sort(indices.begin(), indices.end(), [](int a, int b) {
-                    return a > b;
-                });
-
-                for (auto index : indices)
-                {
-                    track->remove_child(index);
-                }
-            }
+            if (item)
+                selected.insert(item);
+        }
+        for (auto transition :
+             getSelectedTransitions(timeline, transitionIndices))
+        {
+            if (transition)
+                selected.insert(transition);
         }
 
-        auto transitions = getSelectedTransitions(timeline,
-                                                  transitionIndices);
-
-        for (auto& item : transitions)
+        // Remove them from the tracks, from last to first so the indices
+        // stay valid.
+        bool modified = false;
+        for (auto composition : compositions)
         {
-            if (!item)
+            auto track = dynamic_cast<Track*>(composition);
+            if (!track)
                 continue;
-            for (auto composition : compositions)
+
+            for (int i = static_cast<int>(track->children().size()) - 1; i >= 0;
+                 --i)
             {
-                auto track = dynamic_cast<Track*>(composition);
-                if (!track)
-                    continue;
-
-                std::vector<int> indices;
-                for (auto& child : track->children())
+                if (selected.count(track->children()[i].value))
                 {
-
-                    if (item == dynamic_cast<Transition*>(child.value))
-                    {
-                        int childIndex = track->index_of_child(child);
-                        indices.push_back(childIndex);
-                        modified = true;
-                    }
-                }
-
-                std::sort(indices.begin(), indices.end(), [](int a, int b) {
-                    return a > b;
-                });
-
-                for (auto index : indices)
-                {
-                    track->remove_child(index);
+                    track->remove_child(i);
+                    modified = true;
                 }
             }
         }
 
         if (!modified)
+        {
+            discardUndo(undoSize, ui);
             return;
+        }
 
         updateTimeline(timeline, ui);
         toOtioFile(timeline, ui);
 
-        if (modified)
-            edit_clear_redo(ui);
+        edit_clear_redo(ui);
 
         panel::redrawThumbnails();
 
@@ -2141,408 +1854,146 @@ namespace mrv
 #endif
     }
 
-
-    void edit_time_remove_audio_gap_cb(Fl_Menu_* m, ViewerUI* ui)
-    {
-        switch(Fl::callback_reason())
-        {
-        case FL_REASON_GOT_FOCUS:
-            ui->uiStatusBar->message(_("Remove audio gap(s) at the current time."));
-            return;
-        case FL_REASON_LOST_FOCUS:
-            ui->uiStatusBar->message("");
-            return;
-        default:
-            break;
-        }
-        auto player = ui->uiView->getTimelinePlayer();
-        if (!player)
-            return;
-
-        const OTIO_NS::RationalTime time = getTime(player);
-        auto itemIndices = ui->uiTimeline->getSelectedItems();
-
-        edit_store_undo(player, ui);
-
-        auto compositions = getTracks(player);
-
-        auto timeline = player->getTimeline();
-        if (!timeline)
-            return;
-
-        bool modified = false;
-        OTIO_NS::ErrorStatus errorStatus;
-        for (auto composition : compositions)
-        {
-            auto track = dynamic_cast<OTIO_NS::Track*>(composition);
-            if (!track)
-                continue;
-
-            // Find first video track
-            if (track->kind() != OTIO_NS::Track::Kind::audio)
-                continue;
-
-            auto gap = OTIO_NS::dynamic_retainer_cast<Gap>(
-                track->child_at_time(time, &errorStatus));
-            if (!gap)
-                continue;
-
-            int gapIndex = track->index_of_child(gap);
-            if (gapIndex < 0 || gapIndex >= track->children().size())
-                continue;
-
-            modified = true;
-            track->remove_child(gapIndex);
-        }
-
-        updateTimeline(timeline, ui);
-
-        toOtioFile(timeline, ui);
-
-        if (modified)
-            edit_clear_redo(ui);
-
-        panel::redrawThumbnails();
-
-#ifdef MRV2_NETWORK
-        tcp->pushMessage("Edit/Time/Audio Gap/Remove", time);
-#endif
-    }
-
-    void edit_time_insert_video_gap_cb(Fl_Menu_* m, ViewerUI* ui)
-    {
-        switch(Fl::callback_reason())
-        {
-        case FL_REASON_GOT_FOCUS:
-            ui->uiStatusBar->message(_("Insert video gap(s) at current time."));
-            return;
-        case FL_REASON_LOST_FOCUS:
-            ui->uiStatusBar->message("");
-            return;
-        default:
-            break;
-        }
-        auto player = ui->uiView->getTimelinePlayer();
-        if (!player)
-            return;
-
-        const auto& time = getTime(player);
-        auto compositions = getTracks(player);
-
-        auto timeline = player->getTimeline();
-        if (!timeline)
-            return;
-
-        // Find first video clip at current time.
-        int clipIndex = -1;
-        OTIO_NS::ErrorStatus errorStatus;
-        OTIO_NS::Clip* clip = nullptr;
-        for (auto composition : compositions)
-        {
-            auto track = dynamic_cast<OTIO_NS::Track*>(composition);
-            if (!track)
-                continue;
-
-            // Find first video track
-            if (track->kind() != OTIO_NS::Track::Kind::video)
-                continue;
-
-            clip = OTIO_NS::dynamic_retainer_cast<Clip>(
-                track->child_at_time(time, &errorStatus));
-            if (!clip)
-                continue;
-
-            clipIndex = track->index_of_child(clip);
-            break;
-        }
-
-        if (!clip || clipIndex < 0)
-            return;
-
-        edit_store_undo(player, ui);
-
-        auto clipRange = clip->trimmed_range();
-        auto range = clip->trimmed_range_in_parent().value();
-
-        bool modified = false;
-
-        for (auto composition : compositions)
-        {
-            auto track = dynamic_cast<OTIO_NS::Track*>(composition);
-            if (!track)
-                continue;
-
-            if (track->kind() != OTIO_NS::Track::Kind::video)
-                continue;
-
-            auto rate = track->trimmed_range().duration().rate();
-
-            auto rangeInTrack = OTIO_NS::TimeRange(
-                range.start_time().rescaled_to(rate),
-                range.duration().rescaled_to(rate));
-
-            auto videoItem = OTIO_NS::dynamic_retainer_cast<Item>(
-                track->child_at_time(time, &errorStatus));
-
-            if (videoItem)
-            {
-                // If already a gap in the range, skip it.
-                auto videoRange = videoItem->trimmed_range_in_parent().value();
-                if (videoRange == rangeInTrack &&
-                    OTIO_NS::dynamic_retainer_cast<OTIO_NS::Gap>(videoItem))
-                    continue;
-            }
-
-            modified = true;
-
-            int videoIndex = track->index_of_child(videoItem);
-            auto videoClipRange = OTIO_NS::TimeRange(
-                clipRange.start_time().rescaled_to(rate),
-                clipRange.duration().rescaled_to(rate));
-            OTIO_NS::Gap* gap = new Gap(videoClipRange);
-            if (videoIndex < 0 || videoIndex >= track->children().size())
-            {
-                track->append_child(gap, &errorStatus);
-                if (is_error(errorStatus))
-                {
-                    LOG_DEBUG("track->append_child(gap) failed with:");
-                    LOG_ERROR(errorStatus.full_description);
-                }
-            }
-            else
-            {
-                track->insert_child(videoIndex, gap, &errorStatus);
-                if (is_error(errorStatus))
-                {
-                    LOG_DEBUG(
-                        "track->insert_child(gap) " << videoIndex
-                                                    << " failed with:");
-                    LOG_ERROR(errorStatus.full_description);
-                }
-            }
-        }
-
-        updateTimeline(timeline, ui);
-        toOtioFile(timeline, ui);
-
-        if (modified)
-            edit_clear_redo(ui);
-
-        panel::redrawThumbnails();
-
-#ifdef MRV2_NETWORK
-        tcp->pushMessage("Edit/Time/Video Gap/Insert", time);
-#endif
-    }
-
-
-    void edit_time_remove_video_gap_cb(Fl_Menu_* m, ViewerUI* ui)
-    {
-        switch(Fl::callback_reason())
-        {
-        case FL_REASON_GOT_FOCUS:
-            ui->uiStatusBar->message(_("Remove video gap(s) at current time."));
-            return;
-        case FL_REASON_LOST_FOCUS:
-            ui->uiStatusBar->message("");
-            return;
-        default:
-            break;
-        }
-        auto player = ui->uiView->getTimelinePlayer();
-        if (!player)
-            return;
-
-        const auto& time = getTime(player);
-
-        edit_store_undo(player, ui);
-
-        auto timeline = player->getTimeline();
-        if (!timeline)
-            return;
-
-        auto compositions = getTracks(player);
-
-        bool modified = false;
-        OTIO_NS::ErrorStatus errorStatus;
-        for (auto composition : compositions)
-        {
-            auto track = dynamic_cast<OTIO_NS::Track*>(composition);
-            if (!track)
-                continue;
-
-            // Find first video track
-            if (track->kind() != OTIO_NS::Track::Kind::video)
-                continue;
-
-            auto gap = OTIO_NS::dynamic_retainer_cast<Gap>(
-                track->child_at_time(time, &errorStatus));
-            if (!gap)
-                continue;
-
-            int gapIndex = track->index_of_child(gap);
-            if (gapIndex < 0 || gapIndex >= track->children().size())
-                continue;
-
-            modified = true;
-            track->remove_child(gapIndex);
-        }
-
-        updateTimeline(timeline, ui);
-        toOtioFile(timeline, ui);
-
-        if (modified)
-            edit_clear_redo(ui);
-
-        panel::redrawThumbnails();
-
-#ifdef MRV2_NETWORK
-        tcp->pushMessage("Edit/Video Gap/Remove", time);
-#endif
-    }
-
-    void _addTransition(const OTIO_NS::Item* left,
-                        const OTIO_NS::Item* right)
+    void _addTransition(const OTIO_NS::Item* left, const OTIO_NS::Item* right)
     {
         if (!left || !right)
             return;
 
         auto track = left->parent();
-        if (track != right->parent())
+        if (!track || track != right->parent())
         {
             LOG_ERROR(_("Items selected must be on the same track."));
             return;
         }
 
-        auto left_range =  left->trimmed_range_in_parent().value();
+        auto left_range = left->trimmed_range_in_parent().value();
         auto right_range = right->trimmed_range_in_parent().value();
         if (left_range.start_time() > right_range.start_time())
         {
-            const  auto tmp = left;
-            left = right;
-            right = tmp;
-
-            const auto tmp_range = left_range;
-            left_range = right_range;
-            right_range = tmp_range;
+            std::swap(left, right);
+            std::swap(left_range, right_range);
         }
 
         if (left_range.end_time_exclusive() != right_range.start_time())
         {
-            std::string err = string::Format(
-                _("Items selected must be contiguous on the track. "
-                  "Left {0}.  Right {0}."))
-                              .arg(left_range)
-                              .arg(right_range);
+            /* xgettext:c++-format */
+            std::string err =
+                string::Format(
+                    _("Items selected must be contiguous on the track. "
+                      "Left {0}.  Right {1}."))
+                    .arg(left_range)
+                    .arg(right_range);
             LOG_ERROR(err);
             return;
         }
 
-        int left_index = track->index_of_child(left);
-        if (left_index < 0 || left_index >= track->children().size())
+        const int left_index = track->index_of_child(left);
+        if (left_index < 0 ||
+            static_cast<size_t>(left_index) >= track->children().size())
         {
             throw std::runtime_error("Internal error: left item not in track!");
         }
 
-        int right_index = track->index_of_child(right);
-        if (right_index < 0 || right_index >= track->children().size())
+        const int right_index = track->index_of_child(right);
+        if (right_index < 0 ||
+            static_cast<size_t>(right_index) >= track->children().size())
         {
             throw std::runtime_error("Internal error: right item not in track!");
         }
 
-        double left_rate = left_range.duration().rate();
-        double right_rate = right_range.duration().rate();
+        const double left_rate = left_range.duration().rate();
+        const double right_rate = right_range.duration().rate();
 
-        auto in_offset = RationalTime(std::max(1.0, left_range.duration().value() / 2.0), left_rate);
-        auto out_offset = RationalTime(std::max(1.0, right_range.duration().value() / 2.0), right_rate);
+        auto in_offset = RationalTime(
+            std::max(1.0, left_range.duration().value() / 2.0), left_rate);
+        auto out_offset = RationalTime(
+            std::max(1.0, right_range.duration().value() / 2.0), right_rate);
 
-        OTIO_NS::Transition* transition =
-            new OTIO_NS::Transition("", "SMPTE_Dissolve", in_offset, out_offset);
+        auto transition =
+            new Transition("", "SMPTE_Dissolve", in_offset, out_offset);
         track->insert_child(left_index + 1, transition);
     }
 
-
     void edit_selected_add_transition_cb(Fl_Menu_* m, ViewerUI* ui)
     {
-        switch(Fl::callback_reason())
-        {
-        case FL_REASON_GOT_FOCUS:
-            ui->uiStatusBar->message(_("Add transition between 2 or 4 selected and contiguous items."));
+        if (handleFocusEvent(
+                ui,
+                _("Add transition between 2 or 4 selected and contiguous "
+                  "items.")))
             return;
-        case FL_REASON_LOST_FOCUS:
-            ui->uiStatusBar->message("");
-            return;
-        default:
-            break;
-        }
 
         auto player = ui->uiView->getTimelinePlayer();
         if (!player)
             return;
 
         auto itemIndices = ui->uiTimeline->getSelectedItems();
+        if (itemIndices.size() != 2 && itemIndices.size() != 4)
+        {
+            /* xgettext:c++-format */
+            std::string err =
+                string::Format(_("Please select two or four contiguous items.  "
+                                 "Selected {0}."))
+                    .arg(itemIndices.size());
+            LOG_ERROR(err);
+            return;
+        }
+
+        const size_t undoSize = undoBuffer.size();
         edit_store_undo(player, ui);
 
         auto timeline = player->getTimeline();
         if (!timeline)
             return;
 
-        auto selection = getSelectedItems(timeline, itemIndices);
-
-        if (selection.size() != 2 && selection.size() != 4)
+        const auto selection = getSelectedItems(timeline, itemIndices);
+        if (std::any_of(
+                selection.begin(), selection.end(),
+                [](const Item* item) { return item == nullptr; }))
         {
-            std::string err =
-                string::Format(_("Please select two or four contiguous items.  "
-                                 "Selected {0}.")).arg(selection.size());
-            LOG_ERROR(err);
+            LOG_ERROR("Selection has items that cannot have transitions.");
+            discardUndo(undoSize, ui);
             return;
         }
 
-        const OTIO_NS::Item* left_video = nullptr;
-        const OTIO_NS::Item* right_video = nullptr;
-        const OTIO_NS::Item* left_audio = nullptr;
-        const OTIO_NS::Item* right_audio = nullptr;
-//         edit_store_undo(player, ui);
         if (selection.size() == 2)
         {
-            left_video = selection[0];
-            right_video = selection[1];
-            if (left_video == nullptr || right_video == nullptr)
-            {
-                LOG_ERROR("left video=" << left_video << " right_video="
-                          << right_video);
-            }
-            _addTransition(left_video, right_video);
+            _addTransition(selection[0], selection[1]);
         }
         else
         {
-            // Video
-            for (auto& item : selection)
+            const Item* left_video = nullptr;
+            const Item* right_video = nullptr;
+            const Item* left_audio = nullptr;
+            const Item* right_audio = nullptr;
+            for (auto item : selection)
             {
-                auto composition = item->parent();
-                auto track = dynamic_cast<OTIO_NS::Track*>(composition);
+                auto track = dynamic_cast<Track*>(item->parent());
                 if (!track)
                     continue;
 
-                if (track->kind() == OTIO_NS::Track::Kind::video)
+                if (track->kind() == Track::Kind::video)
                 {
-                    if (!left_video) left_video = item;
-                    else right_video = item;
+                    if (!left_video)
+                        left_video = item;
+                    else
+                        right_video = item;
                 }
-                else if (track->kind() == OTIO_NS::Track::Kind::audio)
+                else if (track->kind() == Track::Kind::audio)
                 {
-                    if (!left_audio) left_audio = item;
-                    else right_audio = item;
+                    if (!left_audio)
+                        left_audio = item;
+                    else
+                        right_audio = item;
                 }
             }
 
-            if (left_video == nullptr || right_video == nullptr)
+            if (!left_video || !right_video)
             {
                 LOG_ERROR(_("Please select two contiguous video clips."));
                 return;
             }
 
-            if (left_audio == nullptr || right_audio == nullptr)
+            if (!left_audio || !right_audio)
             {
                 LOG_ERROR(_("Please select two contiguous audio clips."));
                 return;
@@ -2552,121 +2003,112 @@ namespace mrv
             _addTransition(left_audio, right_audio);
         }
 
-        const auto& time = getTime(player);
+        const auto time = getTime(player);
         updateTimeline(timeline, ui);
         toOtioFile(timeline, ui);
 
 #ifdef MRV2_NETWORK
-         tcp->pushMessage("Edit/Selected/Add Transition", time);
+        tcp->pushMessage("Edit/Selected/Add Transition", time);
 #endif
 
         set_edit_mode_cb(EditMode::kFull, ui);
     }
 
+    namespace
+    {
+        //! Restore the timeline and annotations stored in an undo or redo
+        //! buffer.
+        bool restoreFromBuffer(
+            const UndoRedo& buffer, TimelinePlayer* player, ViewerUI* ui)
+        {
+            const auto otioTimeline = createTimelineFromString(buffer.json);
+            if (!otioTimeline)
+                return false;
+
+            OTIO_NS::SerializableObject::Retainer<Timeline> timeline(
+                otioTimeline);
+
+            player->setAllAnnotations(buffer.annotations);
+            updateTimeline(timeline, ui);
+
+            toOtioFile(timeline, ui);
+
+            panel::redrawThumbnails();
+            return true;
+        }
+    } // anonymous namespace
+
     void edit_undo_cb(Fl_Menu_* m, ViewerUI* ui)
     {
-        switch(Fl::callback_reason())
-        {
-        case FL_REASON_GOT_FOCUS:
-            ui->uiStatusBar->message(_("Undo Last Edit Operation."));
-            return;
-        case FL_REASON_LOST_FOCUS:
-            ui->uiStatusBar->message("");
-            return;
-        default:
-            break;
-        }
-        auto player = ui->uiView->getTimelinePlayer();
-        if (!player)
+        if (handleFocusEvent(ui, _("Undo Last Edit Operation.")))
             return;
 
-        if (undoBuffer.empty())
+        auto player = ui->uiView->getTimelinePlayer();
+        if (!player || undoBuffer.empty())
             return;
 
 #ifdef MRV2_NETWORK
         tcp->pushMessage("Edit/Undo", 0);
 #endif
 
-        auto buffer = undoBuffer.back();
+        const auto buffer = undoBuffer.back();
         undoBuffer.pop_back();
         if (undoBuffer.empty())
+        {
             ui->uiUndoEdit->deactivate();
+            ui->uiUndoEdit->bind_image(MRV2_LOAD_SVG(Undo_deactive));
+        }
 
-        if (!switchToEDL(buffer.fileName, ui))
+        if (!switchToEDL(buffer.fileName))
             return;
 
         // We must get player again, as we might have changed clips.
         player = ui->uiView->getTimelinePlayer();
-        edit_store_redo(player, ui);
-
-        const auto otioTimeline = createTimelineFromString(buffer.json);
-        if (!otioTimeline)
+        if (!player)
             return;
 
-        OTIO_NS::SerializableObject::Retainer<OTIO_NS::Timeline> timeline(
-            otioTimeline);
+        edit_store_redo(player, ui);
 
-
-        player->setAllAnnotations(buffer.annotations);
-        updateTimeline(timeline, ui);
-
-        toOtioFile(timeline, ui);
-
-        panel::redrawThumbnails();
+        restoreFromBuffer(buffer, player, ui);
     }
 
     void edit_redo_cb(Fl_Menu_* m, ViewerUI* ui)
     {
-        switch(Fl::callback_reason())
-        {
-        case FL_REASON_GOT_FOCUS:
-            ui->uiStatusBar->message(_("Redo Last Edit Operation."));
-            return;
-        case FL_REASON_LOST_FOCUS:
-            ui->uiStatusBar->message("");
-            return;
-        default:
-            break;
-        }
-        auto player = ui->uiView->getTimelinePlayer();
-        if (!player)
+        if (handleFocusEvent(ui, _("Redo Last Edit Operation.")))
             return;
 
-        if (redoBuffer.empty())
+        auto player = ui->uiView->getTimelinePlayer();
+        if (!player || redoBuffer.empty())
             return;
 
 #ifdef MRV2_NETWORK
         tcp->pushMessage("Edit/Redo", 0);
 #endif
 
-        auto buffer = redoBuffer.back();
+        const auto buffer = redoBuffer.back();
         redoBuffer.pop_back();
         if (redoBuffer.empty())
+        {
             ui->uiRedoEdit->deactivate();
+            ui->uiRedoEdit->bind_image(MRV2_LOAD_SVG(Redo_deactive));
+        }
 
-        if (!switchToEDL(buffer.fileName, ui))
+        if (!switchToEDL(buffer.fileName))
             return;
 
         // We must get player again, as we might have changed clips.
         player = ui->uiView->getTimelinePlayer();
-        edit_store_undo(player, ui);
-
-        auto stack = player->getTimeline()->tracks();
-        const bool refreshCache = hasEmptyTracks(stack);
-
-        const auto otioTimeline = createTimelineFromString(buffer.json);
-        if (!otioTimeline)
+        if (!player)
             return;
 
-        OTIO_NS::SerializableObject::Retainer<OTIO_NS::Timeline> timeline(
-            otioTimeline);
+        edit_store_undo(player, ui);
 
-        player->setAllAnnotations(buffer.annotations);
-        updateTimeline(timeline, ui);
+        auto currentTimeline = player->getTimeline();
+        const bool refreshCache =
+            currentTimeline && hasEmptyTracks(currentTimeline->tracks());
 
-        toOtioFile(timeline, ui);
-
-        panel::redrawThumbnails();
+        if (!restoreFromBuffer(buffer, player, ui))
+            return;
 
         if (refreshCache)
             refresh_file_cache_cb(nullptr, ui);
@@ -2676,20 +2118,17 @@ namespace mrv
         const OTIO_NS::TimeRange& range, const OTIO_NS::RationalTime& insertTime,
         const bool previous, ViewerUI* ui)
     {
-        using namespace draw;
-
         auto view = ui->uiView;
         auto player = view->getTimelinePlayer();
         if (!player)
             return;
 
         // First, deep copy the annotations.
-        const auto& originalAnnotations = player->getAllAnnotations();
-        auto annotations = deepCopyAnnotations(originalAnnotations);
+        auto annotations = deepCopyAnnotations(player->getAllAnnotations());
 
         // Then, adjust the annotations within the range and store the
         // annotations that are out of range and should be skipped.
-        std::set<std::shared_ptr<draw::Annotation>> skipAnnotations;
+        std::set<std::shared_ptr<draw::Annotation> > skipAnnotations;
         const auto& startTime = range.start_time();
         const auto& rangeDuration = range.duration();
         for (auto& annotation : annotations)
@@ -2701,7 +2140,9 @@ namespace mrv
             {
                 if (annotation->time <= range.start_time() ||
                     annotation->time >= insertTime)
+                {
                     skipAnnotations.insert(annotation);
+                }
                 else if (range.contains(annotation->time))
                 {
                     const auto offset = annotation->time - startTime;
@@ -2709,47 +2150,29 @@ namespace mrv
                     skipAnnotations.insert(annotation);
                 }
             }
-            else
+            else if (range.contains(annotation->time))
             {
-                if (range.contains(annotation->time))
-                {
-                    const auto offset = annotation->time - startTime;
-                    annotation->time = insertTime + offset;
-                    skipAnnotations.insert(annotation);
-                }
+                const auto offset = annotation->time - startTime;
+                annotation->time = insertTime + offset;
+                skipAnnotations.insert(annotation);
             }
         }
 
         // Finally, shift the other annotations.
-        if (previous)
+        const auto endTime = range.end_time_exclusive();
+        for (auto& annotation : annotations)
         {
-            for (auto& annotation : annotations)
+            if (annotation->allFrames || skipAnnotations.count(annotation))
+                continue;
+
+            if (previous)
             {
-                if (annotation->allFrames)
-                    continue;
-
-                if (skipAnnotations.find(annotation) != skipAnnotations.end())
-                    continue;
-
                 annotation->time -= rangeDuration;
             }
-        }
-        else
-        {
-            auto endTime = range.end_time_exclusive();
-            for (auto& annotation : annotations)
+            else if (
+                annotation->time >= insertTime && annotation->time < endTime)
             {
-                if (annotation->allFrames)
-                    continue;
-
-                if (skipAnnotations.find(annotation) != skipAnnotations.end())
-                    continue;
-
-                if (annotation->time >= insertTime &&
-                    annotation->time < endTime)
-                {
-                    annotation->time += range.duration();
-                }
+                annotation->time += rangeDuration;
             }
         }
 
@@ -2767,17 +2190,9 @@ namespace mrv
         OTIO_NS::SerializableObject::Retainer<OTIO_NS::Timeline> otioTimeline =
             new OTIO_NS::Timeline("EDL");
 
-        auto videoTrack =
-            new OTIO_NS::Track("Video", std::nullopt, OTIO_NS::Track::Kind::video);
-
-        OTIO_NS::ErrorStatus errorStatus;
         auto stack = new OTIO_NS::Stack;
-        stack->append_child(videoTrack, &errorStatus);
-        if (is_error(errorStatus))
-        {
-            LOG_DEBUG("stack->append_child(videoTrack) failed with:");
-            LOG_ERROR(errorStatus.full_description);
-        }
+        appendChild(
+            stack, new Track("Video", std::nullopt, Track::Kind::video));
 
         otioTimeline->set_tracks(stack);
 
@@ -2785,8 +2200,7 @@ namespace mrv
     }
 
     void create_new_timeline_cb(
-        ViewerUI* ui,
-        const std::optional<OTIO_NS::RationalTime> startTimeOpt)
+        ViewerUI* ui, const std::optional<OTIO_NS::RationalTime> startTimeOpt)
     {
         const std::string file = otioFilename(ui);
 
@@ -2794,37 +2208,38 @@ namespace mrv
         auto timeline = createEmptyTimeline(ui);
         timeline->set_global_start_time(startTimeOpt);
         timeline->to_json_file(file, &errorStatus);
-        if (OTIO_NS::is_error(errorStatus))
+
+        const bool failed = OTIO_NS::is_error(errorStatus);
+        if (!failed)
+            App::app->open(file);
+
+#ifdef MRV2_NETWORK
+        tcp->unlock();
+#endif
+
+        if (failed)
         {
             /* xgettext:c++-format */
             std::string error =
                 string::Format(_("Could not save .otio file: {0}"))
                     .arg(errorStatus.full_description);
-#ifdef MRV2_NETWORK
-            tcp->unlock();
-#endif
             throw std::runtime_error(error);
         }
-        App::app->open(file);
-
-#ifdef MRV2_NETWORK
-        tcp->unlock();
-#endif
     }
 
     void save_timeline_to_disk(
         OTIO_NS::Timeline* timeline, const std::string& otioFile,
         bool makeRelativePaths)
     {
-        const auto otioTimeline = duplicateTimeline(timeline);
-        if (!otioTimeline)
+        OTIO_NS::SerializableObject::Retainer<OTIO_NS::Timeline> out(
+            duplicateTimeline(timeline));
+        if (!out)
             return;
 
-        OTIO_NS::SerializableObject::Retainer<OTIO_NS::Timeline> out(otioTimeline);
         makePathsAbsolute(out, App::ui);
-        auto stack = out->tracks();
         if (makeRelativePaths)
-            makePathsRelative(stack, otioFile);
+            makePathsRelative(out->tracks(), otioFile);
+
         OTIO_NS::ErrorStatus errorStatus;
         out->to_json_file(otioFile, &errorStatus);
         if (OTIO_NS::is_error(errorStatus))
@@ -2843,7 +2258,6 @@ namespace mrv
 
     void save_timeline_to_disk(const std::string& otioFile)
     {
-
         ViewerUI* ui = App::ui;
         auto player = ui->uiView->getTimelinePlayer();
         if (!player)
@@ -2854,14 +2268,12 @@ namespace mrv
         if (!Aitem)
             return;
 
-        file::Path path = Aitem->path;
-        bool makeRelativePaths = false;
-        if (file::isTemporaryEDL(path))
-        {
-            makeRelativePaths = true;
-        }
+        const bool makeRelativePaths = file::isTemporaryEDL(Aitem->path);
 
         auto timeline = player->getTimeline();
+        if (!timeline)
+            return;
+
         if (timeline->duration().value() <= 0.0)
         {
             LOG_ERROR(_("Empty EDL file.  Not saving."));
@@ -2873,18 +2285,9 @@ namespace mrv
 
     void save_timeline_to_disk_cb(Fl_Menu_* m, ViewerUI* ui)
     {
-        switch(Fl::callback_reason())
-        {
-        case FL_REASON_GOT_FOCUS:
-            ui->uiStatusBar->message(_("Save the current timeline as an "
-                                          ".otio file."));
+        if (handleFocusEvent(
+                ui, _("Save the current timeline as an .otio file.")))
             return;
-        case FL_REASON_LOST_FOCUS:
-            ui->uiStatusBar->message("");
-            return;
-        default:
-            break;
-        }
 
 #ifndef __EMSCRIPTEN__
         auto otioFile = save_otio(nullptr);
@@ -2896,329 +2299,168 @@ namespace mrv
     }
 
     void add_clip_to_new_timeline_cb(
-        const int index,
-        const std::optional<OTIO_NS::RationalTime> startTime, ViewerUI* ui)
+        const int index, const std::optional<OTIO_NS::RationalTime> startTime,
+        ViewerUI* ui)
     {
         create_new_timeline_cb(ui, startTime);
         add_clip_to_timeline_cb(index, ui);
         panel::redrawThumbnails();
     }
 
+    namespace
+    {
+        //! Append a gap to a track, so it is at least as long as startTime.
+        void padTrack(Track* track, const RationalTime& startTime)
+        {
+            const auto duration = startTime - track->duration();
+            if (duration.value() <= 0.0)
+                return;
+
+            const TimeRange gapRange(RationalTime(0.0, duration.rate()), duration);
+            appendChild(track, new Gap(gapRange));
+        }
+
+        //! Return the i-th track of a kind of the timeline, adding a new
+        //! track if the timeline does not have that many.
+        Track* getOrAddTrack(
+            OTIO_NS::Timeline* timeline, const std::string& kind, size_t i)
+        {
+            const bool isVideo = kind == Track::Kind::video;
+            auto tracks =
+                isVideo ? timeline->video_tracks() : timeline->audio_tracks();
+            if (i < tracks.size())
+                return tracks[i];
+
+            auto track = new Track(isVideo ? "Video" : "Audio", std::nullopt, kind);
+            appendChild(timeline->tracks(), track);
+            return track;
+        }
+
+        //! Append to a track a copy of the items of a source track that are
+        //! inside the in / out range.
+        //!
+        //! The use of toVideoMediaTime instead of toAudioMediaTime is not a
+        //! typo, it also is used for the audio tracks.
+        void appendItemsInRange(
+            Track* track, const Track* sourceTrack, const TimeRange& inOutRange,
+            const TimeRange& timeRange, const RationalTime& globalStartTime)
+        {
+            double rate = std::max(
+                track->duration().rate(), sourceTrack->duration().rate());
+
+            for (const auto& child : sourceTrack->children())
+            {
+                // Transitions are not copied.
+                auto srcItem = dynamic_cast<Item*>(child.value);
+                if (!srcItem)
+                    continue;
+
+                const auto itemTrackRange =
+                    srcItem->trimmed_range_in_parent().value();
+                const auto itemRange = srcItem->trimmed_range();
+                rate = std::max(rate, itemRange.duration().rate());
+
+                const TimeRange inOut(
+                    inOutRange.start_time().rescaled_to(rate),
+                    inOutRange.duration().rescaled_to(rate));
+                const TimeRange globalRange(
+                    itemTrackRange.start_time().rescaled_to(rate) +
+                        globalStartTime.rescaled_to(rate),
+                    itemTrackRange.duration().rescaled_to(rate));
+
+                if (!inOut.intersects(globalRange))
+                    continue;
+
+                auto item = dynamic_cast<Item*>(child->clone());
+                if (!item)
+                    continue;
+
+                // Set local clip start and duration.
+                auto startTime = itemRange.start_time().rescaled_to(rate);
+                auto duration = itemRange.duration().rescaled_to(rate);
+
+                // If user changed the in point, adjust start time.
+                if (inOut.start_time() > timeRange.start_time().rescaled_to(rate))
+                {
+                    // Calculate the in / out points in clip space.
+                    startTime = timeline::toVideoMediaTime(
+                        inOut.start_time(), globalRange, itemRange, rate);
+                    auto endTime = timeline::toVideoMediaTime(
+                        inOut.end_time_exclusive(), globalRange, itemRange,
+                        rate);
+
+                    // Clamp the in / out points to item range
+                    if (startTime < itemRange.start_time())
+                        startTime = itemRange.start_time();
+                    if (endTime > itemRange.end_time_exclusive())
+                        endTime = itemRange.end_time_exclusive();
+                    duration = endTime - startTime;
+                }
+
+                // If user changed the out point, adjust duration.
+                if (inOut.duration() < duration)
+                    duration = inOut.duration();
+
+                item->set_source_range(TimeRange(startTime, duration));
+                appendChild(track, item);
+            }
+        }
+    } // anonymous namespace
+
     void addTimelineToEDL(
         OTIO_NS::Timeline* destTimeline, const OTIO_NS::Timeline* sourceTimeline,
         const TimeRange& inOutRange, const TimeRange& timeRange)
     {
-        OTIO_NS::ErrorStatus errorStatus;
         auto globalStartTime =
             RationalTime(0.0, sourceTimeline->duration().rate());
-        auto startTimeOpt = sourceTimeline->global_start_time();
+        const auto startTimeOpt = sourceTimeline->global_start_time();
         if (startTimeOpt.has_value())
             globalStartTime = startTimeOpt.value();
 
-        const auto& sourceVideoTracks = sourceTimeline->video_tracks();
-        const auto& sourceAudioTracks = sourceTimeline->audio_tracks();
+        const auto sourceVideoTracks = sourceTimeline->video_tracks();
+        const auto sourceAudioTracks = sourceTimeline->audio_tracks();
 
-        auto destStack = destTimeline->tracks();
-
-        auto destVideoTracks = destTimeline->video_tracks();
+        // The new clips start after the longest of the video tracks.
         auto destStartTime = time::invalidTime;
-        for (size_t i = 0; i < destVideoTracks.size(); ++i)
+        for (auto track : destTimeline->video_tracks())
         {
-            auto track = destVideoTracks[i];
             if (!track)
                 continue; // should never happen
-            auto duration = track->trimmed_range().duration();
+            const auto duration = track->trimmed_range().duration();
             if (duration > destStartTime)
                 destStartTime = duration;
         }
 
         if (destStartTime.strictly_equal(time::invalidTime))
-        {
             destStartTime = RationalTime(0.0, 24.0);
-        }
 
-        // Then, append video tracks
+        // Append video tracks.  If a track is shorter than the start time,
+        // a gap fills the difference.
         for (size_t i = 0; i < sourceVideoTracks.size(); ++i)
         {
-            auto destTracks = destTimeline->video_tracks();
-            OTIO_NS::Track* track;
-            if (i >= destTracks.size())
-            {
-                // Append a new video track
-                track = new OTIO_NS::Track(
-                    "Video", std::nullopt, OTIO_NS::Track::Kind::video);
-                destStack->append_child(track, &errorStatus);
-                if (is_error(errorStatus))
-                {
-                    LOG_DEBUG("destStack->append_child(track) failed with:");
-                    LOG_ERROR(errorStatus.full_description);
-                }
-            }
-            else
-            {
-                track = destTracks[i];
-            }
-
-            // If track duration is smaller than start time (ie. usually smaller
-            // than all video tracks), add a gap filling the difference.
-            auto destTrackDuration = track->duration();
-            auto duration = destStartTime - destTrackDuration;
-            if (duration.value() > 0.0)
-            {
-                auto gapRange =
-                    TimeRange(RationalTime(0.0, duration.rate()), duration);
-                auto gap = new OTIO_NS::Gap(gapRange);
-                track->append_child(gap, &errorStatus);
-                if (is_error(errorStatus))
-                {
-                    LOG_DEBUG("track->append_child(gap) failed with:");
-                    LOG_ERROR(errorStatus.full_description);
-                }
-            }
-
-            // Now, append all video children.
-            const auto& children = sourceVideoTracks[i]->children();
-            double videoRate = track->duration().rate();
-            if (sourceVideoTracks[i]->duration().rate() > videoRate)
-                videoRate = sourceVideoTracks[i]->duration().rate();
-            for (const auto& child : children)
-            {
-                auto clone = child->clone();
-                auto item = dynamic_cast<Item*>(clone);
-                if (item)
-                {
-                    auto srcItem = OTIO_NS::dynamic_retainer_cast<Item>(child);
-                    auto itemTrackRange =
-                        srcItem->trimmed_range_in_parent().value();
-                    auto itemRange = srcItem->trimmed_range();
-                    if (itemRange.duration().rate() > videoRate)
-                        videoRate = itemRange.duration().rate();
-                    itemTrackRange = TimeRange(
-                        itemTrackRange.start_time().rescaled_to(videoRate),
-                        itemTrackRange.duration().rescaled_to(videoRate));
-                    auto videoInOutRange = TimeRange(
-                        inOutRange.start_time().rescaled_to(videoRate),
-                        inOutRange.duration().rescaled_to(videoRate));
-                    auto videoGlobalRange = TimeRange(
-                        itemTrackRange.start_time().rescaled_to(videoRate) +
-                            globalStartTime.rescaled_to(videoRate),
-                        itemTrackRange.duration().rescaled_to(videoRate));
-
-                    if (videoInOutRange.intersects(videoGlobalRange))
-                    {
-                        // Set local clip start and duration.
-                        auto startTime =
-                            itemRange.start_time().rescaled_to(videoRate);
-                        auto duration =
-                            itemRange.duration().rescaled_to(videoRate);
-
-                        // If user changed the in point, adjust start time.
-                        if (videoInOutRange.start_time() >
-                            timeRange.start_time().rescaled_to(videoRate))
-                        {
-                            startTime = timeline::toVideoMediaTime(
-                                videoInOutRange.start_time(), videoGlobalRange,
-                                itemRange, videoRate);
-                            auto endTime = timeline::toVideoMediaTime(
-                                videoInOutRange.end_time_exclusive(),
-                                videoGlobalRange, itemRange, videoRate);
-
-                            // Clamp the in / out points to item range
-                            if (startTime < itemRange.start_time())
-                                startTime = itemRange.start_time();
-                            if (endTime > itemRange.end_time_exclusive())
-                                endTime = itemRange.end_time_exclusive();
-                            duration = endTime - startTime;
-                        }
-
-                        // If user changed the out point, adjust duration.
-                        if (videoInOutRange.duration() < duration)
-                        {
-                            duration = videoInOutRange.duration();
-                        }
-                        const TimeRange clipRange(startTime, duration);
-                        item->set_source_range(clipRange);
-                        track->append_child(item, &errorStatus);
-                        if (is_error(errorStatus))
-                        {
-                            LOG_DEBUG("track->append_child(item) failed with:");
-                            LOG_ERROR(errorStatus.full_description);
-                        }
-                    }
-                }
-                else
-                {
-                    // auto transition = dynamic_cast<Transition*>(clone);
-                    // if (transition)
-                    // {
-                    //     track->append_child(transition);
-                    //     if (is_error(errorStatus))
-                    //     {
-                    //         LOG_DEBUG("track->append_child(transition) failed
-                    //         with:"); LOG_ERROR(errorStatus.full_description);
-                    //     }
-                    // }
-                    // else
-                    // {
-                    //     LOG_ERROR("Unknown child " << child->name());
-                    // }
-                }
-            }
+            auto track = getOrAddTrack(destTimeline, Track::Kind::video, i);
+            padTrack(track, destStartTime);
+            appendItemsInRange(
+                track, sourceVideoTracks[i], inOutRange, timeRange,
+                globalStartTime);
         }
 
-        // Finally, append audio tracks
-        if (sourceAudioTracks.size() == 0)
+        // Append audio tracks.
+        if (sourceAudioTracks.empty())
         {
-            auto destTracks = destTimeline->audio_tracks();
-            for (size_t i = 0; i < destTracks.size(); ++i)
-            {
-                OTIO_NS::Track* track = destTracks[i];
-                // If track duration is smaller than start time
-                // (ie. usually smaller than video), add a gap filling the
-                // difference.
-                auto destTrackDuration = track->duration();
-                auto duration = destStartTime - destTrackDuration;
-                if (duration.value() > 0.0)
-                {
-                    auto gapRange =
-                        TimeRange(RationalTime(0.0, duration.rate()), duration);
-                    auto gap = new OTIO_NS::Gap(gapRange);
-                    track->append_child(gap, &errorStatus);
-                    if (is_error(errorStatus))
-                    {
-                        LOG_DEBUG("track->append_child(gap) failed with:");
-                        LOG_ERROR(errorStatus.full_description);
-                    }
-                }
-            }
+            // Audio tracks are usually shorter than video ones, so fill them.
+            for (auto track : destTimeline->audio_tracks())
+                padTrack(track, destStartTime);
+            return;
         }
 
         for (size_t i = 0; i < sourceAudioTracks.size(); ++i)
         {
-            auto destTracks = destTimeline->audio_tracks();
-            OTIO_NS::Track* track;
-            if (i >= destTracks.size())
-            {
-                // Append a new audio track
-                track = new OTIO_NS::Track(
-                    "Audio", std::nullopt, OTIO_NS::Track::Kind::audio);
-                destStack->append_child(track);
-                if (is_error(errorStatus))
-                {
-                    LOG_DEBUG("destStack->append_child(track) failed with:");
-                    LOG_ERROR(errorStatus.full_description);
-                }
-            }
-            else
-            {
-                track = destTracks[i];
-            }
-
-            // If track duration is smaller than start time (ie. usually smaller
-            // than video), add a gap filling the difference.
-            auto destTrackDuration = track->duration();
-            auto duration = destStartTime - destTrackDuration;
-            if (duration.value() > 0.0)
-            {
-                auto gapRange =
-                    TimeRange(RationalTime(0.0, duration.rate()), duration);
-                auto gap = new OTIO_NS::Gap(gapRange);
-                track->append_child(gap, &errorStatus);
-                if (is_error(errorStatus))
-                {
-                    LOG_DEBUG("track->append_child(gap) failed with:");
-                    LOG_ERROR(errorStatus.full_description);
-                }
-            }
-
-            // Now, append all audio children.
-            const auto& children = sourceAudioTracks[i]->children();
-            double sampleRate = track->duration().rate();
-            if (sourceAudioTracks[i]->duration().rate() > sampleRate)
-                sampleRate = sourceAudioTracks[i]->duration().rate();
-            for (const auto& child : children)
-            {
-                auto clone = child->clone();
-                auto item = dynamic_cast<Item*>(clone);
-                if (item)
-                {
-                    auto srcItem = OTIO_NS::dynamic_retainer_cast<Item>(child);
-                    auto itemTrackRange =
-                        srcItem->trimmed_range_in_parent().value();
-                    auto itemRange = srcItem->trimmed_range();
-                    if (itemRange.duration().rate() > sampleRate)
-                        sampleRate = itemRange.duration().rate();
-                    auto audioInOutRange = TimeRange(
-                        inOutRange.start_time().rescaled_to(sampleRate),
-                        inOutRange.duration().rescaled_to(sampleRate));
-                    auto audioGlobalRange = TimeRange(
-                        itemTrackRange.start_time().rescaled_to(sampleRate) +
-                            globalStartTime.rescaled_to(sampleRate),
-                        itemTrackRange.duration().rescaled_to(sampleRate));
-
-                    if (audioInOutRange.intersects(audioGlobalRange))
-                    {
-                        // Set local clip start and duration.
-                        auto startTime =
-                            itemRange.start_time().rescaled_to(sampleRate);
-                        auto duration =
-                            itemRange.duration().rescaled_to(sampleRate);
-
-                        // If user changed the in point, adjust start time.
-                        if (audioInOutRange.start_time() >
-                            timeRange.start_time().rescaled_to(sampleRate))
-                        {
-                            // Calculate the in / out points in clip space.
-                            // The use of toVideoMediaTime instead of
-                            // toAudioMediaTime is not a typo.
-                            startTime = timeline::toVideoMediaTime(
-                                audioInOutRange.start_time(), audioGlobalRange,
-                                itemRange, sampleRate);
-                            auto endTime = timeline::toVideoMediaTime(
-                                audioInOutRange.end_time_exclusive(),
-                                audioGlobalRange, itemRange, sampleRate);
-
-                            // Clamp the in / out points to item range
-                            if (startTime < itemRange.start_time())
-                                startTime = itemRange.start_time();
-                            if (endTime > itemRange.end_time_exclusive())
-                                endTime = itemRange.end_time_exclusive();
-                            duration = endTime - startTime;
-                        }
-
-                        // If user changed the out point, adjust duration.
-                        if (audioInOutRange.duration() < duration)
-                        {
-                            duration = audioInOutRange.duration();
-                        }
-                        const TimeRange clipRange(startTime, duration);
-                        item->set_source_range(clipRange);
-                        track->append_child(item, &errorStatus);
-                        if (is_error(errorStatus))
-                        {
-                            LOG_DEBUG("track->append_child(item) failed with:");
-                            LOG_ERROR(errorStatus.full_description);
-                        }
-                    }
-                }
-                else
-                {
-                    // auto transition = dynamic_cast<Transition*>(clone);
-                    // if (transition)
-                    // {
-                    //     track->append_child(transition, &errorStatus);
-                    //     if (is_error(errorStatus))
-                    //     {
-                    //         LOG_DEBUG("track->append_child(transition) failed
-                    //         with:"); LOG_ERROR(errorStatus.full_description);
-                    //     }
-                    // }
-                    // selse
-                    // {
-                    //     LOG_ERROR("Unknown child " << child->name());
-                    // }
-                }
-            }
+            auto track = getOrAddTrack(destTimeline, Track::Kind::audio, i);
+            padTrack(track, destStartTime);
+            appendItemsInRange(
+                track, sourceAudioTracks[i], inOutRange, timeRange,
+                globalStartTime);
         }
     }
 
@@ -3265,12 +2507,10 @@ namespace mrv
 
         // Make a copy of the timeline, so we don't modify the original in
         // place.
-        const auto otioTimeline = duplicateTimeline(timeline);
-        if (!otioTimeline)
-            return;
-
         OTIO_NS::SerializableObject::Retainer<OTIO_NS::Timeline> sourceTimeline(
-            otioTimeline);
+            duplicateTimeline(timeline));
+        if (!sourceTimeline)
+            return;
 
         makePathsAbsolute(sourceTimeline, ui);
 
@@ -3289,18 +2529,15 @@ namespace mrv
         if (!destTimeline)
             return;
 
-        auto time = getTime(player);
-
-        if (!verifySourceItem(index, ui))
+        if (!verifySourceItem(index))
             return;
 
         auto model = App::app->filesModel();
 
         const auto sourceItems = model->observeFiles()->get();
-
         auto sourceItem = sourceItems[index];
 
-        auto destIndex = model->observeAIndex()->get();
+        const auto destIndex = model->observeAIndex()->get();
         auto destItem = model->observeA()->get();
         if (!destItem)
         {
@@ -3312,36 +2549,14 @@ namespace mrv
         // clip.
         if (!file::isTemporaryEDL(destItem->path))
         {
-            // 1. Get the index of the currently displayed clip (the 'A' item)
-            auto aIndex = App::app->filesModel()->observeAIndex()->get();
+            // 1. Create a new timeline containing the currently displayed
+            //    clip (the 'A' item).
+            add_clip_to_new_timeline_cb(
+                destIndex, destTimeline->global_start_time(), ui);
 
-            auto timeline = player->getTimeline();
-            auto startTimeOpt = timeline->global_start_time();
-
-            // 2. Create a new timeline containing the currently displayed clip
-            add_clip_to_new_timeline_cb(aIndex, startTimeOpt, ui);
-
-            // 3. Append the dragged clip to this newly created timeline
+            // 2. Append the dragged clip to this newly created timeline
             add_clip_to_timeline_cb(index, ui);
             return;
-        }
-
-        file::Path path = sourceItem->path;
-        file::Path audioPath =
-            sourceItem->audioPath.isEmpty() ? path : sourceItem->audioPath;
-
-        if (!path.isAbsolute())
-        {
-            char currentDir[4096];
-            if (fl_getcwd(currentDir, 4096) == nullptr)
-            {
-                LOG_ERROR(_("Could not get current path."));
-                return;
-            }
-
-            std::string fullpath = currentDir;
-            fullpath += '/' + path.get();
-            path = file::Path(fullpath);
         }
 
 #ifdef MRV2_NETWORK
@@ -3351,27 +2566,19 @@ namespace mrv
 
         try
         {
-
             edit_store_undo(player, ui);
 
             const auto timelineDuration = destTimeline->duration();
-            auto stack = destTimeline->tracks();
-            auto tracks = stack->children();
 
-            double videoRate = 0.F;
-            for (int i = 0; i < tracks.size(); ++i)
+            double videoRate = 0.0;
+            for (auto track : getTrackList(destTimeline->tracks()))
             {
-                auto track = OTIO_NS::dynamic_retainer_cast<Track>(tracks[i]);
-                if (!track)
-                    continue;
-                if (track->kind() == OTIO_NS::Track::Kind::video)
-                {
-                    if (track->trimmed_range().duration().rate() > videoRate)
-                        videoRate = track->trimmed_range().duration().rate();
-                }
+                if (track->kind() == Track::Kind::video)
+                    videoRate = std::max(
+                        videoRate, track->trimmed_range().duration().rate());
             }
-            if (videoRate == 0.F)
-                videoRate = 24.F;
+            if (videoRate == 0.0)
+                videoRate = 24.0;
 
             auto annotations = addAnnotations(
                 timelineDuration.rescaled_to(videoRate),
@@ -3383,11 +2590,16 @@ namespace mrv
             //
             // Sanity check on video and sample rate.
             //
-            videoRate = 0.F;
-            double sampleRate = 0.F;
+            videoRate = 0.0;
+            double sampleRate = 0.0;
             OTIO_NS::TimeRange timeRange;
             sanitizeVideoAndAudioRates(
                 destTimeline, timeRange, videoRate, sampleRate);
+
+            // The player might have changed when switching clips.
+            player = ui->uiView->getTimelinePlayer();
+            if (player)
+                player->setAllAnnotations(annotations);
 
             updateTimeline(destTimeline, ui);
             toOtioFile(destTimeline, ui);
@@ -3403,8 +2615,9 @@ namespace mrv
         refresh_media_cb(nullptr, ui);
 
         player = ui->uiView->getTimelinePlayer();
-        auto timeline = player->getTimeline();
-        updateTimeline(timeline, ui);
+        if (!player)
+            return;
+        updateTimeline(player->getTimeline(), ui);
     }
 
     //! Associated items (like the audio of a video clip) are sent along with
@@ -3416,7 +2629,7 @@ namespace mrv
         std::vector<tl::timeline::MoveData> out;
         for (const auto& move : moves)
         {
-            const auto i = std::find_if(
+            const bool found = std::any_of(
                 out.begin(), out.end(),
                 [&move](const tl::timeline::MoveData& other)
                 {
@@ -3424,7 +2637,7 @@ namespace mrv
                            other.fromTrack == move.fromTrack &&
                            other.fromOtioIndex == move.fromOtioIndex;
                 });
-            if (i == out.end())
+            if (!found)
                 out.push_back(move);
         }
         return out;
@@ -3434,6 +2647,8 @@ namespace mrv
         const std::vector<tl::timeline::MoveData>& allMoves, ViewerUI* ui)
     {
         const auto moves = removeDuplicateMoves(allMoves);
+        if (moves.empty())
+            return;
 
         auto player = ui->uiView->getTimelinePlayer();
         if (!player)
@@ -3455,57 +2670,46 @@ namespace mrv
             return;
         }
 
-        if (moves.empty())
-            return;
-
         // Perform the actual move in the new player (if it was an .otioz file)
         auto innerPlayer = player->player();
         if (moves[0].type == tl::timeline::MoveType::Clip)
         {
-            auto timeline = innerPlayer->getTimeline();
-            auto otioTimeline = timeline::move(timeline->getTimeline().value,
-                                               moves);
+            auto innerTimeline = innerPlayer->getTimeline();
+            auto otioTimeline =
+                timeline::move(innerTimeline->getTimeline().value, moves);
             innerPlayer->getTimeline()->setTimeline(otioTimeline);
         }
 
-        const auto stack = timeline->tracks();
-        const auto tracks = stack->children();
+        const auto tracks = timeline->tracks()->children();
 
-        // Annotations are only shifted once per distinct move, no matter how
+        // AnnotationList are only shifted once per distinct move, no matter how
         // many (associated) video items travel together.
-        std::vector<std::pair<OTIO_NS::TimeRange, OTIO_NS::RationalTime> >
-            shiftedAnnotations;
+        std::vector<std::pair<TimeRange, RationalTime> > shiftedAnnotations;
 
         for (const auto& move : moves)
         {
             if (move.type == tl::timeline::MoveType::Transition)
             {
-                if (auto track = OTIO_NS::dynamic_retainer_cast<OTIO_NS::Track>(
-                        tracks[move.fromTrack]))
+                auto transition = dynamic_cast<Transition*>(
+                    childAt(trackAt(tracks, move.fromTrack), move.fromOtioIndex));
+                if (!transition)
                 {
-                    auto child = track->children()[move.fromOtioIndex];
-                    auto transition = OTIO_NS::dynamic_retainer_cast<OTIO_NS::Transition>(child);
-                    if (!transition)
-                    {
-                        LOG_ERROR("Invalid otio transition index");
-                        continue;
-                    }
-                    if (move.in_offset.value() < 1.F || move.out_offset.value() < 1.F)
-                    {
-                        std::cerr << "ORIG in_offset=" << transition->in_offset()
-                                  << std::endl;
-                        std::cerr << "ORIG out_offset=" << transition->out_offset()
-                                  << std::endl;
-                        std::cerr << "NEW  in_offset=" << move.in_offset
-                                  << std::endl;
-                        std::cerr << "NEW  out_offset=" << move.out_offset
-                                  << std::endl;
-                        LOG_ERROR("Move offsets are invalid - Ignoring");
-                        continue;
-                    }
-                    transition->set_in_offset(move.in_offset);
-                    transition->set_out_offset(move.out_offset);
+                    LOG_ERROR("Invalid otio transition index");
+                    continue;
                 }
+                if (move.in_offset.value() < 1.0 || move.out_offset.value() < 1.0)
+                {
+                    LOG_DEBUG(
+                        "ORIG in_offset=" << transition->in_offset()
+                                          << " out_offset="
+                                          << transition->out_offset()
+                                          << " NEW in_offset=" << move.in_offset
+                                          << " out_offset=" << move.out_offset);
+                    LOG_ERROR("Move offsets are invalid - Ignoring");
+                    continue;
+                }
+                transition->set_in_offset(move.in_offset);
+                transition->set_out_offset(move.out_offset);
                 continue;
             }
 
@@ -3522,99 +2726,78 @@ namespace mrv
                 continue;
             }
 
-            if (auto track = OTIO_NS::dynamic_retainer_cast<OTIO_NS::Track>(
-                    tracks[move.fromTrack]))
-            {
-                if (track->kind() != OTIO_NS::Track::Kind::video)
-                    continue;
-            }
+            auto fromTrack = trackAt(tracks, move.fromTrack);
+            if (!fromTrack || fromTrack->kind() != Track::Kind::video)
+                continue;
 
             int toIndex = move.toOtioIndex;
             if (move.fromTrack == move.toTrack && move.fromIndex < move.toIndex)
-            {
                 --toIndex;
+
+            auto fromChild = childAt(fromTrack, move.fromOtioIndex);
+            if (!fromChild)
+            {
+                LOG_ERROR("Invalid FROM otio index");
+                continue;
+            }
+            auto fromItem = dynamic_cast<Item*>(fromChild);
+            if (!fromItem)
+            {
+                LOG_ERROR(
+                    "From track=" << move.fromTrack << " item=" << move.fromIndex
+                                  << " otio=" << move.fromOtioIndex
+                                  << " name=" << fromChild->name()
+                                  << " not an item ");
+                continue;
             }
 
-            if (auto track = OTIO_NS::dynamic_retainer_cast<OTIO_NS::Track>(
-                    tracks[move.fromTrack]))
+            auto toTrack = trackAt(tracks, move.toTrack);
+            if (!toTrack)
+                continue;
+
+            auto toChild = childAt(toTrack, toIndex);
+            if (!toChild)
             {
-                if (move.fromOtioIndex < 0 ||
-                    move.fromOtioIndex >= track->children().size())
-                {
-                    LOG_ERROR("Invalid FROM otio index");
-                    continue;
-                }
-                auto child = track->children()[move.fromOtioIndex];
-                auto item = OTIO_NS::dynamic_retainer_cast<OTIO_NS::Item>(child);
-                if (!item)
-                {
-                    LOG_ERROR(
-                        "From track="
-                        << move.fromTrack << " item=" << move.fromIndex
-                        << " otio=" << move.fromOtioIndex
-                        << " name=" << child->name() << " not an item ");
-                    continue;
-                }
+                LOG_ERROR("Invalid TO otio index");
+                continue;
+            }
+            auto toItem = dynamic_cast<Item*>(toChild);
+            if (!toItem)
+            {
+                LOG_ERROR(
+                    "To track=" << move.toTrack << " item=" << toIndex
+                                << " otio=" << move.toOtioIndex
+                                << " name=" << toChild->name() << " not an item");
+                continue;
+            }
 
-                auto rate = track->trimmed_range().duration().rate();
+            const auto rate = fromTrack->trimmed_range().duration().rate();
 
-                auto oldRange = item->trimmed_range_in_parent().value();
+            auto oldRange = fromItem->trimmed_range_in_parent().value();
+            oldRange = TimeRange(
+                oldRange.start_time().rescaled_to(rate),
+                oldRange.duration().rescaled_to(rate));
 
-                oldRange = OTIO_NS::TimeRange(
-                    oldRange.start_time().rescaled_to(rate),
-                    oldRange.duration().rescaled_to(rate));
+            const auto insertRange = toItem->trimmed_range_in_parent().value();
 
-                if (auto track = OTIO_NS::dynamic_retainer_cast<OTIO_NS::Track>(
-                        tracks[move.toTrack]))
-                {
-                    if (toIndex < 0 || toIndex >= track->children().size())
-                    {
-                        LOG_ERROR("Invalid TO otio index");
-                        continue;
-                    }
-                    auto child = track->children()[toIndex];
-                    auto item = OTIO_NS::dynamic_retainer_cast<OTIO_NS::Item>(child);
-                    if (!item)
-                    {
-                        LOG_ERROR(
-                            "To track=" << move.toTrack << " item=" << toIndex
-                                        << " otio=" << move.toOtioIndex
-                                        << " name=" << child->name()
-                                        << " not an item");
-                        continue;
-                    }
+            // toIndex is an otio index, so compare it with the otio index of
+            // the item being moved.
+            const bool previous = toIndex > move.fromOtioIndex;
+            const RationalTime insertTime =
+                (previous ? insertRange.end_time_exclusive()
+                          : insertRange.start_time())
+                    .rescaled_to(rate);
 
-                    auto insertRange = item->trimmed_range_in_parent().value();
-
-                    OTIO_NS::RationalTime insertTime;
-                    // toIndex is an otio index, so compare it with the
-                    // otio index of the item being moved.
-                    bool previous = toIndex > move.fromOtioIndex;
-                    if (previous)
-                    {
-                        insertTime = insertRange.end_time_exclusive();
-                    }
-                    else
-                    {
-                        insertTime = insertRange.start_time();
-                    }
-
-                    insertTime = insertTime.rescaled_to(rate);
-
-                    //
-                    // Shift annotations
-                    //
-                    const auto shifted =
-                        std::make_pair(oldRange, insertTime);
-                    if (std::find(
-                            shiftedAnnotations.begin(),
-                            shiftedAnnotations.end(),
-                            shifted) == shiftedAnnotations.end())
-                    {
-                        shiftedAnnotations.push_back(shifted);
-                        shiftAnnotations(oldRange, insertTime, previous, ui);
-                    }
-                }
+            //
+            // Shift annotations
+            //
+            const auto shifted = std::make_pair(oldRange, insertTime);
+            if (std::find(
+                    shiftedAnnotations.begin(), shiftedAnnotations.end(),
+                    shifted) == shiftedAnnotations.end())
+            {
+                shiftedAnnotations.push_back(shifted);
+                shiftAnnotations(oldRange, insertTime, previous, ui);
             }
         }
 
@@ -3624,26 +2807,18 @@ namespace mrv
         // removing a transition changes the otio indexes of the rest of the
         // children (and several moved items can live on the same track).
         OTIO_NS::ErrorStatus errorStatus;
-        std::vector<OTIO_NS::Transition*> transitionsToRemove;
+        std::vector<Transition*> transitionsToRemove;
         auto collectTransitions = [&](int trackIndex, int otioIndex)
         {
-            if (trackIndex < 0 || trackIndex >= tracks.size())
-                return;
-            auto track = OTIO_NS::dynamic_retainer_cast<OTIO_NS::Track>(
-                tracks[trackIndex]);
-            if (!track)
-                return;
-            if (otioIndex < 0 || otioIndex >= track->children().size())
-                return;
-            auto item = OTIO_NS::dynamic_retainer_cast<OTIO_NS::Item>(
-                track->children()[otioIndex]);
+            auto track = trackAt(tracks, trackIndex);
+            auto item = dynamic_cast<Item*>(childAt(track, otioIndex));
             if (!item)
                 return;
 
             const auto neighbors = track->neighbors_of(item, &errorStatus);
             for (auto neighbor : {neighbors.first.value, neighbors.second.value})
             {
-                auto transition = dynamic_cast<OTIO_NS::Transition*>(neighbor);
+                auto transition = dynamic_cast<Transition*>(neighbor);
                 if (transition &&
                     std::find(
                         transitionsToRemove.begin(), transitionsToRemove.end(),
@@ -3678,8 +2853,7 @@ namespace mrv
 
     bool replaceClipPath(tl::file::Path clipPath, ViewerUI* ui)
     {
-        auto view = ui->uiView;
-        auto player = view->getTimelinePlayer();
+        auto player = ui->uiView->getTimelinePlayer();
         if (!player)
             return false;
 
@@ -3690,32 +2864,11 @@ namespace mrv
             return false;
         }
 
-        const auto& time = getTime(player);
-        auto compositions = getTracks(player);
+        const auto time = getTime(player);
 
-        OTIO_NS::ErrorStatus errorStatus;
-        OTIO_NS::Clip* clip = nullptr;
-        int clipIndex = -1;
-        for (auto composition : compositions)
-        {
-            auto track = dynamic_cast<OTIO_NS::Track*>(composition);
-            if (!track)
-                continue;
-
-            // Find first video track
-            if (track->kind() != OTIO_NS::Track::Kind::video)
-                continue;
-
-            clip = OTIO_NS::dynamic_retainer_cast<Clip>(
-                track->child_at_time(time, &errorStatus));
-            if (!clip)
-                continue;
-
-            clipIndex = track->index_of_child(clip);
-            break;
-        }
-
-        if (clipIndex < 0 || !clip)
+        auto clip = dynamic_cast<Clip*>(
+            findFirstVideoItem(getTracks(timeline), time, true));
+        if (!clip)
             return false;
 
         auto media = clip->media_reference();
@@ -3723,7 +2876,8 @@ namespace mrv
         {
             ref->set_target_url(clipPath.get());
         }
-        else if (auto ref = dynamic_cast<OTIO_NS::ImageSequenceReference*>(media))
+        else if (
+            auto ref = dynamic_cast<OTIO_NS::ImageSequenceReference*>(media))
         {
             ref->set_target_url_base(clipPath.getDirectory());
             ref->set_name_prefix(clipPath.getBaseName());
@@ -3748,8 +2902,7 @@ namespace mrv
         std::vector<std::string>& tracks, std::vector<bool>& tracksActive,
         ViewerUI* ui)
     {
-        auto view = ui->uiView;
-        auto player = view->getTimelinePlayer();
+        auto player = ui->uiView->getTimelinePlayer();
         if (!player)
             return false;
 
@@ -3760,14 +2913,10 @@ namespace mrv
             return false;
         }
 
-        auto compositions = getTracks(player);
-
-        OTIO_NS::ErrorStatus errorStatus;
-        OTIO_NS::Clip* clip = nullptr;
         unsigned trackIndex = 0;
-        for (auto composition : compositions)
+        for (auto composition : getTracks(timeline))
         {
-            auto track = dynamic_cast<OTIO_NS::Track*>(composition);
+            auto track = dynamic_cast<Track*>(composition);
             if (!track)
                 continue;
 
@@ -3778,10 +2927,8 @@ namespace mrv
                                          .arg(trackIndex)
                                          .arg(track->name());
 
-            bool active = track->enabled();
-
             tracks.push_back(name);
-            tracksActive.push_back(active);
+            tracksActive.push_back(track->enabled());
         }
 
         return true;
@@ -3789,12 +2936,9 @@ namespace mrv
 
     bool toggleTrack(unsigned trackIndex, ViewerUI* ui)
     {
-        auto view = ui->uiView;
-        auto player = view->getTimelinePlayer();
+        auto player = ui->uiView->getTimelinePlayer();
         if (!player)
             return false;
-
-        const auto& time = getTime(player);
 
         edit_store_undo(player, ui);
 
@@ -3805,26 +2949,20 @@ namespace mrv
             return false;
         }
 
-        auto compositions = getTracks(player);
-
         std::vector<int> audioTracks;
-        audioTracks.reserve(compositions.size());
 
-        int index = 0;
-        for (auto composition : compositions)
+        unsigned index = 0;
+        for (auto composition : getTracks(timeline))
         {
-            auto track = dynamic_cast<OTIO_NS::Track*>(composition);
-            if (track)
+            if (auto track = dynamic_cast<Track*>(composition))
             {
                 bool enabled = track->enabled();
                 if (trackIndex == index)
-                    enabled ^= true;
+                    enabled = !enabled;
                 track->set_enabled(enabled);
 
-                if (track->kind () == OTIO_NS::Track::Kind::audio)
-                {
+                if (track->kind() == Track::Kind::audio)
                     audioTracks.push_back(enabled);
-                }
             }
             ++index;
         }
@@ -3844,8 +2982,78 @@ namespace mrv
     /// \@todo: REFACTOR THIS PLEASE
     EditMode editMode = EditMode::kTimeline;
     EditMode previousEditMode = EditMode::kTimeline;
-    int      editModeH = 32;
+    int editModeH = 32;
     const int kMinEditModeH = 32;
+
+    namespace
+    {
+        // \@bug:
+        // This mess is to work around macOS issues.  Unhiding TimelineGroup
+        // should be enough to also unhide the timeline, but it seemed not
+        // to work on macOS.
+        void updateTimelineVisibility(ViewerUI* ui)
+        {
+            if (!ui->uiMain->visible())
+                return;
+
+            if (ui->uiBottomBar->visible())
+            {
+                if (!ui->uiTimelineGroup->visible())
+                    ui->uiTimelineGroup->show();
+                if (!ui->uiTimeline->visible())
+                    ui->uiTimeline->show();
+            }
+            else
+            {
+                if (ui->uiTimeline->visible())
+                    ui->uiTimeline->hide();
+                if (ui->uiTimelineGroup->visible())
+                    ui->uiTimelineGroup->hide();
+            }
+        }
+
+        // \@note: We do a resize instead of a move_intersection as:
+        //         it is faster and we must avoid collapsing the timeline group
+        //         to 0 when going into presentation mode (we internally keep
+        //         it as kMinEditModeH.
+        void applyEditLayout(ViewerUI* ui, int viewGroupH, int newY, int H)
+        {
+            auto viewGroup = ui->uiViewGroup;
+            auto timelineGroup = ui->uiTimelineGroup;
+
+            viewGroup->resize(
+                viewGroup->x(), viewGroup->y(), viewGroup->w(), viewGroupH);
+            timelineGroup->resize(
+                timelineGroup->x(), newY, timelineGroup->w(), H);
+
+            viewGroup->layout();
+
+            ui->uiTileGroup->init_sizes();
+
+            ui->uiRegion->layout();
+
+            ui->uiView->valid(0);
+            ui->uiView->refresh();
+            if (ui->uiTimeline->shown())
+            {
+                ui->uiTimeline->valid(0);
+                ui->uiTimeline->refresh();
+            }
+            if (ui->uiSecondary && ui->uiSecondary->viewport())
+            {
+                auto view = ui->uiSecondary->viewport();
+                view->valid(0);
+                view->refresh();
+            }
+
+            // This is needed as XWayland and Wayland would leave traces of the
+            // toolbar icons.
+#ifndef __EMSCRIPTEN__
+            if (desktop::XWayland() || desktop::Wayland())
+                timelineGroup->redraw();
+#endif
+        }
+    } // anonymous namespace
 
     void save_edit_mode_state(ViewerUI* ui)
     {
@@ -3869,100 +3077,26 @@ namespace mrv
 
     void resize_edit_viewport_to_fit(ViewerUI* ui)
     {
-        // This is the main tile position.
-        Fl_Tile* tileGroup = ui->uiTileGroup;
-        int tileGroupY = tileGroup->y();
-        int tileGroupH = tileGroup->h();
+        const int tileGroupY = ui->uiTileGroup->y();
+        const int tileGroupH = ui->uiTileGroup->h();
 
-        // This is the timeline group within the tile.
-        Fl_Group* TimelineGroup = ui->uiTimelineGroup;
-        int oldY = TimelineGroup->y();
+        updateTimelineVisibility(ui);
 
-        // This is the main viewport with the action items.
-        Fl_Flex* viewGroup = ui->uiViewGroup;
+        const int H = calculate_edit_viewport_size(ui);
+        const int viewGroupH = tileGroupH - H; // max. viewport with timeline
+        const int newY = tileGroupY + viewGroupH;
 
-        // \@bug:
-        // This mess is to work around macOS issues.  Unhiding TimelineGroup
-        // should be enough to also unhide the timeline, but it seemed not
-        // to work on macOS.
-        if (ui->uiMain->visible())
-        {
-            if (ui->uiBottomBar->visible())
-            {
-                if (!ui->uiTimelineGroup->visible())
-                {
-                    TimelineGroup->show();
-                }
-                if (!ui->uiTimeline->visible())
-                {
-                    ui->uiTimeline->show();
-                }
-            }
-            else
-            {
-                if (ui->uiTimeline->visible())
-                {
-                    ui->uiTimeline->hide();
-                }
-                if (ui->uiTimelineGroup->visible())
-                    TimelineGroup->hide();
-            }
-        }
-
-        int H = calculate_edit_viewport_size(ui);
-        int viewGroupH = tileGroupH - H;  // max. viewport with timeline
-        int newY = tileGroupY + viewGroupH;
-
-        // \@note: We do a resize instead of a move_intersection as:
-        //         it is faster and we must avoid collapsing the timeline group
-        //         to 0 when going into presentation mode (we internally keep
-        //         it as kMinEditModeH.
-        viewGroup->resize(
-            viewGroup->x(), viewGroup->y(), viewGroup->w(), viewGroupH);
-        TimelineGroup->resize(TimelineGroup->x(), newY, TimelineGroup->w(), H);
-
-        viewGroup->layout();
-
-        tileGroup->init_sizes();
-
-        ui->uiRegion->layout();
-
-        ui->uiView->valid(0);
-        ui->uiView->refresh();
-        if (ui->uiTimeline->shown())
-        {
-            ui->uiTimeline->valid(0);
-            ui->uiTimeline->refresh();
-        }
-        if (ui->uiSecondary && ui->uiSecondary->viewport())
-        {
-            auto view = ui->uiSecondary->viewport();
-            view->valid(0);
-            view->refresh();
-        }
-
-#ifndef __EMSCRIPTEN__
-        if (desktop::XWayland() || desktop::Wayland())
-            TimelineGroup->redraw();
-#endif
+        applyEditLayout(ui, viewGroupH, newY, H);
     }
 
     int calculate_edit_viewport_size(ViewerUI* ui)
     {
-        const timelineui::DisplayOptions& displayOptions =
-            ui->uiTimeline->getDisplayOptions();
-
-        // This specifies whether to show Video Only or Video and Audio.
-        const int editView = ui->uiPrefs->EditView->value();
-
         // Timeline's pixels_per_unit would get reset to 1 when timeline was
-        // hidden.
-        // const float pixels_unit = ui->uiTimeline->pixels_per_unit();
+        // hidden, so we use the view's.
         const float pixels_unit = ui->uiView->pixels_per_unit();
 
         // Sanity check... make sure we don't go bigger than the max.
-        const Fl_Tile* tile = ui->uiTileGroup;
-        const int tileH = tile->h();
+        const int tileH = ui->uiTileGroup->h();
 
         int H = kMinEditModeH; // timeline height
         if (editMode == EditMode::kTimeline)
@@ -3982,12 +3116,10 @@ namespace mrv
 
         // Force a resize of the timeline to refresh its sizes calling
         // timelineui::TimelineWidget's _sizeHintEvent recursively.
-        H  = ui->uiTimeline->getGeometry().h();
+        H = ui->uiTimeline->getGeometry().h();
         H /= pixels_unit;
         if (H >= maxTileHeight)
-        {
             H = maxTileHeight;
-        }
         ui->uiTimeline->size(W, H);
 
         H = ui->uiTimeline->getGeometry().h() + 16; // + 16 is needed
@@ -3995,51 +3127,34 @@ namespace mrv
         ui->uiTimeline->size(W, H);
 
         if (H >= maxTileHeight)
-        {
             H = maxTileHeight;
-        }
         return H;
     }
 
     void set_edit_button(EditMode mode, ViewerUI* ui)
     {
-        const int kDragBarHeight = 8;
-
         Fl_Button* b = ui->uiEdit;
 
         bool active = (mode == EditMode::kFull || mode == EditMode::kSaved);
 
         if (active)
         {
-            int savedH = calculate_edit_viewport_size(ui);
-            int H = ui->uiTimelineGroup->h();
+            // The returned size is not needed here, but calculating it also
+            // resizes the timeline widget.
+            calculate_edit_viewport_size(ui);
+            const int H = ui->uiTimelineGroup->h();
             if (H <= kMinEditModeH || !ui->uiTimelineGroup->visible())
                 active = false;
         }
 
         b->value(active);
-        if (active)
-        {
-            b->labelcolor(fl_rgb_color(255, 255, 255));
-        }
-        else
-        {
-            b->labelcolor(FL_FOREGROUND_COLOR);
-        }
+        b->labelcolor(active ? fl_rgb_color(255, 255, 255) : FL_FOREGROUND_COLOR);
         b->redraw();
 
-        if (active)
+        if (active && ui->uiTimeline->isEditable())
         {
-            if (ui->uiTimeline->isEditable())
-            {
-                ui->uiEditGroup->show();
-                ui->uiActionGroup->hide();
-            }
-            else
-            {
-                ui->uiEditGroup->hide();
-                ui->uiActionGroup->show();
-            }
+            ui->uiEditGroup->show();
+            ui->uiActionGroup->hide();
         }
         else
         {
@@ -4051,26 +3166,20 @@ namespace mrv
     void set_edit_mode_cb(EditMode mode, ViewerUI* ui)
     {
         // Store previous editmode
-        previousEditMode = editMode;
-        if (editMode == previousEditMode && editMode == EditMode::kNone)
-            previousEditMode = EditMode::kTimeline;
+        previousEditMode =
+            (editMode == EditMode::kNone) ? EditMode::kTimeline : editMode;
 
         // This is the main tile position.
-        Fl_Tile* tileGroup = ui->uiTileGroup;
-        int tileGroupY = tileGroup->y();
-        int tileGroupH = tileGroup->h();
+        const int tileGroupY = ui->uiTileGroup->y();
+        const int tileGroupH = ui->uiTileGroup->h();
 
         // This is the timeline group within the tile.
-        Fl_Group* TimelineGroup = ui->uiTimelineGroup;
-        int oldY = TimelineGroup->y();
+        const int oldY = ui->uiTimelineGroup->y();
         int newY = oldY;
 
-        // This is the main viewport with the action items.
-        Fl_Flex* viewGroup = ui->uiViewGroup;
-
         // Set some defaults
-        int H = kMinEditModeH;            // min. timeline height
-        int viewGroupH = tileGroupH - H;  // max. viewport with timeline
+        int H = kMinEditModeH;           // min. timeline height
+        int viewGroupH = tileGroupH - H; // max. viewport with timeline
 
         auto player = ui->uiView->getTimelinePlayer();
         if (mode == EditMode::kFull && player)
@@ -4113,89 +3222,27 @@ namespace mrv
             ui->uiBottomBar->show();
         }
 
+        updateTimelineVisibility(ui);
 
-        // \@bug:
-        // This mess is to work around macOS issues.  Unhiding TimelineGroup
-        // should be enough to also unhide the timeline, but it seemed not
-        // to work on macOS.
-        if (ui->uiMain->visible())
-        {
-            if (ui->uiBottomBar->visible())
-            {
-                if (!ui->uiTimelineGroup->visible())
-                {
-                    TimelineGroup->show();
-                }
-                if (!ui->uiTimeline->visible())
-                {
-                    ui->uiTimeline->show();
-                }
-            }
-            else
-            {
-                if (ui->uiTimeline->visible())
-                {
-                    ui->uiTimeline->hide();
-                }
-                if (ui->uiTimelineGroup->visible())
-                    TimelineGroup->hide();
-            }
-        }
-
-        // \@note: We do a resize instead of a move_intersection as:
-        //         it is faster and we must avoid collapsing the timeline group
-        //         to 0 when going into presentation mode (we internally keep
-        //         it as kMinEditModeH.
-        viewGroup->resize(
-            viewGroup->x(), viewGroup->y(), viewGroup->w(), viewGroupH);
-        TimelineGroup->resize(TimelineGroup->x(), newY, TimelineGroup->w(), H);
-
-        viewGroup->layout();
-
-        tileGroup->init_sizes();
-
-        ui->uiRegion->layout();
-
-        ui->uiView->valid(0);
-        ui->uiView->refresh();
-        if (ui->uiTimeline->shown())
-        {
-            ui->uiTimeline->valid(0);
-            ui->uiTimeline->refresh();
-        }
-        if (ui->uiSecondary && ui->uiSecondary->viewport())
-        {
-            auto view = ui->uiSecondary->viewport();
-            view->valid(0);
-            view->refresh();
-        }
-
-        // This is needed as XWayland and Wayland would leave traces of the
-        // toolbar icons.
-
-#ifndef __EMSCRIPTEN__
-        if (desktop::XWayland() || desktop::Wayland())
-            TimelineGroup->redraw();
-#endif
+        applyEditLayout(ui, viewGroupH, newY, H);
 
         // Change the edit button status
         set_edit_button(editMode, ui);
 
         // EditMode::kNone is used when we go to presentation mode.
+#ifdef MRV2_NETWORK
         if (mode != EditMode::kNone)
         {
-#ifdef MRV2_NETWORK
             Message msg;
             msg["command"] = "Editing";
             msg["value"] = mode;
             msg["height"] = H / ui->uiView->pixels_per_unit();
             tcp->pushMessage(msg);
-#endif
         }
+#endif
 
-        bool active = (editMode == EditMode::kFull ||
-                       editMode == EditMode::kSaved);
-
+        const bool active =
+            (editMode == EditMode::kFull || editMode == EditMode::kSaved);
         if (active && !feature_needs_edit_or_later())
         {
             ui->uiEditGroup->hide();
@@ -4205,51 +3252,36 @@ namespace mrv
 
     // New: explicit base directory, used by remote-download expansion.
     const std::vector<file::Path> getOtioTimelinePaths(
-        const OTIO_NS::SerializableObject::Retainer<OTIO_NS::Timeline>& otioTimeline,
+        const OTIO_NS::SerializableObject::Retainer<OTIO_NS::Timeline>&
+            otioTimeline,
         const std::string& directory)
     {
         std::vector<file::Path> out;
         file::PathOptions options;
-        for (const auto& i : otioTimeline.value->tracks()->children())
-        {
-            if (auto otioTrack = dynamic_cast<const OTIO_NS::Track*>(i.value))
+        forEachClip(
+            otioTimeline.value->tracks(), true,
+            [&](Track* track, Clip* clip)
             {
-                if (OTIO_NS::Track::Kind::audio == otioTrack->kind())
+                auto media = clip->media_reference();
+                const bool isAudio = track->kind() == Track::Kind::audio;
+
+                // Audio tracks only use external references.
+                if (dynamic_cast<OTIO_NS::ExternalReference*>(media) ||
+                    (!isAudio &&
+                     dynamic_cast<OTIO_NS::ImageSequenceReference*>(media)))
                 {
-                    for (const auto& child : otioTrack->children())
-                    {
-                        auto clip = OTIO_NS::dynamic_retainer_cast<OTIO_NS::Clip>(child);
-                        if (!clip) continue;
-                        auto media = clip->media_reference();
-                        if (auto ref = dynamic_cast<OTIO_NS::ExternalReference*>(media))
-                            out.push_back(timeline::getPath(media, directory, options));
-                    }
+                    out.push_back(timeline::getPath(media, directory, options));
                 }
-                else if (OTIO_NS::Track::Kind::video == otioTrack->kind())
-                {
-                    for (const auto& child : otioTrack->children())
-                    {
-                        auto clip = OTIO_NS::dynamic_retainer_cast<OTIO_NS::Clip>(child);
-                        if (!clip) continue;
-                        auto media = clip->media_reference();
-                        if (dynamic_cast<OTIO_NS::ExternalReference*>(media) ||
-                            dynamic_cast<OTIO_NS::ImageSequenceReference*>(media))
-                            out.push_back(timeline::getPath(media, directory, options));
-                    }
-                }
-            }
-        }
+            });
         return out;
     }
 
     // Old call sites (opening a local .otio) keep working unchanged:
     const std::vector<file::Path> getOtioTimelinePaths(
-        const OTIO_NS::SerializableObject::Retainer<OTIO_NS::Timeline>& otioTimeline)
+        const OTIO_NS::SerializableObject::Retainer<OTIO_NS::Timeline>&
+            otioTimeline)
     {
-        char currentDir[4096];
-        if (fl_getcwd(currentDir, 4096) == nullptr)
-            LOG_ERROR(_("Could not get current path."));
-        return getOtioTimelinePaths(otioTimeline, std::string(currentDir) + '/');
+        return getOtioTimelinePaths(otioTimeline, currentDirectory() + '/');
     }
 
 } // namespace mrv

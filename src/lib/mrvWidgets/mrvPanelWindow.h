@@ -14,9 +14,9 @@
 
 namespace mrv
 {
-   /** 
+   /**
     * Class used to hold a panel when the panel is in window mode.
-    * 
+    *
     */
     class PanelWindow : public Fl_Double_Window
     {
@@ -50,12 +50,14 @@ namespace mrv
                     const bool parented_to_main = true);
 
         void update_resize();
-        
+
         virtual ~PanelWindow();
 
         int handle(int event) override;
         void resize(int X, int Y, int W, int H) override;
-        
+        void hide() override;
+        void show() override;
+
         //! Methods for hiding/showing *all* the floating windows
         static void show_all();
         static void hide_all();

@@ -443,8 +443,14 @@ namespace mrv
         return 1;
     }
 
-    int WGPUTextShape::handle_mouse_click(int event, const math::Vector2i& local)
+    int WGPUTextShape::handle_mouse_click(int event,
+                                          const math::Vector2i& localYUp)
     {
+        // Layout is Y-down; the incoming position is Y-up.  Mirror it
+        // around the anchor (pts[0].y), same as draw().
+        const math::Vector2i local(
+            localYUp.x, 2 * static_cast<int>(pts[0].y) - localYUp.y);
+
         file::Path path(fontPath);
         const std::string fontFamily = _getFontFamily(path);
 
@@ -781,6 +787,11 @@ namespace mrv
         const image::Color4f cursorColor(.8F, 0.8F, 0.8F);
         math::Box2i cursorBox(cursor_pos.x, cursor_pos.y, 2, fontSize);
 
+        // Layout above is Y-down (as in the OpenGL widget).  The WebGPU
+        // annotation space is Y-up, so everything is mirrored around the
+        // anchor line y = pts[0].y just before drawing.
+        const int mirrorY = 2 * static_cast<int>(pts[0].y);
+
         if (editing)
         {
             auto boxf = math::Box2f(pts[0].x, pts[0].y + descender - ascender, 70, 0);
@@ -808,6 +819,12 @@ namespace mrv
                                            cursorBox.h()));
             boxf = math::margin(boxf, 8.F);
 
+            // Everything above was laid out Y-down.  The WebGPU
+            // annotation space is Y-up, so mirror the box around the
+            // anchor (pts[0].y).  The cross then sits at the top-left.
+            boxf = math::Box2f(boxf.min.x, mirrorY - boxf.max.y,
+                               boxf.w(), boxf.h());
+
             auto roundedBox = createRoundedRect(boxf, 5 * mult);
 
             //
@@ -830,17 +847,32 @@ namespace mrv
             int line_size = 2 * mult / 3;
             if (line_size < 2) line_size = 2;
 
-            math::Vector2i start(boxf.min.x, boxf.min.y);
-            math::Vector2i end(boxf.min.x + cross_size,
-                               boxf.min.y + cross_size);
+            // The top of the box is max.y in Y-up space.
+            auto crossY = [&](int dy) { return int(boxf.max.y) - dy; };
+
+            math::Vector2i start(boxf.min.x, crossY(0));
+            math::Vector2i end(boxf.min.x + cross_size, crossY(cross_size));
             lines->drawLine(render, start, end, crossColor, line_size);
 
-            start = math::Vector2i(boxf.min.x + cross_size, boxf.min.y);
-            end = math::Vector2i(boxf.min.x, boxf.min.y + cross_size);
+            start = math::Vector2i(boxf.min.x + cross_size, crossY(0));
+            end = math::Vector2i(boxf.min.x, crossY(cross_size));
             lines->drawLine(render, start, end, crossColor, line_size);
 
             box = math::Box2i(boxf.x(), boxf.y(), boxf.w(), boxf.h());
         }
+
+        //
+        // Mirror glyph quads and cursor to Y-up.  Texture coordinates are
+        // untouched, so the glyphs end up upright.
+        //
+        for (auto& textInfo : textInfos)
+        {
+            for (auto& v : textInfo.mesh.v)
+                v.y = mirrorY - v.y;
+        }
+        cursorBox = math::Box2i(cursorBox.min.x,
+                                mirrorY - (cursorBox.min.y + fontSize),
+                                cursorBox.w(), cursorBox.h());
 
         //
         // Draw all text with color

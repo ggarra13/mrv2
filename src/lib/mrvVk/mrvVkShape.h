@@ -42,6 +42,11 @@ namespace mrv
         virtual void draw(
             const std::shared_ptr<timeline_vlk::Render>&,
             const std::shared_ptr<vulkan::Lines> lines) = 0;
+
+        //! Bounding box of the points, grown by half the pen size, in raster
+        //! space.
+        //! Returns false if the shape has no points.
+        virtual bool getBBox(math::Vector2f& min, math::Vector2f& max) const = 0;
     };
 
     class VKCircleShape : public VKShape
@@ -49,15 +54,26 @@ namespace mrv
     public:
         VKCircleShape() :
             VKShape(),
-            radius(1.0) {};
+            radius(1.0),
+            radiusY(1.0) {};
         virtual ~VKCircleShape() {};
+
+        TL_DRAW_CLONE(VKCircleShape);
 
         virtual void draw(
             const std::shared_ptr<timeline_vlk::Render>&,
             const std::shared_ptr<vulkan::Lines> lines) override;
 
+        virtual
+        bool getBBox(math::Vector2f& min, math::Vector2f& max) const override;
+
         math::Vector2f center;
-        double radius;
+        double radius;  //!< Horizontal radius (x semi-axis).
+        double radiusY; //!< Vertical radius (y semi-axis).
+
+        //! Corner where the drag started (not serialized, only used while
+        //! drawing so the shape fits the box dragged by the user).
+        math::Vector2f start;
     };
 
     void to_json(nlohmann::json& json, const VKCircleShape& value);
@@ -66,6 +82,8 @@ namespace mrv
     class VKFilledCircleShape : public VKCircleShape
     {
     public:
+        TL_DRAW_CLONE(VKFilledCircleShape);
+
         virtual void draw(
             const std::shared_ptr<timeline_vlk::Render>&,
             const std::shared_ptr<vulkan::Lines> lines) override;
@@ -81,9 +99,16 @@ namespace mrv
             draw::PathShape() {};
         virtual ~VKPathShape() {};
 
+        TL_DRAW_CLONE(VKPathShape);
+
         virtual void draw(
             const std::shared_ptr<timeline_vlk::Render>&,
             const std::shared_ptr<vulkan::Lines> lines);
+
+        //! Bounding box of the points, grown by half the pen size, in raster
+        //! space.
+        //! Returns false if the shape has no points.
+        virtual bool getBBox(math::Vector2f& min, math::Vector2f& max) const;
     };
 
     void to_json(nlohmann::json& json, const VKPathShape& value);
@@ -96,6 +121,8 @@ namespace mrv
             VKPathShape() {};
         virtual ~VKPolygonShape() {};
 
+        TL_DRAW_CLONE(VKPolygonShape);
+
         virtual void draw(
             const std::shared_ptr<timeline_vlk::Render>&,
             const std::shared_ptr<vulkan::Lines> lines) override;
@@ -107,6 +134,8 @@ namespace mrv
     class VKFilledPolygonShape : public VKPolygonShape
     {
     public:
+        TL_DRAW_CLONE(VKFilledPolygonShape);
+
         virtual void draw(
             const std::shared_ptr<timeline_vlk::Render>&,
             const std::shared_ptr<vulkan::Lines> lines) override;
@@ -122,6 +151,8 @@ namespace mrv
             VKPathShape() {};
         virtual ~VKArrowShape() {};
 
+        TL_DRAW_CLONE(VKArrowShape);
+
         virtual void draw(
             const std::shared_ptr<timeline_vlk::Render>&,
             const std::shared_ptr<vulkan::Lines> lines) override;
@@ -136,6 +167,9 @@ namespace mrv
         VKRectangleShape() :
             VKPathShape() {};
         virtual ~VKRectangleShape() {};
+
+        TL_DRAW_CLONE(VKRectangleShape);
+
         virtual void draw(
             const std::shared_ptr<timeline_vlk::Render>&,
             const std::shared_ptr<vulkan::Lines> lines) override;
@@ -147,6 +181,8 @@ namespace mrv
     class VKFilledRectangleShape : public VKRectangleShape
     {
     public:
+        TL_DRAW_CLONE(VKFilledRectangleShape);
+
         virtual void draw(
             const std::shared_ptr<timeline_vlk::Render>&,
             const std::shared_ptr<vulkan::Lines> lines) override;
@@ -164,6 +200,8 @@ namespace mrv
             {
             };
         virtual ~VKTextShape() {};
+
+        TL_DRAW_CLONE(VKTextShape);
 
         int accept();
 
@@ -231,6 +269,8 @@ namespace mrv
             VKPathShape() {};
         virtual ~VKLinkShape() {};
 
+        TL_DRAW_CLONE(VKLinkShape);
+
         void open();
         bool edit();
         int handle(int event);
@@ -257,6 +297,8 @@ namespace mrv
         VKErasePathShape() :
             VKPathShape() {};
         virtual ~VKErasePathShape() {};
+
+        TL_DRAW_CLONE(VKErasePathShape);
 
         virtual void draw(
             const std::shared_ptr<timeline_vlk::Render>&,

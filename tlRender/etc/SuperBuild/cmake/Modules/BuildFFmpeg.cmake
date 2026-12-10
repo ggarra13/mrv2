@@ -34,7 +34,7 @@ endif()
 
 if (NOT FFmpeg_FOUND)
     
-    set(FFmpeg_VERSION 9.0.1)
+    set(FFmpeg_VERSION 9.1)  # was 9.0.1
 
     if(NOT EMSCRIPTEN)
         set(FFmpeg_DEPENDENCIES ZLIB ${OpenSSL_DEP})
@@ -83,7 +83,7 @@ if (NOT FFmpeg_FOUND)
             ${FFmpeg_PREFIX}/src/FFmpeg/configure
             ${FFmpeg_PREFIX}/src/FFmpeg/configure.bak
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            ${CMAKE_CURRENT_SOURCE_DIR}/patches/FFmpeg-patch/configure_v9.0.1
+            ${CMAKE_CURRENT_SOURCE_DIR}/patches/FFmpeg-patch/configure_v9.1
             ${FFmpeg_PREFIX}/src/FFmpeg/configure
         )
     endif()
@@ -254,6 +254,7 @@ if (NOT FFmpeg_FOUND)
 		--enable-decoder=vp9
 		--enable-decoder=yuv4
 		--enable-decoder=webp
+		--enable-decoder=webp_anim
 		--enable-decoder=wmalossless
 		--enable-decoder=wmapro
 		--enable-decoder=wmav1
@@ -372,6 +373,7 @@ if (NOT FFmpeg_FOUND)
 		--enable-demuxer=image2
 		--enable-demuxer=image2pipe
 		--enable-demuxer=image_webp_pipe
+		--enable-demuxer=webp_anim
 		--enable-demuxer=yuv4mpegpipe
 
 		--disable-muxers
@@ -530,34 +532,12 @@ if (NOT FFmpeg_FOUND)
 	endif()
 
 	find_package(Git REQUIRED)
-	
-	# The subfile protocol clips a seek to thirty-two bits, so a bundled
-	# movie with its moov atom past 2 GB does not open through it
-	# (FFmpeg-patch/subfile.patch).
-	list(APPEND FFmpeg_PATCH
-	    COMMAND ${CMAKE_COMMAND}
-            -DGIT_EXECUTABLE=${GIT_EXECUTABLE}
-            -DPATCH_SOURCE_DIR=${CMAKE_CURRENT_BINARY_DIR}/../../../deps/FFmpeg/src/FFmpeg
-            -DPATCH_FILE=${CMAKE_CURRENT_SOURCE_DIR}/patches/FFmpeg-patch/subfile.patch
-            -P ${CMAKE_CURRENT_LIST_DIR}/apply_patch.cmake)
 
 	if (TLRENDER_OAPV)
-	    
-	    #
-	    # The APV encoder calls oapvm_create() with the arguments it took before
-	    # OpenAPV 1.0, so it does not compile against a current OpenAPV
-	    # (FFmpeg-patch/liboapv.patch).
 	    list(APPEND FFmpeg_DEPENDENCIES ${OpenAPV_DEP})
 	    list(APPEND FFmpeg_CONFIGURE_ARGS
 		--enable-liboapv
 		--enable-encoder=liboapv)
-	    list(APPEND FFmpeg_PATCH
-		COMMAND ${CMAKE_COMMAND}
-		-DGIT_EXECUTABLE=${GIT_EXECUTABLE}
-		-DPATCH_SOURCE_DIR=${CMAKE_CURRENT_BINARY_DIR}/../../../deps/FFmpeg/src/FFmpeg
-		-DPATCH_FILE=${CMAKE_CURRENT_SOURCE_DIR}/patches/FFmpeg-patch/liboapv.patch
-		-P ${CMAKE_CURRENT_LIST_DIR}/apply_patch.cmake
-	    )
 	endif()
 
 	if(TLRENDER_SVTAV1)
@@ -766,7 +746,7 @@ if (NOT FFmpeg_FOUND)
     #
     message(STATUS "Creating ffmpeg_configure.sh ${CMAKE_CURRENT_BINARY_DIR}/")
 
-    set(FFmpeg_CONFIGURE_CONTENTS "#!/usr/bin/env bash\nexport PKG_CONFIG_PATH=${INSTALL_PREFIX}/lib/pkgconfig:/usr/local/lib/pkgconfig:\$PKG_CONFIG_PATH\n./configure ${FFmpeg_CONFIGURE_ARGS_TMP}\n")
+    set(FFmpeg_CONFIGURE_CONTENTS "#!/usr/bin/env bash\nexport PKG_CONFIG_PATH=${INSTALL_PREFIX}/lib64/pkgconfig:${INSTALL_PREFIX}/lib/pkgconfig:/usr/local/lib/pkgconfig:\$PKG_CONFIG_PATH\n./configure ${FFmpeg_CONFIGURE_ARGS_TMP}\n")
     file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/ffmpeg_configure.sh
 	${FFmpeg_CONFIGURE_CONTENTS}
     )

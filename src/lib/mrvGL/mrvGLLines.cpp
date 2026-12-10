@@ -37,6 +37,8 @@ namespace mrv
             std::shared_ptr<gl::Shader> hardShader = nullptr;
             std::shared_ptr<gl::VBO> vbo;
             std::shared_ptr<gl::VAO> vao;
+
+            std::optional<image::Color4f> pickColor;
         };
 
         Lines::Lines() :
@@ -45,11 +47,16 @@ namespace mrv
         }
 
         Lines::~Lines() {}
-        
+
+        void Lines::setPickColor(const std::optional<image::Color4f>& c)
+        {
+            _p->pickColor = c;
+        }
+
         void Lines::drawLines(
             const std::shared_ptr<timeline::IRender>& render,
-            const draw::PointList& pts, const image::Color4f& color,
-            const float width, const bool soft,
+            const draw::PointList& pts, const image::Color4f& colorIn,
+            const float width, const bool softIn,
             const draw::Polyline2D::JointStyle jointStyle,
             const draw::Polyline2D::EndCapStyle endStyle,
             const bool catmullRomSpline, const bool allowOverlap)
@@ -74,6 +81,11 @@ namespace mrv
             }
 
             using namespace tl::draw;
+
+            // Picking: flat color, no soft edges (soft shader writes a
+            //                                     falloff alpha).
+            const bool soft = softIn && !p.pickColor;
+            const image::Color4f& color = p.pickColor ? *p.pickColor : colorIn;
 
             Polyline2D path;
             path.setWidth(width);
@@ -184,26 +196,6 @@ namespace mrv
                 CHECK_GL;
                 p.vao->draw(GL_TRIANGLES, 0, p.vbo->getSize());
                 CHECK_GL;
-
-                // #ifndef NDEBUG
-                //             if (!soft)
-                //             {
-                //                 p.wireShader->bind();
-                //                 CHECK_GL;
-                //                 p.wireShader->setUniform("transform.mvp",
-                //                 mvp); CHECK_GL;
-                //                 p.wireShader->setUniform("color",
-                //                 image::Color4f(1, 0, 0, 1)); CHECK_GL;
-                //                 glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
-                //                 CHECK_GL;
-                //                 p.vao->bind();
-                //                 CHECK_GL;
-                //                 p.vao->draw(GL_TRIANGLES, 0,
-                //                 p.vbo->getSize()); CHECK_GL;
-                //                 glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
-                //                 CHECK_GL;
-                //             }
-                // #endif
             }
         }
 
@@ -227,9 +219,27 @@ namespace mrv
         void Lines::drawCircle(
             const std::shared_ptr<timeline::IRender>& render,
             const math::Vector2f& center, const float radius, const float width,
-            const image::Color4f& color, const bool soft)
+            const image::Color4f& colorIn, const bool softIn)
         {
-            const int triangleAmount = 30;
+            drawEllipse(render, center, radius, radius, width, colorIn,
+                        softIn);
+        }
+
+        void Lines::drawEllipse(
+            const std::shared_ptr<timeline::IRender>& render,
+            const math::Vector2f& center, const float radiusX,
+            const float radiusY, const float width,
+            const image::Color4f& colorIn, const bool softIn)
+        {
+            TLRENDER_P();
+
+            const bool soft = softIn && !p.pickColor;
+            const image::Color4f& color = p.pickColor ? *p.pickColor : colorIn;
+
+            // More segments for big shapes so they do not look faceted.
+            const float maxRadius = std::max(radiusX, radiusY);
+            const int triangleAmount =
+                std::clamp(static_cast<int>(maxRadius / 2.F), 30, 200);
             const double twoPi = math::pi * 2.0;
 
             draw::PointList verts;
@@ -237,26 +247,31 @@ namespace mrv
             for (int i = 0; i < triangleAmount; ++i)
             {
                 draw::Point pt(
-                    center.x + (radius * cos(i * twoPi / triangleAmount)),
-                    center.y + (radius * sin(i * twoPi / triangleAmount)));
+                    center.x + (radiusX * cos(i * twoPi / triangleAmount)),
+                    center.y + (radiusY * sin(i * twoPi / triangleAmount)));
                 verts.push_back(pt);
             }
 
             drawLines(
                 render, verts, color, width, soft,
                 draw::Polyline2D::JointStyle::ROUND,
-                draw::Polyline2D::EndCapStyle::JOINT);
+                draw::Polyline2D::EndCapStyle::JOINT,
+                false, false);
         }
 
         void Lines::drawFilledCircle(
             const std::shared_ptr<timeline::IRender>& render,
             const math::Vector2f& center, const float radius,
-            const image::Color4f& color, const unsigned sides)
+            const image::Color4f& colorIn, const unsigned sides)
         {
+            TLRENDER_P();
+
             auto mesh = geom::circleFilled(center, radius, sides);
+
+            const image::Color4f& color = p.pickColor ? *p.pickColor : colorIn;
             render->drawMesh(mesh, math::Vector2i(0, 0), color);
         }
-        
+
         void Lines::drawCursor(
             const std::shared_ptr<timeline::IRender>& render,
             const math::Vector2f& center, const float radius,

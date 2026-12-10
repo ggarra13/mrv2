@@ -51,6 +51,10 @@
 #include "mrvIcons/OutlineRectangle.h"
 #include "mrvIcons/Polygon.h"
 #include "mrvIcons/Rectangle.h"
+#include "mrvIcons/Redo.h"
+#include "mrvIcons/Redo_deactive.h"
+#include "mrvIcons/Undo.h"
+#include "mrvIcons/Undo_deactive.h"
 
 #include "mrvCore/mrvColorSpaces.h"
 #include "mrvCore/mrvHotkey.h"
@@ -192,6 +196,27 @@ namespace mrv
             return _p->videoData;
         }
 
+        namespace
+        {
+            //! Keep the selection pointing at the shape that is live in the
+            //! annotation.
+            void remapSelection(std::shared_ptr<draw::Shape>& selected,
+                                const draw::Annotation::Swap& swap)
+            {
+                if (!selected || !swap.from || selected != swap.from)
+                    return;
+
+                if (swap.to)
+                {
+                    selected = swap.to;
+                }
+                else
+                {
+                    selected.reset();      // the selected shape was removed
+                }
+            }
+        }
+
         void TimelineViewport::undo()
         {
             TLRENDER_P();
@@ -199,7 +224,8 @@ namespace mrv
             if (!p.player)
                 return;
 
-            p.player->undoAnnotation();
+            const auto swap = p.player->undoAnnotation();
+            remapSelection(p.selectedShape, swap);
 
 #ifdef MRV2_NETWORK
             tcp->pushMessage("undo", 0);
@@ -218,7 +244,8 @@ namespace mrv
             if (!p.player)
                 return;
 
-            p.player->redoAnnotation();
+            const auto swap = p.player->redoAnnotation();
+            remapSelection(p.selectedShape, swap);
 
 #ifdef MRV2_NETWORK
             tcp->pushMessage("redo", 0);
@@ -361,6 +388,7 @@ namespace mrv
                 setSelectionArea(area);
             }
 
+            p.selectedShape.reset();
 
             if (p.actionMode == ActionMode::kText && mode != ActionMode::kText)
             {
@@ -379,6 +407,7 @@ namespace mrv
             //! Turn off all buttons
             p.ui->uiScrub->value(0);
             p.ui->uiSelection->value(0);
+            p.ui->uiManipulator->value(0);
             p.ui->uiDraw->value(0);
             p.ui->uiErase->value(0);
             p.ui->uiPolygon->bind_image(MRV2_LOAD_SVG(Polygon));
@@ -403,6 +432,10 @@ namespace mrv
                 p.ui->uiSelection->value(1);
                 p.ui->uiStatus->copy_label(_("Selection"));
                 break;
+            case ActionMode::kManipulator:
+                p.ui->uiManipulator->value(1);
+                p.ui->uiStatus->copy_label(_("Manipulate"));
+                break;
             case ActionMode::kDraw:
                 p.ui->uiDraw->value(1);
                 p.ui->uiStatus->copy_label(_("Draw"));
@@ -412,12 +445,6 @@ namespace mrv
                 p.ui->uiStatus->copy_label(_("Erase"));
                 break;
             case ActionMode::kCircle:
-                if (!mrv::feature_needs_solo_or_later())
-                {
-                    p.actionMode = ActionMode::kScrub;
-                    p.ui->uiScrub->value(1);
-                    return;
-                }
                 p.ui->uiCircle->value(1);
                 p.ui->uiCircle->bind_image(MRV2_LOAD_SVG(OutlineCircle));
                 p.ui->uiStatus->copy_label(_("Circle"));
@@ -434,49 +461,25 @@ namespace mrv
                 p.ui->uiStatus->copy_label(_("Filled Circle"));
                 break;
             case ActionMode::kRectangle:
-                if (!mrv::feature_needs_solo_or_later())
-                {
-                    p.actionMode = ActionMode::kScrub;
-                    p.ui->uiScrub->value(1);
-                    return;
-                }
                 p.ui->uiRectangle->value(1);
                 p.ui->uiRectangle->bind_image(MRV2_LOAD_SVG(OutlineRectangle));
                 p.ui->uiStatus->copy_label(_("Rectangle"));
                 break;
             case ActionMode::kFilledRectangle:
-                if (!mrv::feature_needs_solo_or_later())
-                {
-                    p.actionMode = ActionMode::kScrub;
-                    p.ui->uiScrub->value(1);
-                    return;
-                }
                 p.ui->uiRectangle->value(1);
                 p.ui->uiRectangle->bind_image(MRV2_LOAD_SVG(FilledRectangle));
                 p.ui->uiStatus->copy_label(_("Filled Rectangle"));
                 break;
             case ActionMode::kArrow:
-                if (!mrv::feature_needs_solo_or_later())
-                {
-                    p.actionMode = ActionMode::kScrub;
-                    p.ui->uiScrub->value(1);
-                    return;
-                }
                 p.ui->uiArrow->value(1);
                 p.ui->uiStatus->copy_label(_("Arrow"));
                 break;
             case ActionMode::kText:
-                if (!mrv::feature_needs_solo_or_later())
-                {
-                    p.actionMode = ActionMode::kScrub;
-                    p.ui->uiScrub->value(1);
-                    return;
-                }
                 p.ui->uiText->value(1);
                 p.ui->uiStatus->copy_label(_("Text"));
                 break;
             case ActionMode::kVoice:
-                if (!mrv::feature_needs_solo_or_later())
+                if (!mrv::feature_needs_pro_or_later())
                 {
                     p.actionMode = ActionMode::kScrub;
                     p.ui->uiScrub->value(1);
@@ -495,12 +498,6 @@ namespace mrv
                 p.ui->uiStatus->copy_label(_("Rotate"));
                 break;
             case ActionMode::kPolygon:
-                if (!mrv::feature_needs_solo_or_later())
-                {
-                    p.actionMode = ActionMode::kScrub;
-                    p.ui->uiScrub->value(1);
-                    return;
-                }
                 p.ui->uiPolygon->value(1);
                 p.ui->uiPolygon->bind_image(MRV2_LOAD_SVG(OutlinePolygon));
                 p.ui->uiStatus->copy_label(_("Polygon"));
@@ -517,7 +514,7 @@ namespace mrv
                 p.ui->uiStatus->copy_label(_("Filled Polygon"));
                 break;
             case ActionMode::kLink:
-                if (!mrv::feature_needs_solo_or_later())
+                if (!mrv::feature_needs_pro_or_later())
                 {
                     p.actionMode = ActionMode::kScrub;
                     p.ui->uiScrub->value(1);
@@ -923,6 +920,7 @@ namespace mrv
             if (p.player->playback() != timeline::Playback::Stop)
                 p.stats.restart(true);
 
+            updateUndoRedoButtons();
             updatePlaybackButtons();
             p.ui->uiMain->fill_menu(p.ui->uiMenuBar);
         }
@@ -1360,11 +1358,15 @@ namespace mrv
         {
             TLRENDER_P();
 
-            if (p.actionMode == ActionMode::kScrub ||
-                p.actionMode == ActionMode::kSelection ||
-                p.actionMode == ActionMode::kRotate ||
-                p.actionMode == ActionMode::kVoice ||
-                p.actionMode == ActionMode::kLink)
+            if (p.actionMode == ActionMode::kManipulator)
+            {
+                set_cursor(FL_CURSOR_ARROW);
+            }
+            else if (p.actionMode == ActionMode::kScrub ||
+                     p.actionMode == ActionMode::kSelection ||
+                     p.actionMode == ActionMode::kRotate ||
+                     p.actionMode == ActionMode::kVoice ||
+                     p.actionMode == ActionMode::kLink)
             {
                 set_cursor(FL_CURSOR_CROSS);
             }
@@ -2107,6 +2109,29 @@ namespace mrv
             PixelToolBarClass* c = _p->ui->uiPixelWindow;
 #endif
             c->uiCoord->value(buf);
+        }
+
+        void TimelineViewport::updateSelectedShape()
+        {
+            TLRENDER_P();
+
+            if (!p.selectedShape)
+                return;
+
+            float pen_size = _getPenSize();
+            p.selectedShape->pen_size = pen_size;
+
+            uint8_t r, g, b;
+            SettingsObject* settings = p.ui->app->settings();
+            uint32_t fltk_color = p.ui->uiPenColor->color();
+
+            Fl::get_color((Fl_Color)fltk_color, r, g, b);
+            float alpha = p.ui->uiPenOpacity->value();
+            const image::Color4f color(
+                r / 255.F, g / 255.F, b / 255.F, alpha);
+
+            p.selectedShape->color = color;
+            redrawWindows();
         }
 
         //! Set the Annotation previous ghost frames.
@@ -3968,14 +3993,26 @@ namespace mrv
             }
 
             if (hasUndo)
+            {
+                p.ui->uiUndoDraw->bind_image(MRV2_LOAD_SVG(Undo));
                 p.ui->uiUndoDraw->activate();
+            }
             else
+            {
+                p.ui->uiUndoDraw->bind_image(MRV2_LOAD_SVG(Undo_deactive));
                 p.ui->uiUndoDraw->deactivate();
+            }
 
             if (hasRedo)
+            {
+                p.ui->uiRedoDraw->bind_image(MRV2_LOAD_SVG(Redo));
                 p.ui->uiRedoDraw->activate();
+            }
             else
+            {
+                p.ui->uiRedoDraw->bind_image(MRV2_LOAD_SVG(Redo_deactive));
                 p.ui->uiRedoDraw->deactivate();
+            }
         }
 
         float TimelineViewport::_getPenSize() const noexcept

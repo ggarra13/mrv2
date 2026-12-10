@@ -50,10 +50,28 @@ namespace mrv
             //! Poll the color picker in timeout.
             void pollPick();
 
+            //! Poll the picking shape in timeout.
+            void pickShapePoll();
+
             //! Return Windows' fontsystem.
             std::shared_ptr<image::FontSystem > getFontSystem();
 
         protected:
+            struct PendingPick
+            {
+                std::vector<TimelineViewport::PickResult> hits;
+                int x0, y0, rw, rh, cx, cy;
+            };
+            std::optional<PendingPick> pendingPick;
+
+            //! mx, my in FLTK event coordinates. Returns empty result if
+            //! nothing hit.
+            PickResult _pickShape(
+                int mx, int my, const math::Matrix4x4f& mvp,
+                const OTIO_NS::RationalTime& time,
+                const std::vector<std::shared_ptr<draw::Annotation>>& annotations,
+                int radius) override;
+
             void prepare_annotation_pipeline();
             void prepare_pipeline();
             void prepare_shaders();
@@ -123,6 +141,7 @@ namespace mrv
                            const math::Vector2i&, const image::Color4f&) const;
 
             void _drawAreaSelection() const noexcept;
+            void _drawShapeSelection() noexcept;
             void _drawSafeAreas() const noexcept;
             void _drawSafeAreas(
                 const float percentX, const float percentY,

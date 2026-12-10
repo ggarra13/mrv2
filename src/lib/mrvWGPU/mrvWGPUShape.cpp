@@ -166,6 +166,27 @@ namespace
 
 namespace mrv
 {
+    bool WGPUPathShape::getBBox(math::Vector2f& min, math::Vector2f& max) const
+    {
+        if (pts.empty())
+            return false;
+
+        min = math::Vector2f(pts[0].x, pts[0].y);
+        max = min;
+        for (const auto& pt : pts)
+        {
+            min.x = std::min<float>(min.x, pt.x);
+            min.y = std::min<float>(min.y, pt.y);
+            max.x = std::max<float>(max.x, pt.x);
+            max.y = std::max<float>(max.y, pt.y);
+        }
+
+        // Strokes extend the pen size beyond the points.
+        const float pad = pen_size;
+        min.x -= pad; min.y -= pad;
+        max.x += pad; max.y += pad;
+        return true;
+    }
 
     void WGPUPathShape::draw(
         const std::shared_ptr<timeline_wgpu::Render>& render,
@@ -269,11 +290,22 @@ namespace mrv
                          pos, color, enableBlending);
     }
 
+    bool WGPUCircleShape::getBBox(math::Vector2f& min,
+                                  math::Vector2f& max) const
+    {
+        min = math::Vector2f(center.x - radius - pen_size,
+                             center.y - radiusY - pen_size);
+        max = math::Vector2f(center.x + radius + pen_size,
+                             center.y + radiusY + pen_size);
+        return true;
+    }
+
     void WGPUCircleShape::draw(
         const std::shared_ptr<timeline_wgpu::Render>& render,
         const std::shared_ptr<webgpu::Lines>& lines)
     {
-        lines->drawCircle(render, center, radius, pen_size, color, soft);
+        lines->drawEllipse(
+            render, center, radius, radiusY, pen_size, color, soft);
     }
 
     void WGPURectangleShape::draw(
@@ -585,6 +617,7 @@ namespace mrv
         json["type"] = "Circle";
         json["center"] = value.center;
         json["radius"] = value.radius;
+        json["radiusY"] = value.radiusY;
     }
 
     void from_json(const nlohmann::json& json, WGPUCircleShape& value)
@@ -592,6 +625,11 @@ namespace mrv
         from_json(json, static_cast<draw::Shape&>(value));
         json.at("center").get_to(value.center);
         json.at("radius").get_to(value.radius);
+        // Files saved before ellipses existed only have "radius".
+        if (json.contains("radiusY"))
+            json.at("radiusY").get_to(value.radiusY);
+        else
+            value.radiusY = value.radius;
     }
 
     void to_json(nlohmann::json& json, const WGPUFilledCircleShape& value)

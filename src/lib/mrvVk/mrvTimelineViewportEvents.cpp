@@ -164,10 +164,23 @@ namespace mrv
                 if (!shape)
                     return 0;
 
-                shape->pts[1].x = pnt.x;
-                shape->pts[2].x = pnt.x;
-                shape->pts[2].y = pnt.y;
-                shape->pts[3].y = pnt.y;
+                float x = pnt.x;
+                float y = pnt.y;
+
+                if (Fl::event_alt())
+                {
+                    const float dx = x - shape->pts[0].x;
+                    const float dy = y - shape->pts[0].y;
+                    const float side = std::max(std::fabs(dx), std::fabs(dy));
+                    x = shape->pts[0].x + (dx < 0.F ? -side : side);
+                    y = shape->pts[0].y + (dy < 0.F ? -side : side);
+                }
+
+                shape->pts[1].x = x;
+                shape->pts[2].x = x;
+                shape->pts[2].y = y;
+                shape->pts[3].y = y;
+
                 _updateAnnotationShape();
                 redrawWindows();
                 return 1;
@@ -244,38 +257,47 @@ namespace mrv
                 if (!shape)
                     return 0;
 
-                Imath::V2d p1 = shape->pts[0];
-                Imath::V2d lineVector = pnt - p1;
-                double lineLength = lineVector.length();
-
-                const float theta = 45 * M_PI / 180;
-                const double nWidth = lineLength * 0.2;
-
-                const double tPointOnLine =
-                    nWidth / (2 * (tan(theta) / 2) * lineLength);
-                const Imath::V2d& pointOnLine =
-                    pnt + -tPointOnLine * lineVector;
-
-                const Imath::V2d normalVector(-lineVector.y, lineVector.x);
-
-                const double tNormal = nWidth / (2 * lineLength);
-                Imath::V2d tmp = pointOnLine + tNormal * normalVector;
-
-                shape->pts[1] = pnt;
-                shape->pts[2] = tmp;
-                shape->pts[3] = pnt;
-                tmp = pointOnLine + -tNormal * normalVector;
-                shape->pts[4] = tmp;
+                const Imath::V2d p1 = shape->pts[0];
+                const Imath::V2d lineVector = pnt - p1;
+                const double lineLength = lineVector.length();
 
                 float pressure = kPressure * p.pressure;
                 if (pressure <= 0.F)
                     pressure = 1.F;
+
+                // The whole arrow shares one pressure, and the pen pressure
+                // ramps down to ~0 just before the pen lifts.  Keep the
+                // highest pressure seen during the stroke (stored in
+                // pts[0]) so the last drag events do not thin the arrow.
+                pressure = std::max(pressure, shape->pts[0].pressure);
+
+                if (lineLength < 1e-9)
+                {
+                    // Degenerate arrow: collapse everything onto the start
+                    // point.
+                    for (int i = 1; i < 5; ++i)
+                        shape->pts[i] = p1;
+                }
+                else
+                {
+                    const Imath::V2d dir(lineVector / lineLength);   // unit vector
+                    const Imath::V2d perp(-dir.y, dir.x);            // unit normal
+
+                    const double headBack = 0.2 * lineLength; // distance back from tip
+                    const double headHalf = 0.1 * lineLength; // half-width of the head
+
+                    const Imath::V2d base = pnt - dir * headBack;
+
+                    shape->pts[1] = pnt;
+                    shape->pts[2] = base + perp * headHalf;
+                    shape->pts[3] = pnt;
+                    shape->pts[4] = base - perp * headHalf;
+                }
+
                 for (int i = 0; i < 5; ++i)
                     shape->pts[i].pressure = pressure;
 
-
                 _updateAnnotationShape();
-
                 redrawWindows();
                 return 1;
             }
@@ -286,10 +308,26 @@ namespace mrv
                 if (!shape)
                     return 0;
 
-                shape->radius =
-                    2.0F * abs(shape->center.x - pnt.x) * pixels_per_unit();
-                if (shape->radius < shape->pen_size / 2)
-                    shape->radius = shape->pen_size / 2;
+                // Like rectangles: the ellipse is inscribed in the box
+                // dragged from the press point to the current point.
+                shape->center.x = (shape->start.x + pnt.x) * 0.5F;
+                shape->center.y = (shape->start.y + pnt.y) * 0.5F;
+                shape->radius = std::fabs(pnt.x - shape->start.x) * 0.5;
+
+                if (Fl::event_alt())
+                {
+                    shape->radiusY = shape->radius;
+                }
+                else
+                {
+                    shape->radiusY = std::fabs(pnt.y - shape->start.y) * 0.5;
+                }
+
+                const double minRadius = shape->pen_size / 2;
+                if (shape->radius < minRadius)
+                    shape->radius = minRadius;
+                if (shape->radiusY < minRadius)
+                    shape->radiusY = minRadius;
 
                 _updateAnnotationShape();
                 redrawWindows();
@@ -614,8 +652,10 @@ namespace mrv
                 shape->soft = softBrush;
                 shape->color = color;
                 shape->laser = laser;
-                shape->center = _getRasterf();
+                shape->start = _getRasterf();
+                shape->center = shape->start;
                 shape->radius = 0;
+                shape->radiusY = 0;
 
                 annotation->push_back(shape);
                 _createAnnotationShape(laser);
@@ -628,8 +668,10 @@ namespace mrv
                 shape->soft = softBrush;
                 shape->color = color;
                 shape->laser = laser;
-                shape->center = _getRasterf();
+                shape->start = _getRasterf();
+                shape->center = shape->start;
                 shape->radius = 0;
+                shape->radiusY = 0;
 
                 annotation->push_back(shape);
                 _createAnnotationShape(laser);

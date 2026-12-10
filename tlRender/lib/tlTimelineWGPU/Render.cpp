@@ -1081,6 +1081,10 @@ namespace tl
             p.renderOptions = renderOptions;
             p.textureCache->setMax(renderOptions.textureCacheByteCount);
 
+            // Keep only 8 gpu frames alive.
+            while(p.heldGpuFrames.size() > 8)
+                p.heldGpuFrames.pop_front();
+
             WGPUDevice device = ctx.device;
 
             // Destroy old pipelines that are no longer used.
@@ -1144,8 +1148,8 @@ namespace tl
             {
                 p.shaders["texture"] = wgpu::Shader::create(
                     ctx, vertexSource(), textureFragmentSource(), "texture");
-                p.shaders["texture"]->addTexture("textureSampler");
                 p.shaders["texture"]->addPush("pc", pc, flags);
+                p.shaders["texture"]->addTexture("textureSampler");
 
                 _createBindingSet(p.shaders["texture"]);
             }
@@ -1301,7 +1305,8 @@ namespace tl
             const std::shared_ptr<wgpu::OffscreenBuffer>& fbo,
             const math::Size2i& renderSize,
             const timeline::RenderOptions& renderOptions,
-            const std::string& pipelineGroup)
+            const std::string& pipelineGroup,
+            const bool clear)
         {
             TLRENDER_P();
 
@@ -1326,8 +1331,13 @@ namespace tl
             p.cmd = cmd;
             p.fbo = fbo;
 
-            WGPURenderPassEncoder clearPass = fbo->beginClearRenderPass(cmd);
-            fbo->endRenderPass(clearPass);
+            if (clear)
+            {
+                WGPURenderPassEncoder clearPass =
+                    fbo->beginClearRenderPass(cmd);
+                fbo->endRenderPass(clearPass);
+            }
+
             p.renderPass = nullptr;
 
             p.renderSize = renderSize;

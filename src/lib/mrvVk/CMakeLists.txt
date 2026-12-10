@@ -28,6 +28,7 @@ set(SOURCES
     mrvVkUtil.cpp        
     mrvVkViewport.cpp
     mrvVkViewportDraw.cpp
+    mrvVkViewportPick.cpp  
     mrvVkViewportPrims.cpp  
     mrvVkWindow.cpp
     mrvSaveImage.cpp

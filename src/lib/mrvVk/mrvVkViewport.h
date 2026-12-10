@@ -72,7 +72,15 @@ namespace mrv
             void _retryHDR();
 
         protected:
-            
+
+            //! mx, my in FLTK event coordinates. Returns empty result if
+            //! nothing hit.
+            PickResult _pickShape(
+                int mx, int my, const math::Matrix4x4f& mvp,
+                const OTIO_NS::RationalTime& time,
+                const std::vector<std::shared_ptr<draw::Annotation>>& annotations,
+                int radius) override;
+
             void _afterColorspaceSelected();
             void _updateHDRMetadata();
 
@@ -172,6 +180,10 @@ namespace mrv
                 const std::shared_ptr< draw::Shape >& shape,
                 const float alphamult = 1.F,
                 const float resolutionMultiplier = 1.F) noexcept;
+
+            //! Draw a 1 screen pixel outline around the picked shape, in
+            //! raster space.
+            void _drawShapeSelection() noexcept;
 
             void _calculateColorAreaFullValues(area::Info& info) noexcept;
 

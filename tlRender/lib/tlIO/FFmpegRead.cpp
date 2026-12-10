@@ -700,7 +700,7 @@ namespace tl
                         p.cache->addVideo(cacheKey, data);
                     }
 
-                    p.videoThread.currentTime +=
+                    p.videoThread.currentTime = videoRequest->time +
                         OTIO_NS::RationalTime(1.0,
                                             p.info.videoTime->duration().rate());
                 }

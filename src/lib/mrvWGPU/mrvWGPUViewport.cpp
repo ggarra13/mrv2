@@ -420,6 +420,7 @@ namespace mrv
                 _drawSafeAreas();
 
             if (p.actionMode != ActionMode::kScrub &&
+                p.actionMode != ActionMode::kManipulator &&
                 p.actionMode != ActionMode::kText &&
                 p.actionMode != ActionMode::kVoice &&
                 p.actionMode != ActionMode::kSelection &&
@@ -452,6 +453,8 @@ namespace mrv
 
             if (p.selection.min.x >= 0)
                 _drawAreaSelection();
+
+            _drawShapeSelection();
 
             wgpu.render->endExternalPass();
 

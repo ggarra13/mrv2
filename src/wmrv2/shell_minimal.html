@@ -5,16 +5,33 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>wmrv2</title>
     <link rel="icon" href="data:,">
+    
     <script>
       (function () {
 	  const Orig = window.AudioContext || window.webkitAudioContext;
-	  const ctxs = [];
-	  function Patched(...a) { const c = new Orig(...a); ctxs.push(c); return c; }
+	  const ctxs = new Set();
+	  function Patched(...a) {
+	      const c = new Orig(...a);
+	      ctxs.add(c);
+	      c.addEventListener('statechange', () => {
+		  if (c.state === 'closed') ctxs.delete(c);
+	      });
+	      return c;
+	  }
 	  Patched.prototype = Orig.prototype;
 	  window.AudioContext = Patched;
-	  const resume = () => ctxs.forEach(c => c.state !== 'running' && c.resume());
+
+	  const resume = () => {
+	      ctxs.forEach(c => {
+		  if (c.state === 'closed') { ctxs.delete(c); return; }
+		  // 'interrupted' is Safari/iOS
+		  if (c.state === 'suspended' || c.state === 'interrupted') {
+		      c.resume().catch(() => {});
+		  }
+	      });
+	  };
 	  ['pointerdown', 'keydown', 'touchend'].forEach(
-              e => addEventListener(e, resume, { capture: true }));
+	      e => addEventListener(e, resume, { capture: true }));
       })();
     </script>
     <script src="coi-serviceworker.min.js"></script>

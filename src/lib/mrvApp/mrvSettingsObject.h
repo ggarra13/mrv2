@@ -41,6 +41,7 @@ namespace mrv
         const char* kGhostPrevious = "Annotations/Ghost Previous";
         const char* kGhostNext = "Annotations/Ghost Next";
         const char* kAllFrames = "Annotations/All Frames";
+        const char* kTabletPressure = "Tablet/Pressure";
     } // namespace
 
     //! Settings object.
@@ -59,7 +60,7 @@ namespace mrv
 
         //! Check if it has a value.
         bool hasValue(const std::string&);
-        
+
         //! Get default value safely.
         template < typename T > T getDefaultValue(const std::string&);
 

@@ -149,6 +149,28 @@ namespace
 namespace mrv
 {
 
+    bool GLPathShape::getBBox(math::Vector2f& min, math::Vector2f& max) const
+    {
+        if (pts.empty())
+            return false;
+
+        min = math::Vector2f(pts[0].x, pts[0].y);
+        max = min;
+        for (const auto& pt : pts)
+        {
+            min.x = std::min<float>(min.x, pt.x);
+            min.y = std::min<float>(min.y, pt.y);
+            max.x = std::max<float>(max.x, pt.x);
+            max.y = std::max<float>(max.y, pt.y);
+        }
+
+        // Strokes extend the pen size beyond the points.
+        const float pad = pen_size;
+        min.x -= pad; min.y -= pad;
+        max.x += pad; max.y += pad;
+        return true;
+    }
+
     void GLPathShape::draw(
         const std::shared_ptr<timeline::IRender>& render,
         const std::shared_ptr<opengl::Lines>& lines)
@@ -246,7 +268,17 @@ namespace mrv
             GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE,
             GL_ONE_MINUS_SRC_ALPHA);
 
-        lines->drawCircle(render, center, radius, pen_size, color, soft);
+        lines->drawEllipse(render, center, radius, radiusY,
+                           pen_size, color, soft);
+    }
+
+    bool GLCircleShape::getBBox(math::Vector2f& min, math::Vector2f& max) const
+    {
+        min = math::Vector2f(center.x - radius - pen_size,
+                             center.y - radius - pen_size);
+        max = math::Vector2f(center.x + radius + pen_size,
+                             center.y + radius + pen_size);
+        return true;
     }
 
     void GLRectangleShape::draw(
@@ -317,8 +349,20 @@ namespace mrv
             GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE,
             GL_ONE_MINUS_SRC_ALPHA);
 
-        math::Vector2i v(center.x, center.y);
-        drawFilledCircle(render, v, radius, color, false);
+        // Build a unit circle and stretch it into an ellipse.
+        const double maxRadius = std::max(radius, radiusY);
+        const unsigned sides =
+            std::clamp(static_cast<int>(maxRadius / 2.0), 30, 200);
+
+        geom::TriangleMesh2 mesh = geom::circleFilled(center, 1.F, sides);
+        for (auto& v : mesh.v)
+        {
+            v.x = center.x + (v.x - center.x) * radius;
+            v.y = center.y + (v.y - center.y) * radiusY;
+        }
+
+        math::Vector2i pos;
+        render->drawMesh(mesh, pos, color);
     }
 
     void GLFilledRectangleShape::draw(
@@ -788,6 +832,7 @@ namespace mrv
         json["center"] = math::Vector2f(value.center.x,
                                         size.h - value.center.y);
         json["radius"] = value.radius;
+        json["radiusY"] = value.radiusY;
     }
 
     void from_json(const nlohmann::json& json, GLCircleShape& value)
@@ -797,6 +842,11 @@ namespace mrv
         math::Size2i size = App::ui->uiView->getRenderSize();
         json.at("center").get_to(value.center);
         json.at("radius").get_to(value.radius);
+        // Files saved before ellipses existed only have "radius".
+        if (json.contains("radiusY"))
+            json.at("radiusY").get_to(value.radiusY);
+        else
+            value.radiusY = value.radius;
 
         value.center.y = size.h - value.center.y;
     }

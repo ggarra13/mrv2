@@ -295,6 +295,7 @@ namespace tl
             std::vector<std::shared_ptr<vlk::Texture> > out;
             vlk::TextureOptions options;
             options.filters = imageFilters;
+            options.tiling = VK_IMAGE_TILING_OPTIMAL;
             switch (info.pixelType)
             {
             case image::PixelType::YUV_420P_U8:
@@ -1059,6 +1060,9 @@ namespace tl
             }
             p.vaoPool.reset();
             p.glyphTextureAtlas.reset();
+
+            for (auto& a : p.stagingArenas)
+                a.reset();
         }
 
         std::shared_ptr<Render> Render::create(
@@ -1115,6 +1119,13 @@ namespace tl
                     timeline::ImageFilter::Linear);
             }
 
+            // Allocate 68 Mb staging arenas (enough for a 4K frame).
+            if (renderOptions.stagingArenas && !p.stagingArenas[frameIndex])
+                p.stagingArenas[frameIndex] =
+                    std::make_unique<vlk::StagingArena>(ctx,
+                                                        68 * memory::megabyte);
+
+            p.stagingArenas[frameIndex]->reset();
             p.vaoPool->bind(frameIndex);
 
 #if USE_DYNAMIC_RGBA_WRITE_MASKS
@@ -1126,24 +1137,6 @@ namespace tl
                 ctx.vkCmdSetColorWriteMaskEXT(cmd, 0, 1, allMask);
             }
 #endif
-
-#if USE_DYNAMIC_STENCILS
-            if (ctx.vkCmdSetStencilTestEnableEXT)
-            {
-                ctx.vkCmdSetStencilTestEnableEXT(cmd, VK_FALSE);
-                ctx.vkCmdSetStencilOpEXT(cmd, VK_STENCIL_FACE_FRONT_AND_BACK,
-                                         VK_STENCIL_OP_KEEP,
-                                         VK_STENCIL_OP_KEEP,
-                                         VK_STENCIL_OP_KEEP,
-                                         VK_COMPARE_OP_ALWAYS);
-
-                vkCmdSetStencilCompareMask(cmd, VK_STENCIL_FACE_FRONT_AND_BACK,
-                                           0xFFFFFFFF);
-                vkCmdSetStencilWriteMask(cmd, VK_STENCIL_FACE_FRONT_AND_BACK,
-                                         0xFFFFFFFF);
-            }
-#endif
-
             begin(renderSize, renderOptions);
         }
 
@@ -1674,22 +1667,6 @@ namespace tl
                     { VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
                       VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT };
                 ctx.vkCmdSetColorWriteMaskEXT(cmd, 0, 1, allMask);
-            }
-#endif
-
-#if USE_DYNAMIC_STENCILS
-            if (ctx.vkCmdSetStencilTestEnableEXT)
-            {
-                ctx.vkCmdSetStencilTestEnableEXT(cmd, VK_FALSE);
-                ctx.vkCmdSetStencilOpEXT(cmd, VK_STENCIL_FACE_FRONT_AND_BACK,
-                                         VK_STENCIL_OP_KEEP,
-                                         VK_STENCIL_OP_KEEP,
-                                         VK_STENCIL_OP_KEEP,
-                                         VK_COMPARE_OP_ALWAYS);
-                vkCmdSetStencilCompareMask(cmd, VK_STENCIL_FACE_FRONT_AND_BACK,
-                                           0xFFFFFFFF);
-                vkCmdSetStencilWriteMask(cmd, VK_STENCIL_FACE_FRONT_AND_BACK,
-                                         0xFFFFFFFF);
             }
 #endif
 

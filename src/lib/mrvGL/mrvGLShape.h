@@ -39,6 +39,12 @@ namespace mrv
         virtual void draw(
             const std::shared_ptr<timeline::IRender>&,
             const std::shared_ptr<opengl::Lines>&) = 0;
+
+
+        //! Bounding box of the points, grown by half the pen size, in raster
+        //! space.
+        //! Returns false if the shape has no points.
+        virtual bool getBBox(math::Vector2f& min, math::Vector2f& max) const = 0;
     };
 
     class GLCircleShape : public GLShape
@@ -46,16 +52,26 @@ namespace mrv
     public:
         GLCircleShape() :
             GLShape(),
-            radius(1.0) {};
+            radius(1.0),
+            radiusY(1.0) {};
         virtual ~GLCircleShape() {};
+
+        TL_DRAW_CLONE(GLCircleShape);
 
         virtual void draw(
             const std::shared_ptr<timeline::IRender>&,
             const std::shared_ptr<opengl::Lines>&) override;
 
+        virtual
+        bool getBBox(math::Vector2f& min, math::Vector2f& max) const override;
+
         math::Vector2f center;
         double radius;
-        opengl::Lines lines;
+        double radiusY; //!< Vertical radius (y semi-axis).
+
+        //! Corner where the drag started (not serialized, only used while
+        //! drawing so the shape fits the box dragged by the user).
+        math::Vector2f start;
     };
 
     void to_json(nlohmann::json& json, const GLCircleShape& value);
@@ -64,6 +80,8 @@ namespace mrv
     class GLFilledCircleShape : public GLCircleShape
     {
     public:
+        TL_DRAW_CLONE(GLFilledCircleShape);
+
         virtual void draw(
             const std::shared_ptr<timeline::IRender>&,
             const std::shared_ptr<opengl::Lines>&) override;
@@ -79,10 +97,17 @@ namespace mrv
             draw::PathShape() {};
         virtual ~GLPathShape() {};
 
+        TL_DRAW_CLONE(GLPathShape);
+
         virtual void draw(
             const std::shared_ptr<timeline::IRender>&,
             const std::shared_ptr<opengl::Lines>&);
-        opengl::Lines lines;
+        //opengl::Lines lines;
+
+        //! Bounding box of the points, grown by half the pen size, in raster
+        //! space.
+        //! Returns false if the shape has no points.
+        virtual bool getBBox(math::Vector2f& min, math::Vector2f& max) const;
     };
 
     void to_json(nlohmann::json& json, const GLPathShape& value);
@@ -95,11 +120,13 @@ namespace mrv
             GLPathShape() {};
         virtual ~GLPolygonShape() {};
 
+        TL_DRAW_CLONE(GLPolygonShape);
+
         virtual void draw(
             const std::shared_ptr<timeline::IRender>&,
             const std::shared_ptr<opengl::Lines>&) override;
 
-        opengl::Lines lines;
+        //opengl::Lines lines;
     };
 
     void to_json(nlohmann::json& json, const GLPolygonShape& value);
@@ -108,6 +135,8 @@ namespace mrv
     class GLFilledPolygonShape : public GLPolygonShape
     {
     public:
+        TL_DRAW_CLONE(GLFilledPolygonShape);
+
         virtual void draw(
             const std::shared_ptr<timeline::IRender>&,
             const std::shared_ptr<opengl::Lines>&) override;
@@ -123,6 +152,8 @@ namespace mrv
             GLPathShape() {};
         virtual ~GLArrowShape() {};
 
+        TL_DRAW_CLONE(GLArrowShape);
+
         virtual void draw(
             const std::shared_ptr<timeline::IRender>&,
             const std::shared_ptr<opengl::Lines>&) override;
@@ -137,6 +168,9 @@ namespace mrv
         GLRectangleShape() :
             GLPathShape() {};
         virtual ~GLRectangleShape() {};
+
+        TL_DRAW_CLONE(GLRectangleShape);
+
         virtual void draw(
             const std::shared_ptr<timeline::IRender>&,
             const std::shared_ptr<opengl::Lines>&) override;
@@ -148,6 +182,8 @@ namespace mrv
     class GLFilledRectangleShape : public GLRectangleShape
     {
     public:
+        TL_DRAW_CLONE(GLFilledRectangleShape);
+
         virtual void draw(
             const std::shared_ptr<timeline::IRender>&,
             const std::shared_ptr<opengl::Lines>&) override;
@@ -164,6 +200,8 @@ namespace mrv
             fontSize(30),
             fontSystem(f) {};
         virtual ~GLTextShape() {};
+
+        TL_DRAW_CLONE(GLTextShape);
 
         virtual void draw(
             const std::shared_ptr<timeline::IRender>&,
@@ -189,6 +227,8 @@ namespace mrv
         GL2TextShape() :
             GLPathShape() {};
         virtual ~GL2TextShape() {};
+
+        TL_DRAW_CLONE(GL2TextShape);
 
         //! Auxiliary function to set the raster coordinates with no clipping
         bool setRasterPos(double x, double y, size_t textLength);
@@ -220,6 +260,8 @@ namespace mrv
             GLPathShape() {};
         virtual ~GLLinkShape() {};
 
+        TL_DRAW_CLONE(GLLinkShape);
+
         const math::Box2f getBBox(float scale) const;
 
         virtual void draw(
@@ -247,6 +289,8 @@ namespace mrv
         GLErasePathShape() :
             GLPathShape() {};
         virtual ~GLErasePathShape() {};
+
+        TL_DRAW_CLONE(GLErasePathShape);
 
         virtual void draw(
             const std::shared_ptr<timeline::IRender>&,

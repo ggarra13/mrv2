@@ -1550,6 +1550,7 @@ namespace mrv
                 p.actionMode != ActionMode::kSelection &&
                 p.actionMode != ActionMode::kRotate &&
                 p.actionMode != ActionMode::kLink &&
+                p.actionMode != ActionMode::kManipulator &&
                 Fl::belowmouse() == this)
             {
                 _drawCursor(mvp);
@@ -1578,6 +1579,7 @@ namespace mrv
             if (p.selection.min.x >= 0)
                 _drawAreaSelection();
 
+            _drawShapeSelection();
 
             end_render_pass(cmd);
 

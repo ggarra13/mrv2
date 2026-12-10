@@ -510,6 +510,65 @@ namespace mrv
         }
 #endif
 
+        void Viewport::_drawShapeSelection() noexcept
+        {
+            TLRENDER_P();
+            MRV2_GL();
+
+            if (!p.selectedShape)
+                return;
+
+            math::Vector2f min, max;
+            if (!_getSelectedShapeBBox(min, max))
+                return;
+
+            // Raster-space box, expanded to whole pixels.
+            math::Box2i box;
+            box.min = math::Vector2i(
+                static_cast<int>(std::floor(min.x)),
+                static_cast<int>(std::floor(min.y)));
+            box.max = math::Vector2i(
+                static_cast<int>(std::ceil(max.x)),
+                static_cast<int>(std::ceil(max.y)));
+
+            const image::Color4f color(1.F, 1.F, 1.F, 1.F);
+
+            // raster -> viewport
+            const math::Matrix4x4f& mvp = projectionMatrix();
+            const math::Matrix4x4f oldTransform = gl.render->getTransform();
+
+            gl.render->setTransform(mvp);
+
+            // width in raster units; dividing by zoom makes it 1 screen pixel.
+            drawRectOutline(gl.render, box, color, 1.F / p.viewZoom);
+
+            const math::Box2i cornerBox1(box.min.x + 1,
+                                         box.min.y + 1,
+                                         2, 2);
+
+            gl.render->drawRect(cornerBox1, color);
+
+            const math::Box2i cornerBox2(box.max.x - 3,
+                                         box.max.y - 3,
+                                         2, 2);
+
+            gl.render->drawRect(cornerBox2, color);
+
+            const math::Box2i cornerBox3(box.min.x + 1,
+                                         box.max.y - 3,
+                                         2, 2);
+
+            gl.render->drawRect(cornerBox3, color);
+
+            const math::Box2i cornerBox4(box.max.x - 3,
+                                         box.min.y + 1,
+                                         2, 2);
+
+            gl.render->drawRect(cornerBox4, color);
+
+            gl.render->setTransform(oldTransform);
+        }
+
         void Viewport::_drawShape(
             const std::shared_ptr< draw::Shape >& shape,
             const float alphamult,

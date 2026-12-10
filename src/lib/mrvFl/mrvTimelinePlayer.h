@@ -339,6 +339,12 @@ namespace mrv
 
         ///@}
 
+        //! Record an in-place change to a shape so it can be undone.
+        //! `before` is a clone() taken before editing began.
+        void commitShapeEdit(const std::shared_ptr<draw::Annotation>&,
+                             const std::shared_ptr<draw::Shape>& current,
+                             const std::shared_ptr<draw::Shape>& before);
+
         //! Returns whether there's annotations in the player.
         bool hasAnnotations() const;
 
@@ -384,6 +390,9 @@ namespace mrv
         //! Remove an annotation from list.
         void removeAnnotation(const std::shared_ptr< draw::Annotation >&);
 
+        //! Remove a shape from an annotation.
+        bool removeShape(const std::shared_ptr<draw::Annotation>&,
+                         const std::shared_ptr<draw::Shape>&);
         //! @}
 
         //! @{
@@ -435,15 +444,15 @@ namespace mrv
         void clearAllAnnotations();
 
         //! Undo the last annotation.
-        void undoAnnotation();
+        draw::Annotation::Swap undoAnnotation();
 
         //! Redo the last annotation.
-        void redoAnnotation();
+        draw::Annotation::Swap redoAnnotation();
 
         //! Returns whether annotation at current time can be undone.
         bool hasUndo() const;
 
-        //! Returns whtehr annotation at current time can be redone.
+        //! Returns whether annotation at current time can be redone.
         bool hasRedo() const;
 
         //! @}

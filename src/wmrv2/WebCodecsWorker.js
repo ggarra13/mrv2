@@ -37,6 +37,14 @@ var memory = null;
 var readers = {};
 function buf() { return memory.buffer; }
 
+// [wc-debug] timestamped log, tagged with the reader's handle.
+var T0 = performance.now();
+function wl(R, msg, x)
+{
+    console.log('[wc +' + ((performance.now() - T0) | 0) + 'ms h' +
+                (R && R.handle) + '] ' + msg, x === undefined ? '' : x);
+}
+
 function views(ctrl)
 {
     return {
@@ -48,6 +56,7 @@ function views(ctrl)
 
 function respond(R, seq)
 {
+    //wl(R, 'respond ' + seq); // [wc-debug]
     var v = views(R.ctrl);
     Atomics.store(v.i32, 6, seq);
     Atomics.notify(v.i32, 6);
@@ -1183,6 +1192,25 @@ function request(R, seq)
 {
     var v = views(R.ctrl);
     var t = v.f64[1];
+    // [wc-debug] begin
+    //wl(R, 'request', { seq: seq, t: t, floor: R.floor, next: R.next,
+    //                     q: R.queue.length });
+    setTimeout(function()
+    {
+        if (R.seq === seq && R.target >= 0)
+        {
+            wl(R, 'STALLED', {
+                next: R.next, samples: R.samples.length,
+                queue: R.queue.map(function(q) { return q.ts; }),
+                store: Object.keys(R.store).length,
+                pending: Object.keys(R.pending).length,
+                state: R.dec && R.dec.state,
+                decQ: R.dec && R.dec.decodeQueueSize,
+                flushed: R.flushed, eos: R.eos, target: R.target
+            });
+        }
+    }, 3000);
+    // [wc-debug] end
     R.seq = seq;
     R.target = t;
     R.ptr = v.u32[4];
@@ -1208,7 +1236,9 @@ function request(R, seq)
             key = i;
         }
     }
-    var floorTs = R.queue.length ? R.queue[0].ts : R.floor;
+    var floorTs = R.queue.length ?
+        R.queue[0].ts :
+        (R.floor >= 0 ? R.floor + R.frameDur : R.floor);
     if (t < floorTs || key > R.next || modeChanged)
     {
         R.next = key;
@@ -1264,6 +1294,7 @@ function watch(R)
             }
             else if (2 === command)
             {
+                //wl(R, 'close'); // [wc-debug]
                 if (R.dec)
                 {
                     try { R.dec.close(); } catch (e) {}
@@ -1316,6 +1347,7 @@ onmessage = function(event)
             error: ''
         };
         readers[data.handle] = A;
+        //wl(A, 'open start (audio)'); // [wc-debug]
         openAudio(A);
     }
     else if (data.url)
@@ -1348,6 +1380,7 @@ onmessage = function(event)
             error: ''
         };
         readers[data.handle] = R;
+        //wl(R, 'open start (video)'); // [wc-debug]
         open(R);
     }
 };

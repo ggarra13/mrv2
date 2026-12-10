@@ -1,11 +1,102 @@
 v1.8.8
 ======
 
+**mrv2** and **vmrv2** are open source professional players and review tools for VFX, animation and computer graphics for **Windows**, **Linux** and **macOS**. You can build them from source or download prebuilt binaries.
+
+Binaries are available for multiple operating systems and CPU architectures. Be sure to download the correct one for your system, and check all release assets—GitHub often hides part of the list.
+
+If you're unsure which download you need, use:
+
+[Guided Downloads](https://mrv2.sourceforge.io/downloads/mrv2-download-page.html)
+
+Two versions are available:
+
+**mrv2** with OpenGL backend (free and donationware)
+**vmrv2** with Vulkan backend (free and donationware)
+
+It has NOT been tested on Windows aarch64 (beta testers wanted).
+
+**Unlocking Features**
+
+To unlock donationware features, open:
+
+`
+   Help->Unlock Features.
+`
+
+The same license works for both **mrv2** and **vmrv2**, so you can have both installed. An internet connection is required for license activation.
+
+Without a donation license, the following features are unavailable:
+
+```
+Color Area Selection (Solo+)
+Python Plugins and Baking scripts (Standard+)
+Editing (Edit+)
+Voice and Link Annotations (Pro)
+Unlimited WebRTC Remote Reviews (Pro)
+```
+
+The free version still includes:
+
+```
+Tone-mapping (OpenGL) and HDR (Vulkan)
+OpenEXR layer switching
+Python Editor for interactive editing of pyrhon scripts.
+Saving Images and Movies with Audio
+Annotations
+Limited WebRTC Remote Reviews (2 artists for 30 minutes)
+```
+
+
 ChangeLog
 ---------
 
-- UI/Tablet/Wayland:  Scrubbing now properly continues from the last point the pen was lifted instead of resetting to an absolute position in the timeline.
+- UI/Tablet:  Scrubbing now properly continues from the last point the pen was lifted instead of resetting to an absolute position in the timeline.
 
+- UI/Tablet: Pressing on the first pen button allows panning the view.
+
+- UI/Tablet: Pressing Alt and any pen button allows zooming the view.
+
+- UI/Tablet: Arrows now correctly support pressure without changing size between drawing and release of the pen
+
+- UI/Tablet: Drawing with tablet pressure can be turned on and off in the Annotations Panel.
+
+- UI: All shape annotations can now be edited, deleted, moved and rescaled.
+
+- UI: Shape annotations Undo / Redo become more clearly active or inactive.
+
+- UI: You can now draw ellipses besides rectangles.  Using ALT while drawing them constrains them to be circles and squares.
+
+- UI/BUILD: When building the application in the sandbox on macOS, it will now  display the icon when starting it from the command-line.
+
+- Vulkan/Core: playback is dramatically faster on all OSes.
+
+- Core: Added support for animated webp files (static webp and webp sequences were already handled).
+
+- Core: Cleaned up and refactored mrvEditCallbacks.cpp.
+
+- Core: Made decoding of truncated movies more reliable.
+
+Fixes
+-----
+
+- UI/Tablet/macOS: Fixed selecting of the drawing tools with the pen had gotten broken.
+
+- UI: Fixed resizing of floating panels leading to a race condition that could make them wobble.
+
+- Build: Make WASM build more reliably and cleaned up some code.
+
+Linux Compatibility
+-------------------
+
+- Added Ubuntu 26.10 
+
+Libraries
+---------
+
+- FFmpeg n9.1
+- OpenEXR 3.5.5
+- OpenJPH 0.33.0
 
 
 v1.8.7
