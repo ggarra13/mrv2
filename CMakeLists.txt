@@ -275,7 +275,7 @@ add_dependencies(tlRender ${FLTK_DEP})
 # OpenSSL must be built before Python and pyFLTK to use the right path when
 # building Python's _ssl module.
 if(BUILD_PYTHON)
-    if(TLRENDER_NET)
+    if(TLRENDER_NET OR TLRENDER_SSL)
 	if (OpenSSL_DEP)
 	    add_dependencies(Python ${OpenSSL_DEP})
 	endif()

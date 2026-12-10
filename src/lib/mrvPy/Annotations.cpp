@@ -74,7 +74,7 @@ namespace mrv2
         getTimes()
         {
             std::vector< OTIO_NS::RationalTime > out;
-            
+
             ViewerUI* ui = App::ui;
             MyViewport* view = ui->uiView;
             if (!view)
@@ -82,21 +82,22 @@ namespace mrv2
             auto player = view->getTimelinePlayer();
             if (!player)
                 return out;
-            
+
             out = player->getAnnotationTimes();
             return out;
         }
 
-        /** 
+        /**
          * Get a list of .wav voice annotations for the current frame.
-         * 
+         *
          * @return list of .wav files
          */
         std::vector<std::string >
         getVoiceAnnotations()
         {
             std::vector<std::string > out;
-        
+
+#if defined(TLRENDER_FFMPEG)
             auto player = App::ui->uiView->getTimelinePlayer();
             if (!player) return out;
 
@@ -108,20 +109,22 @@ namespace mrv2
                     out.push_back(voice->getFileName());
                 }
             }
+#endif
             return out;
         }
 
-        /** 
+        /**
          * Return a JSON string with the list of all voice annotations for the
          * current time.
-         * 
+         *
          * @return JSON output.
          */
         std::string
         getVoiceAnnotationsJSON()
         {
             std::string out;
-        
+
+#if defined(TLRENDER_FFMPEG)
             auto player = App::ui->uiView->getTimelinePlayer();
             if (!player) return out;
 
@@ -133,7 +136,7 @@ namespace mrv2
             // Calculate resolution multiplier.
             float resolutionMultiplier = renderSize.w * 6 / 4096.0 / viewZoom;
             resolutionMultiplier = std::clamp(resolutionMultiplier, 1.F, 10.F);
-            
+
             nlohmann::json j;
             j["viewportSize"] = viewportSize;
             j["renderSize"] = renderSize;
@@ -165,23 +168,25 @@ namespace mrv2
 
             // Voice over recordings are always done at 30 FPS.
             // Maybe this should use player's default speed instead?
-            j["FPS"] = 30.F;  
+            j["FPS"] = 30.F;
 
             out = j.dump(4);
+#endif
+
             return out;
         }
-        
-        /** 
+
+        /**
          * Return a JSONxs string with the list of all link annotations for the
          * current time.
-         * 
+         *
          * @return JSON output.
          */
         std::string
         getLinkAnnotationsJSON()
         {
             std::string out;
-        
+
             auto player = App::ui->uiView->getTimelinePlayer();
             if (!player) return out;
 
@@ -220,7 +225,7 @@ namespace mrv2
             out = j.dump(4);
             return out;
         }
-        
+
     } // namespace annotations
 } // namespace mrv2
 
@@ -256,12 +261,14 @@ Contains all functions and classes related to the annotationss.
     annotations.def(
         "getTimes", &mrv2::annotations::getTimes,
         _("Get all times for annotations."));
+#if defined(TLRENDER_FFMPEG)
     annotations.def(
         "getVoiceAnnotations", &mrv2::annotations::getVoiceAnnotations,
         _("Get all .wav voice annotations for current frame."));
     annotations.def(
         "getVoiceAnnotationsJSON", &mrv2::annotations::getVoiceAnnotationsJSON,
         _("Get all voice and mouse directions for current frame as a JSON file."));
+#endif
     annotations.def(
         "getLinkAnnotationsJSON", &mrv2::annotations::getLinkAnnotationsJSON,
         _("Get all URL/File/AI directions for current frame as a JSON file."));

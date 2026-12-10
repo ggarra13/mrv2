@@ -16,7 +16,11 @@ set(SOURCES
     mrvTCP.cpp
 )
 
-set( LIBRARIES mrvFLTK mrvVoice)
+set(LIBRARIES mrvFLTK)
+
+if (TLRENDER_FFMPEG)
+    list(APPEND LIBRARIES mrvVoice)
+endif()
 
 if(MRV2_NETWORK)
     list(APPEND SOURCES

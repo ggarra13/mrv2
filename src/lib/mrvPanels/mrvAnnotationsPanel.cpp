@@ -370,6 +370,7 @@ namespace mrv
             cB = new Widget< Fl_Check_Button >(X, Y +  60, g->w(), 20 ,
                                                _("Use Tablet Pressure"));
             cb = cB;
+            cb->labelsize(11);
             bool tablet = settings->getValue<bool>(kTabletPressure);
             cb->value(tablet);
             cb->tooltip(_("Pen size changes with tablet pressure."));

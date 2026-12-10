@@ -46,7 +46,7 @@ namespace py = pybind11;
 
 #include "mrvCore/mrvHome.h"
 #include "mrvCore/mrvHotkey.h"
-#ifndef __EMSCRIPTEN__
+#if !defined(__EMSCRIPTEN__)
 #    include "mrvCore/mrvLicensing.h"
 #endif
 #include "mrvCore/mrvUtil.h"
@@ -198,7 +198,7 @@ namespace mrv
 #endif // TLRENDER_USD
     };
 
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || !defined(MRV2_PYBIND11)
     #undef MRV2_PY_LOCAL
     #define MRV2_PY_LOCAL
 #endif
@@ -277,7 +277,7 @@ namespace mrv
     {
         OSXfiles.push_back(filename);
     }
-    
+
 #ifdef __APPLE__
     extern "C" void mrv2_set_dock_icon(const char* path);
 #endif
@@ -319,7 +319,7 @@ namespace mrv
         }
 
     } // namespace
-    
+
     App::App(
         int argc, char** argv,
         const std::shared_ptr<system::Context>& context) :
@@ -2252,7 +2252,7 @@ namespace mrv
             p.activeFiles[0]->mediaReferenceKey = p.player->getMediaReferenceKey();
             p.activeFiles[0]->annotations = p.player->getAllAnnotations();
 
-#ifndef __EMSCRIPTEN__
+#if !defined(__EMSCRIPTEN__) && defined(TLRENDER_FFMPEG)
             p.activeFiles[0]->voiceAnnotations = p.player->getAllVoiceAnnotations();
 #endif
 #ifdef TLRENDER_OCIO
@@ -2376,7 +2376,7 @@ namespace mrv
                                 player->setMute(p.mute);
                                 player->setAudioOffset(item->audioOffset);
                                 player->setAllAnnotations(item->annotations);
-#ifndef __EMSCRIPTEN__
+#if !defined(__EMSCRIPTEN__) && defined(TLRENDER_FFMPEG)
                                 player->setAllAnnotations(item->voiceAnnotations);
 #endif
                                 player->seek(item->currentTime);

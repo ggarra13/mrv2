@@ -8,7 +8,7 @@
 #include "mrvWidgets/mrViewer.h"
 #include "mrvWidgets/make_ocio_chooser.h"
 #include "mrvWidgets/mrvSaveImageOptionsUI.h"
-#ifndef __EMSCRIPTEN__
+#if !defined(__EMSCRIPTEN__) && defined(TLRENDER_FFMPEG)
 #    include "mrvWidgets/mrvSaveMovieOptionsUI.h"
 #    include "mrvWidgets/mrvURLMovieUI.h"
 #endif
@@ -311,7 +311,7 @@ namespace mrv
         default:
             break;
         }
-#ifndef __EMSCRIPTEN__
+#if !defined(__EMSCRIPTEN__) && defined(TLRENDER_FFMPEG)
         URLMovieUI urlMovie;
         while (urlMovie.uiMain->shown())
         {
@@ -1008,7 +1008,7 @@ namespace mrv
         default:
             break;
         }
-#ifndef __EMSCRIPTEN__
+#if !defined(__EMSCRIPTEN__) && defined(TLRENDER_FFMPEG)
 
         auto player = ui->uiView->getTimelinePlayer();
         if (!player)
@@ -1035,7 +1035,6 @@ namespace mrv
         bool hasVideo = false;
         bool audioOnly = true;
 
-#ifdef TLRENDER_FFMPEG
         SaveMovieOptionsUI saveOptions(hasAudio, audioOnly);
         if (saveOptions.cancel)
             return;
@@ -1043,7 +1042,6 @@ namespace mrv
         options.video = options.saveVideo = false;
         int value = saveOptions.AudioCodec->value();
         options.ffmpegAudioCodec = static_cast<tl::ffmpeg::AudioCodec>(value);
-#endif
 
         try
         {
@@ -5750,7 +5748,7 @@ namespace mrv
 
         // Annotations
         item->annotations = player->getAllAnnotations();
-#ifndef __EMSCRIPTEN__
+#if !defined(__EMSCRIPTEN__) && defined(TLRENDER_FFMPEG)
         item->voiceAnnotations = player->getAllVoiceAnnotations();
 #endif
         // OCIO

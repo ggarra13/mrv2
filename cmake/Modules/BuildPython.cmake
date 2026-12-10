@@ -8,14 +8,14 @@ include( ExternalProject )
 include(ProcessorCount)
 ProcessorCount(NPROCS)
 
-set( Python_REPOSITORY https://github.com/python/cpython)
+set(Python_REPOSITORY https://github.com/python/cpython)
 
-set( Python_VERSION 3.14 )  # was 3.12.12 
-set( Python_TINY    5 )
+set(Python_VERSION 3.14 )  # was 3.12.12 
+set(Python_TINY    5 )
 
-set( Python_GIT_TAG v${Python_VERSION}.${Python_TINY})
+set(Python_GIT_TAG v${Python_VERSION}.${Python_TINY})
 
-set( Python_DEPENDENCIES ${OpenSSL_DEP} )
+set(Python_DEPENDENCIES ${OpenSSL_DEP} )
 
 if(UNIX)
     set(Python_EXECUTABLE ${CMAKE_INSTALL_PREFIX}/bin/python${Python_VERSION})

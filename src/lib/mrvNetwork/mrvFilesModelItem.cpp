@@ -39,12 +39,14 @@ namespace mrv
         }
         j["annotations"] = annotations;
 
+#if defined(TLRENDER_FFMPEG)
         std::vector< voice::Annotation > voiceAnnotations;
         for (const auto& voannotation : value.voiceAnnotations)
         {
             voiceAnnotations.push_back(*voannotation.get());
         }
         j["voiceAnnotations"] = voiceAnnotations;
+#endif
     }
 
     void from_json(const nlohmann::json& j, FilesModelItem& value)
@@ -104,6 +106,7 @@ namespace mrv
             value.annotations.push_back(tmp);
         }
 
+#if defined(TLRENDER_FFMPEG)
         const nlohmann::json& voannotations = j["voiceAnnotations"];
         for (const auto& voannotation : voannotations)
         {
@@ -111,5 +114,6 @@ namespace mrv
                 voice::messageToAnnotation(voannotation);
             value.voiceAnnotations.push_back(tmp);
         }
+#endif
     }
 } // namespace mrv

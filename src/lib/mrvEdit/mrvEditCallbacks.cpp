@@ -401,7 +401,7 @@ namespace mrv
             // below, so the timeline will start at 0.
             auto annotations = deepCopyAnnotations(player->getAllAnnotations());
 
-#ifndef __EMSCRIPTEN__
+#if !defined(__EMSCRIPTEN__) && defined(TLRENDER_FFMPEG)
             auto voannotations = player->getAllVoiceAnnotations();
 #endif
 
@@ -414,7 +414,7 @@ namespace mrv
             player->resetInPoint();
             player->resetOutPoint();
             player->setAllAnnotations(annotations);
-#ifndef __EMSCRIPTEN__
+#if !defined(__EMSCRIPTEN__) && defined(TLRENDER_FFMPEG)
             player->setAllAnnotations(voannotations);
 #endif
 

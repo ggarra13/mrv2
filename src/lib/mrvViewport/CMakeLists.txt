@@ -18,7 +18,7 @@ endif()
 
 set(LIBRARIES mrvWidgets mrvFLTK)
 
-if(TLRENDER_FFPEG)
+if(TLRENDER_FFMPEG)
     list(APPEND LIBRARIES mrvVoice)
 endif()
 

@@ -141,7 +141,7 @@ namespace mrv
                 annotation = jAnnotations;
                 timeline["annotations"] = annotation;
 
-#ifndef __EMSCRIPTEN__
+#if !defined(__EMSCRIPTEN__) && defined(TLRENDER_FFMPEG)
                 auto voannotations = player->getAllVoiceAnnotations();
                 std::vector< voice::Annotation > voAnnotations;
                 for (const auto& ann : voannotations)
@@ -574,7 +574,7 @@ namespace mrv
 #endif
 
                     Aitem->annotations = item.annotations;
-#ifndef __EMSCRIPTEN__
+#if !defined(__EMSCRIPTEN__) && defined(TLRENDER_FFMPEG)
                     Aitem->voiceAnnotations = item.voiceAnnotations;
 #endif
                     Aitem->videoLayer = item.videoLayer;
@@ -864,7 +864,7 @@ namespace mrv
 
                         if (version >= 16)
                         {
-#ifndef __EMSCRIPTEN__
+#if !defined(__EMSCRIPTEN__) && defined(TLRENDER_FFMPEG)
                             std::vector< std::shared_ptr<voice::Annotation> >
                                 voiceAnnotations;
                             auto tmp = j["voiceAnnotations"];

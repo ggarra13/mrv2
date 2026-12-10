@@ -54,7 +54,9 @@ endif()
 target_link_libraries(mrvVk PUBLIC ${LIBRARIES} PRIVATE ${LIBRARIES_PRIVATE})
 set_target_properties(mrvVk PROPERTIES FOLDER lib)
 
-add_dependencies(mrvVk mrvVoice)
+if (TLRENDER_FFMPEG)
+    add_dependencies(mrvVk mrvVoice)
+endif()
 
 install(TARGETS mrvVk
     ARCHIVE DESTINATION lib

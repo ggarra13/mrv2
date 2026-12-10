@@ -36,7 +36,7 @@
 
 #include <nlohmann/json.hpp>
 
-#ifdef TLRENDER_NET
+#if defined(TLRENDER_NET) || defined(TLRENDER_SSL)
 #    include <openssl/evp.h>
 #    include <openssl/pem.h>
 #    include <openssl/bio.h>
