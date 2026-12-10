@@ -387,34 +387,24 @@ namespace mrv
             util::drawRectOutline(vk.render, "shapeSelection", box, color,
                                   1.F / p.viewZoom, renderPass());
 
-            const math::Box2i cornerBox1(box.min.x + 1,
-                                         box.min.y + 1,
-                                         2, 2);
+            // Corner squares: constant 8 screen pixels regardless of zoom.
+            const float s = 8.F / p.viewZoom;
+            const float half = s * 0.5F;
 
-            vk.render->drawRectViewport("shapeSelection",
-                                        cornerBox1, color);
+            const math::Vector2f corners[4] = {
+                { static_cast<float>(box.min.x), static_cast<float>(box.min.y) },
+                { static_cast<float>(box.max.x), static_cast<float>(box.min.y) },
+                { static_cast<float>(box.max.x), static_cast<float>(box.max.y) },
+                { static_cast<float>(box.min.x), static_cast<float>(box.max.y) }
+            };
 
-            const math::Box2i cornerBox2(box.max.x - 3,
-                                         box.max.y - 3,
-                                         2, 2);
-
-            vk.render->drawRectViewport("shapeSelection",
-                                        cornerBox2, color);
-
-            const math::Box2i cornerBox3(box.min.x + 1,
-                                         box.max.y - 3,
-                                         2, 2);
-
-            vk.render->drawRectViewport("shapeSelection",
-                                        cornerBox3, color);
-
-            const math::Box2i cornerBox4(box.max.x - 3,
-                                         box.min.y + 1,
-                                         2, 2);
-
-            vk.render->drawRectViewport("shapeSelection",
-                                        cornerBox4, color);
-
+            for (const auto& c : corners)
+            {
+                util::drawRectFilled(
+                    vk.render, "shapeSelection",
+                    math::Box2f(c.x - half, c.y - half, s, s),
+                    color, renderPass());
+            }
             vk.render->setTransform(oldTransform);
             vk.render->setRenderPass(oldRenderPass);
         }

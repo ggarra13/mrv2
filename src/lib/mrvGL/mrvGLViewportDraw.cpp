@@ -542,29 +542,23 @@ namespace mrv
             // width in raster units; dividing by zoom makes it 1 screen pixel.
             drawRectOutline(gl.render, box, color, 1.F / p.viewZoom);
 
-            const math::Box2i cornerBox1(box.min.x + 1,
-                                         box.min.y + 1,
-                                         2, 2);
+            // Corner squares: constant 8 screen pixels regardless of zoom.
+            const float s = 8.F / p.viewZoom;
+            const float half = s * 0.5F;
 
-            gl.render->drawRect(cornerBox1, color);
+            const math::Vector2f corners[4] = {
+                { static_cast<float>(box.min.x), static_cast<float>(box.min.y) },
+                { static_cast<float>(box.max.x), static_cast<float>(box.min.y) },
+                { static_cast<float>(box.max.x), static_cast<float>(box.max.y) },
+                { static_cast<float>(box.min.x), static_cast<float>(box.max.y) }
+            };
 
-            const math::Box2i cornerBox2(box.max.x - 3,
-                                         box.max.y - 3,
-                                         2, 2);
-
-            gl.render->drawRect(cornerBox2, color);
-
-            const math::Box2i cornerBox3(box.min.x + 1,
-                                         box.max.y - 3,
-                                         2, 2);
-
-            gl.render->drawRect(cornerBox3, color);
-
-            const math::Box2i cornerBox4(box.max.x - 3,
-                                         box.min.y + 1,
-                                         2, 2);
-
-            gl.render->drawRect(cornerBox4, color);
+            for (const auto& c : corners)
+            {
+                drawRectFilled(
+                    gl.render, math::Box2f(c.x - half, c.y - half, s, s),
+                    color);
+            }
 
             gl.render->setTransform(oldTransform);
         }

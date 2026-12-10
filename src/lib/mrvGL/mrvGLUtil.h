@@ -25,6 +25,39 @@ namespace mrv
 {
     using namespace tl;
 
+        //! Draw a filled rectangle with a mesh.
+        inline void drawRectFilled(
+            const std::shared_ptr<timeline::IRender>& render,
+            const math::Box2f& rect, const image::Color4f& color)
+        {
+            geom::TriangleMesh2 mesh;
+
+            mesh.v.push_back(math::Vector2f(rect.min.x, rect.min.y));
+            mesh.v.push_back(math::Vector2f(rect.max.x, rect.min.y));
+            mesh.v.push_back(math::Vector2f(rect.max.x, rect.max.y));
+            mesh.v.push_back(math::Vector2f(rect.min.x, rect.max.y));
+
+            // Vertex indexes start at one, zero is invalid.
+            // Same winding as the triangles in drawRectOutline.
+            mesh.triangles.push_back(geom::Triangle2({1, 2, 3}));
+            mesh.triangles.push_back(geom::Triangle2({3, 4, 1}));
+
+            math::Vector2i pos;
+            render->drawMesh(mesh, pos, color);
+        }
+
+        //! Integer overload for convenience.
+        inline void drawRectFilled(
+            const std::shared_ptr<timeline::IRender>& render,
+            const math::Box2i& rect, const image::Color4f& color)
+        {
+            drawRectFilled(
+                render,
+                math::Box2f(rect.min.x, rect.min.y, rect.w(), rect.h()),
+                color);
+        }
+
+
     //! Draw a rectangle outline with a mesh.
     inline void drawRectOutline(
         const std::shared_ptr<timeline::IRender>& render,
