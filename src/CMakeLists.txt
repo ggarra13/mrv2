@@ -385,7 +385,7 @@ if (NOT MRV2_BACKEND STREQUAL "WGPU")
 	    DESTINATION icons
 	    COMPONENT applications )
     elseif(WIN32)
-	install( FILES icons/mrv2.png icons/crosshair.png
+	install( FILES icons/mrv2.png icons/crosshair.png icons/textcursor.png
 	    DESTINATION icons
 	    COMPONENT applications )
     endif()
