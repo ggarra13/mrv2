@@ -6,7 +6,8 @@ include( ExternalProject )
 
 
 set(FLTK_GIT_REPOSITORY "git@github.com:ggarra13/fltk.git")
-set(FLTK_GIT_TAG v2.6.7)  # was v2.6.6 with still some panel wobbling.
+set(FLTK_GIT_TAG v2.6.8)  # was v2.6.7 with no panel wobbling, but with bad
+                          #     selection on DPI 100%.
 
 if (TLRENDER_WGPU)
     set(FLTK_GIT_TAG webgpu_merge)
