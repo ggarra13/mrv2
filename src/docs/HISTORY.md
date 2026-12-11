@@ -2,7 +2,7 @@ v1.8.9
 ======
 
 - UI: Made the manipulator selection corners be drawn in raster space.
-
+- Windows: Added missing icon that would make Text Annotations crash.
 
 Libraries
 ---------
