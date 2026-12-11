@@ -57,6 +57,7 @@ namespace mrv
         Fl_Group::current(0);
         // create a new top level window
         Fl_Window* w = message_form = new Fl_Window(410, 103);
+        w->clear_border();
         message_form->callback(button_cb);
         Fl_Group* g = new Fl_Group(0, 0, 410, 103);
         g->box(FL_UP_BOX);
@@ -65,7 +66,7 @@ namespace mrv
             ->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE | FL_ALIGN_WRAP);
         message->box(FL_UP_BOX);
         (input = new Fl_Input(60, 37, 340, 23))->hide();
-        input->color((Fl_Color)0xf98a8a800);
+        input->color((Fl_Color)0x98a8a800);
         input->textcolor(FL_BLACK);
         {
             Fl_Box* o = icon = new Fl_Box(10, 10, 50, 50);
