@@ -5,6 +5,8 @@ v1.8.9
 
 - UI/Text: On the Vulkan backend, you can now select a drawn Text annotation to re-edit it.  OpenGL still relies on the RMB on the Text Tool only. 
 
+- UI/Wayland:  Panels no longer oscillate when they are moved or resized, particularly with the pen events which could send multiple moves within a short interval.
+
 - tlCore:  Added more unit tests.
 
 
