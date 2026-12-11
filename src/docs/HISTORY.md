@@ -7,6 +7,8 @@ v1.8.9
 
 - UI/Wayland:  Panels no longer oscillate when they are moved or resized, particularly with the pen events which could send multiple moves within a short interval.
 
+- UI/Annotations: Drawing annotations are now available without a Solo license.  However, Color Area tools (Color Area Information, Vectorscope, Histogram and Waveform monitor are only available as Solo).
+
 - tlCore:  Added more unit tests.
 
 

@@ -5,6 +5,8 @@
 #include <FL/Fl_Window.H>
 #include <FL/names.h>
 
+#include <iostream>
+
 #include "mrvWidgets/mrvButton.h"
 
 namespace mrv
@@ -107,6 +109,7 @@ namespace mrv
     int ReturnButton::handle(int e)
     {
         int ret = Fl_Return_Button::handle(e);
+
         switch (e)
         {
         case Fl::Pen::ENTER:

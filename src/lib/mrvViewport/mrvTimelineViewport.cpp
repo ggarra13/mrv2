@@ -450,12 +450,6 @@ namespace mrv
                 p.ui->uiStatus->copy_label(_("Circle"));
                 break;
             case ActionMode::kFilledCircle:
-                if (!mrv::feature_needs_solo_or_later())
-                {
-                    p.actionMode = ActionMode::kScrub;
-                    p.ui->uiScrub->value(1);
-                    return;
-                }
                 p.ui->uiCircle->value(1);
                 p.ui->uiCircle->bind_image(MRV2_LOAD_SVG(FilledCircle));
                 p.ui->uiStatus->copy_label(_("Filled Circle"));
@@ -503,12 +497,6 @@ namespace mrv
                 p.ui->uiStatus->copy_label(_("Polygon"));
                 break;
             case ActionMode::kFilledPolygon:
-                if (!mrv::feature_needs_solo_or_later())
-                {
-                    p.actionMode = ActionMode::kScrub;
-                    p.ui->uiScrub->value(1);
-                    return;
-                }
                 p.ui->uiPolygon->value(1);
                 p.ui->uiPolygon->bind_image(MRV2_LOAD_SVG(FilledPolygon));
                 p.ui->uiStatus->copy_label(_("Filled Polygon"));
