@@ -391,7 +391,7 @@ namespace tl
             VkPipelineLayout pipelineLayout = p.pipelineLayouts["text"];
             PushConstants pc;
             pc.mvp = transform;
-            pc.color = color;
+            pc.color = _pickColor ? *_pickColor : color;
             vkCmdPushConstants(
                 p.cmd, pipelineLayout,
                 shader->getPushStageFlags(), 0,

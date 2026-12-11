@@ -2,9 +2,13 @@ v1.8.9
 ======
 
 - UI: Made the manipulator selection corners be drawn in raster space.
-- Windows: Added missing icon that would make Text Annotations crash.
 
-Libraries
+- UI/Text: On the Vulkan backend, you can now select a drawn Text annotation to re-edit it.  OpenGL still relies on the RMB on the Text Tool only. 
+
+- tlCore:  Added more unit tests.
+
+
+Libraries  	 
 ---------
 
 - zlib v1.3.2

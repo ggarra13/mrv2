@@ -229,7 +229,7 @@ Pro+
                 plan_features = new Fl_Box(220, 20, 300, 100);
                 plan_features->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
                 plan_features->label(_(R"TEXT(
-Annotations for one year
+Color Area Tools for one year
 Solo + Full Python access for one year
 Standard + Editing for one year
 Editing + Voice and Link Annotations for one year

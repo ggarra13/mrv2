@@ -58,12 +58,33 @@ namespace mrv
             // Save state the pass touches.
             const auto oldTransform = vk.render->getTransform();
 
+            const auto renderSize = getRenderSize();
+
+            // Calculate resolution multiplier.
+            float resolutionMultiplier = renderSize.w * 6 / 4096.0 / p.viewZoom;
+            resolutionMultiplier = std::clamp(resolutionMultiplier, 1.F, 10.F);
+
             {
+                bool glyphTexture = false;
+                for (const auto& annotation : annotations)
+                {
+                    if (!annotation->allFrames &&
+                        time.floor() != annotation->time.floor())
+                        continue;
+                    for (const auto& shape : annotation->shapes)
+                        if (dynamic_cast<VKTextShape*>(shape.get()))
+                        {
+                            glyphTexture = true;
+                            break;
+                        }
+                    if (glyphTexture) break;
+                }
+
                 // Start the annotation render.
                 timeline::RenderOptions renderOptions;
                 renderOptions.vaoSize = 16 * memory::megabyte;
                 renderOptions.colorBuffer = image::PixelType::RGBA_U8;
-                renderOptions.glyphTexture = false;
+                renderOptions.glyphTexture = glyphTexture;
 
                 const std::string pipelineGroup = "pick";
                 vk.render->beginPass(cmd, vk.pickBuffer, viewportSize,
@@ -81,7 +102,6 @@ namespace mrv
                     {
                         // Destructive / non-geometric shapes can't be picked.
                         if (dynamic_cast<VKErasePathShape*>(shape.get()) ||
-                            dynamic_cast<VKTextShape*>(shape.get()) ||
                             dynamic_cast<VKLinkShape*>(shape.get()) ||
                             dynamic_cast<VKVoiceOverShape*>(shape.get()) ||
                             dynamic_cast<draw::NoteShape*>(shape.get()))
@@ -94,7 +114,37 @@ namespace mrv
                         vk.render->setPickColor(color);
                         vk.render->setTransform(mvp);
 
-                        if (auto vkshape = dynamic_cast<VKPathShape*>(shape.get()))
+                        if (auto s = dynamic_cast<VKTextShape*>(shape.get()))
+                        {
+                            // 1. Get the current view rotation and the text's raster position
+                            const float rotationAngle = _getRotation();
+                            const math::Vector3f textPos(s->pts[0].x, s->pts[0].y, 0.F);
+
+                            // 2. Create the "Pivot" components
+                            // Move text anchor to origin
+                            const math::Matrix4x4f toOrigin =
+                                math::translate(math::Vector3f(-textPos.x, -textPos.y, 0.F));
+
+                            // Rotate inversely (negative angle) to keep text upright
+                            const math::Matrix4x4f inverseRotation = math::rotateZ(-rotationAngle);
+
+                            // Move text back to its spot
+                            const math::Matrix4x4f backToPos = math::translate(textPos);
+
+                            // 3. Combine to form the Text Model Matrix
+                            // Order: We apply toOrigin first (right-most), then rotate, then move back.
+                            const math::Matrix4x4f textModelMatrix = backToPos * inverseRotation * toOrigin;
+
+                            // 4. Calculate the final MVP for the text
+                            // The text correction happens *before* the global projection is applied.
+                            const math::Matrix4x4f textMVP = projectionMatrix() * textModelMatrix;
+
+                            vk.render->setTransform(textMVP);
+
+                            s->mult = resolutionMultiplier;
+                            s->draw(vk.render, vk.lines);
+                        }
+                        else if (auto vkshape = dynamic_cast<VKPathShape*>(shape.get()))
                         {
                             vkshape->draw(vk.render, vk.lines);
                         }

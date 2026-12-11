@@ -935,6 +935,15 @@ namespace mrv
                                       currentTime, annotations);
                 if (hit.shape) {
                     p.activeCorner = -1;
+#ifdef VULKAN_BACKEND
+                    if (auto s = std::dynamic_pointer_cast<VKTextShape>(p.selectedShape))
+                    {
+                        p.multilineText = s;
+                        s->editing = true;
+                        redrawWindows();
+                        return 1;
+                    }
+#endif
                     p.selectedShape = hit.shape;
                     p.beforeShape = p.selectedShape->clone();
                 }
