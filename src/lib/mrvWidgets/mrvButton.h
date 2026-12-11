@@ -30,16 +30,16 @@ namespace mrv
 
     class ReturnButton : public Fl_Return_Button
     {
+        Fl_Color default_color;
+
     public:
-        ReturnButton(int X, int Y, int W, int H, const char* L = 0) :
-            Fl_Return_Button(X, Y, W, H, L)
-            {
-#if FLTK_HAVE_PEN_SUPPORT
-                Fl::Pen::subscribe(this);
-#endif
-            }
+        ReturnButton(int X, int Y, int W, int H, const char* L = 0);
 
         int handle(int e) FL_OVERRIDE;
+        void draw() FL_OVERRIDE;
+
+        void color(Fl_Color c);
+        Fl_Color color() { return Fl_Button::color(); }
     };
 
 } // namespace mrv
