@@ -185,6 +185,14 @@ namespace mrv
             TimelineViewport(X, Y, W, H, L),
             _vk(new VKPrivate)
         {
+
+#if FLTK_HAVE_PEN_SUPPORT
+            if (!desktop::X11() && !desktop::XWayland())
+            {
+                // Subscribe to pen events
+                Fl::Pen::subscribe(this);
+            }
+#endif
         }
 
         Viewport::~Viewport() {}
@@ -726,14 +734,6 @@ namespace mrv
                 // Set the renderers's max nits
                 if (!vk.render)
                     vk.render = timeline_vlk::Render::create(ctx, context);
-
-#if FLTK_HAVE_PEN_SUPPORT
-                if (!desktop::X11() && !desktop::XWayland())
-                {
-                    // Subscribe to pen events
-                    Fl::Pen::subscribe(this);
-                }
-#endif
 
                 p.fontSystem = image::FontSystem::create(context);
 

@@ -12,6 +12,13 @@ v1.8.9
 - tlCore:  Added more unit tests.
 
 
+Fixes
+-----
+
+- UI/Annotations: The UI would not refresh when changing between a hard and a soft brush.
+
+
+
 Libraries  	 
 ---------
 

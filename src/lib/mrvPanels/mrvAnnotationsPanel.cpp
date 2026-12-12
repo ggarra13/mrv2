@@ -328,6 +328,7 @@ namespace mrv
                 [=, this](auto o)
                 {
                     settings->setValue(kSoftBrush, 0);
+                    redraw();
                     p.ui->uiView->redrawWindows();
                 });
 
@@ -347,6 +348,7 @@ namespace mrv
                 [=, this](auto o)
                 {
                     settings->setValue(kSoftBrush, 1);
+                    redraw();
                     p.ui->uiView->redrawWindows();
                 });
 

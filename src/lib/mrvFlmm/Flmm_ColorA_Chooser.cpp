@@ -672,6 +672,7 @@ Flmm_ColorA_Window::Flmm_ColorA_Window(int W, int H, const char* L) :
     }
     resizable(chooser);
     size_range(W,H);
+    clear_border();  // \@bug: needed for bug in GNOME 51
     chooser.callback(chooser_cb, &ok_color);
 }
 

@@ -446,6 +446,9 @@ namespace mrv
 
     int VKTextShape::handle_mouse_click(int event, const math::Vector2i& local)
     {
+        if (!fontSystem)
+            return 0;
+
         file::Path path(fontPath);
         const std::string fontFamily = _getFontFamily(path);
 
@@ -706,6 +709,9 @@ namespace mrv
         const std::shared_ptr<timeline_vlk::Render>& render,
         const std::shared_ptr<vulkan::Lines> lines)
     {
+        if (!fontSystem)
+            return;
+
         //
         // Add selected font.
         //
