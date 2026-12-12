@@ -109,14 +109,10 @@ namespace mrv
                 get_global_coords(fromx, fromy);
                 get_window_coords(winx, winy);
                 if (window()) _drag_screen = window()->screen_num();
-#ifdef VULKAN_BACKEND
-                if (desktop::Wayland())
-                {
-                    dragging = true;
-                    Fl::remove_timeout(update_drag_cb, this);
-                    Fl::add_timeout(kTimeout, update_drag_cb, this);
-                }
-#endif
+                
+                dragging = true;
+                Fl::remove_timeout(update_drag_cb, this);
+                Fl::add_timeout(kTimeout, update_drag_cb, this);
                 return 1;
             case Fl::Pen::DRAW:
             case FL_DRAG:
