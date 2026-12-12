@@ -21,9 +21,9 @@
 #include <limits>
 #include <locale>
 #include <map>
+#include <set>
 #include <iostream>
 #include <fstream>
-#include <set>
 #include <vector>
 #include <cstdint>
 
@@ -100,6 +100,10 @@ namespace
     {
         scale = 1.F;
 
+        // A font that failed to load must never reach FT_IS_SCALABLE().
+        if (!face)
+            return FT_Err_Invalid_Face_Handle;
+
         // If the font is scalable (TrueType/OpenType outlines), use the
         // requested size directly.
         if (FT_IS_SCALABLE(face))
@@ -169,8 +173,7 @@ namespace
         }
         paths.emplace_back("/System/Library/Fonts/");
         paths.emplace_back("/Library/Fonts/");
-#elif __EMSCRIPTEN__
-        paths.emplace_back(".");
+
 #else  // Linux / Unix
         const char* home = getenv("HOME");
         if (home) {
@@ -282,8 +285,10 @@ namespace tl
             std::map<std::string, std::vector<uint8_t> > fontData;
             FT_Library ftLibrary = nullptr;
             std::map<std::string, FT_Face> ftFaces;
-            memory::LRUCache<GlyphInfo, std::shared_ptr<Glyph> > glyphCache;
+            //! Fonts FreeType could not open; never retried, and drawn with
+            //! the built-in default face instead of a null FT_Face.
             std::set<std::string> failedFonts;
+            memory::LRUCache<GlyphInfo, std::shared_ptr<Glyph> > glyphCache;
         };
 
         void FontSystem::_init(const std::shared_ptr<system::Context>& context)
@@ -360,22 +365,45 @@ namespace tl
             return p.fontData.find(name) != p.fontData.end();
         }
 
-        void FontSystem::addFont(const std::string& name, const uint8_t* data,
-                                 size_t size)
+        void FontSystem::addFont(
+            const std::string& name, const uint8_t* data, size_t size)
         {
             TLRENDER_P();
-            std::vector<uint8_t> copy(data, data + size);
-            FT_Face face = nullptr;
-            if (FT_New_Memory_Face(p.ftLibrary, copy.data(), copy.size(), 0, &face) || !face)
+
+            if (!p.ftLibrary || !data || size == 0)
             {
-                _log("Cannot create font: " + name, log::Type::Error);
                 p.failedFonts.insert(name);
+                _log("Cannot create font: " + name, log::Type::Error);
                 return;
             }
-            if (auto i = p.ftFaces.find(name); i != p.ftFaces.end())
-                FT_Done_Face(i->second);      // must happen before the old buffer is freed
-            p.fontData[name] = std::move(copy);
+
+            // Create the face into a local first.  Writing straight into
+            // p.ftFaces[name] left a null FT_Face in the map on failure
+            // while hasFont() reported the font as loaded.
+            std::vector<uint8_t> buffer(data, data + size);
+            FT_Face face = nullptr;
+            const FT_Error ftError = FT_New_Memory_Face(
+                p.ftLibrary, buffer.data(), static_cast<FT_Long>(buffer.size()),
+                0, &face);
+            if (ftError || !face)
+            {
+                if (face)
+                    FT_Done_Face(face);
+                p.failedFonts.insert(name);
+                _log("Cannot create font: " + name, log::Type::Error);
+                return;
+            }
+
+            // Replace an existing face before its memory goes away.
+            const auto old = p.ftFaces.find(name);
+            if (old != p.ftFaces.end() && old->second)
+                FT_Done_Face(old->second);
+
+            // Moving a vector keeps its heap block, so the face's pointer
+            // into the font data stays valid.
+            p.fontData[name] = std::move(buffer);
             p.ftFaces[name] = face;
+            p.failedFonts.erase(name);
         }
 
         void FontSystem::addFont(const fs::path& filePath)
@@ -388,6 +416,8 @@ namespace tl
                                      fileName.getSuffix();
             if (p.fontData.find(name) != p.fontData.end())
                 return;
+            if (p.failedFonts.count(name))
+                return; // already failed once; do not re-read it every frame
 
             std::ifstream file(filePath, std::ios::binary | std::ios::ate);
             if (!file) {
@@ -396,6 +426,13 @@ namespace tl
             }
 
             std::streamsize size = file.tellg();
+            if (size <= 0)
+            {
+                std::cerr << "Empty or unreadable font: " << filePath
+                          << std::endl;
+                p.failedFonts.insert(name);
+                return;
+            }
             file.seekg(0, std::ios::beg);
 
             std::vector<uint8_t> buffer(size);
@@ -420,9 +457,19 @@ namespace tl
         FT_Face FontSystem::Private::getFTFace(const FontInfo& fontInfo)
         {
             const auto i = ftFaces.find(fontInfo.family);
-            if (i != ftFaces.end())
+            if (i != ftFaces.end() && i->second)
             {
                 return i->second;
+            }
+            // A font that failed to load is drawn with the default face
+            // rather than handing callers a null FT_Face.
+            if (failedFonts.count(fontInfo.family))
+            {
+                const auto j = ftFaces.find("NotoSans-Regular");
+                if (j != ftFaces.end() && j->second)
+                {
+                    return j->second;
+                }
             }
             throw std::runtime_error("Font was not found in cache");
         }
@@ -435,25 +482,29 @@ namespace tl
             if (fontInfo.family.empty())
                 return out;
 
+            FT_Face face = nullptr;
             try
             {
-                FT_Face face = p.getFTFace(fontInfo);
-
-                float scale;
-                FT_Error ftError = setFacePixelSize(face, fontInfo.size, scale);
-                if (ftError)
-                {
-                    _log("Cannot set font size for metrics", log::Type::Error);
-                    // Optional: fall back to face defaults or return zeroed metrics
-                }
-                out.ascender = face->size->metrics.ascender / 64;
-                out.descender = face->size->metrics.descender / 64;
-                out.lineHeight = face->size->metrics.height / 64;
+                face = p.getFTFace(fontInfo);
             }
-            catch(const std::exception& e)
+            catch (const std::exception& e)
             {
-                _log("Cannot get metrics", log::Type::Error);
+                // Unlike getSize()/getGlyphs(), this was unguarded and let
+                // the exception escape into the caller's draw code.
+                _log(e.what(), log::Type::Error);
+                return out;
             }
+
+            float scale;
+            FT_Error ftError = setFacePixelSize(face, fontInfo.size, scale);
+            if (ftError)
+            {
+                _log("Cannot set font size for metrics", log::Type::Error);
+                // Optional: fall back to face defaults or return zeroed metrics
+            }
+            out.ascender = face->size->metrics.ascender / 64;
+            out.descender = face->size->metrics.descender / 64;
+            out.lineHeight = face->size->metrics.height / 64;
             return out;
         }
 
