@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include <cmath>
 #include <vector>
 
 #include <tlCore/Vector.h>
@@ -83,9 +84,13 @@ namespace tl
                 return *this;
             }
 
-            inline double angle(const Point& b)
+            //! Unsigned angle between two vectors, in [0, pi].
+            //! atan2 form: no NaN from acos() when rounding pushes the
+            //! dot product slightly outside [-1, 1].
+            inline double angle(const Point& b) const
             {
-                return std::acos(dot(b)) / (length() * b.length());
+                const double c = x * b.y - y * b.x;
+                return std::atan2(std::abs(c), dot(b));
             }
         };
 

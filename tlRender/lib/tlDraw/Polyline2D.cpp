@@ -277,6 +277,43 @@ namespace tl
                 wrappedAngle = tl::math::pi - wrappedAngle;
             }
 
+            // Soft edges: stitching the quads at a joint pulls each segment's
+            // inner edge back by the distance to the inner intersection.  If
+            // a short segment is consumed from both ends (or the intersection
+            // lies outside it), its quad folds over or collapses into a thin
+            // sliver, and the mirrored/stretched UVs show up as a wrinkle.
+            // So we only stitch when the inner intersection uses at most
+            // half of each adjacent segment; that guarantees the two joints
+            // of a segment never overlap each other.  Otherwise we keep each
+            // segment's own end edges and cover the gap with soft round caps.
+            // Nearly parallel inner edges (straight joints) are left alone.
+            if (m_softEdges)
+            {
+                const bool cw = dir1.x * dir2.y - dir2.x * dir1.y < 0;
+                const LineSegment<Point>& in1 =
+                    cw ? segment1.edge2 : segment1.edge1;
+                const LineSegment<Point>& in2 =
+                    cw ? segment2.edge2 : segment2.edge1;
+
+                double t = 0.0, u = 0.0;
+                if (LineSegment<Point>::intersectionParams(in1, in2, t, u))
+                {
+                    constexpr double eps = 1e-6;
+                    const bool innerOk = (t >= 0.5 - eps && u <= 0.5 + eps);
+                    if (!innerOk)
+                    {
+                        end1 = segment1.edge1.b;
+                        end2 = segment1.edge2.b;
+                        nextStart1 = segment2.edge1.a;
+                        nextStart2 = segment2.edge2.a;
+
+                        createRoundSoftCap(segment1, true);
+                        createRoundSoftCap(segment2, false);
+                        return;
+                    }
+                }
+            }
+
             if (jointStyle == JointStyle::MITER && wrappedAngle < miterMinAngle)
             {
                 // the minimum angle for mitered joints wasn't exceeded.
