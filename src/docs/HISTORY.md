@@ -9,13 +9,21 @@ v1.8.9
 
 - UI/Annotations: Drawing annotations are now available without a Solo license.  However, Color Area tools (Color Area Information, Vectorscope, Histogram and Waveform monitor are only available as Solo).
 
-- tlCore:  Added more unit tests.
+- Draw: The drawing of lines with soft brushes no longer results in wrinkles in its paths when changing direction suddenly.
 
 
 Fixes
 -----
 
 - UI/Annotations: The UI would not refresh when changing between a hard and a soft brush.
+
+- Vulkan/Text: Text annotations could crash the Vulkan backend when switching fonts.
+
+- UI/Windows: Panels can now again be dragged with the mouse.
+
+- UI/Wayland: Kwin now responds properly to the tablet events.
+
+- UI/Wayland: Support for windows with decorations (questions, color picker, etc) have been dropped as GNOME 51 would have problems with them due to a bug in th e compositor.
 
 
 
