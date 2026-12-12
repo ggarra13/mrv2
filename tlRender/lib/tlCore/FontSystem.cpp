@@ -23,6 +23,7 @@
 #include <map>
 #include <iostream>
 #include <fstream>
+#include <set>
 #include <vector>
 #include <cstdint>
 
@@ -282,6 +283,7 @@ namespace tl
             FT_Library ftLibrary = nullptr;
             std::map<std::string, FT_Face> ftFaces;
             memory::LRUCache<GlyphInfo, std::shared_ptr<Glyph> > glyphCache;
+            std::set<std::string> failedFonts;
         };
 
         void FontSystem::_init(const std::shared_ptr<system::Context>& context)
@@ -358,19 +360,22 @@ namespace tl
             return p.fontData.find(name) != p.fontData.end();
         }
 
-        void FontSystem::addFont(
-            const std::string& name, const uint8_t* data, size_t size)
+        void FontSystem::addFont(const std::string& name, const uint8_t* data,
+                                 size_t size)
         {
             TLRENDER_P();
-            p.fontData[name] = std::vector<uint8_t>(size);
-            memcpy(p.fontData[name].data(), data, size);
-            FT_Error ftError = FT_New_Memory_Face(
-                p.ftLibrary, p.fontData[name].data(), size, 0,
-                &p.ftFaces[name]);
-            if (ftError)
+            std::vector<uint8_t> copy(data, data + size);
+            FT_Face face = nullptr;
+            if (FT_New_Memory_Face(p.ftLibrary, copy.data(), copy.size(), 0, &face) || !face)
             {
-                _log("Cannot create font", log::Type::Error);
+                _log("Cannot create font: " + name, log::Type::Error);
+                p.failedFonts.insert(name);
+                return;
             }
+            if (auto i = p.ftFaces.find(name); i != p.ftFaces.end())
+                FT_Done_Face(i->second);      // must happen before the old buffer is freed
+            p.fontData[name] = std::move(copy);
+            p.ftFaces[name] = face;
         }
 
         void FontSystem::addFont(const fs::path& filePath)

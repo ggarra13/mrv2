@@ -43,16 +43,23 @@ namespace
                 (cp >= 0x1F3FB && cp <= 0x1F3FF));   // Skin Tone
     }
 
-    std::string _getFontFamily(const tl::file::Path& path)
-    {
-        std::string out;
-        out = path.getBaseName() + path.getNumber() + path.getSuffix();
-        return out;
-    }
 } // namespace
 
 namespace mrv
 {
+
+    std::string VKTextShape::_getFontFamily(const tl::file::Path& path)
+    {
+        std::string out;
+        out = path.getBaseName() + path.getNumber() + path.getSuffix();
+
+        if (!fontSystem->hasFont(out))
+        {
+            fontSystem->addFont(out);
+        }
+        return out;
+    }
+
     int VKTextShape::accept()
     {
         return App::ui->uiView->acceptMultilineInput();
@@ -446,9 +453,6 @@ namespace mrv
 
     int VKTextShape::handle_mouse_click(int event, const math::Vector2i& local)
     {
-        if (!fontSystem)
-            return 0;
-
         file::Path path(fontPath);
         const std::string fontFamily = _getFontFamily(path);
 
@@ -510,7 +514,6 @@ namespace mrv
         //
         // Add emoji font.
         //
-        const file::Path emojiPath = image::emojiFont();
         const std::string emojiFamily = _getFontFamily(emojiPath);
 
         //
@@ -618,7 +621,6 @@ namespace mrv
         //
         // Add emoji font.
         //
-        const file::Path emojiPath = image::emojiFont();
         const std::string emojiFamily = _getFontFamily(emojiPath);
 
         //
@@ -709,30 +711,16 @@ namespace mrv
         const std::shared_ptr<timeline_vlk::Render>& render,
         const std::shared_ptr<vulkan::Lines> lines)
     {
-        if (!fontSystem)
-            return;
-
         //
         // Add selected font.
         //
         const file::Path path(fontPath);
         const std::string fontFamily = _getFontFamily(path);
 
-        if (!fontSystem->hasFont(fontFamily))
-        {
-            fontSystem->addFont(fontPath);
-        }
-
         //
         // Add emoji font.
         //
-        const file::Path emojiPath = image::emojiFont();
         const std::string emojiFamily = _getFontFamily(emojiPath);
-
-        if (!fontSystem->hasFont(emojiFamily))
-        {
-            fontSystem->addFont(emojiPath.get());
-        }
 
         //
         // Get metrics for selected font.
@@ -888,9 +876,12 @@ namespace mrv
         if (value.fontPath.empty() || !fs::exists(value.fontPath))
         {
             const std::vector<fs::path>& fontList = image::discoverSystemFonts();
-            auto path = fontList[0];
-            auto u8 = path.u8string();
-            value.fontPath = std::string(u8.begin(), u8.end());
+            if (!fontList.empty())
+            {
+                auto path = fontList[0];
+                auto u8 = path.u8string();
+                value.fontPath = std::string(u8.begin(), u8.end());
+            }
         }
         value.fontSystem = App::ui->uiView->getFontSystem();
         value.editing = false;

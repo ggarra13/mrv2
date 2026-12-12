@@ -214,6 +214,7 @@ namespace mrv
         int handle_mouse_click(int event, const math::Vector2i& pos);
 
     protected:
+        std::string _getFontFamily(const tl::file::Path& path);
         void _positionCursor(
             const std::string& line, const char* text_it, int x, int y,
             const math::Vector2i& local,
@@ -243,6 +244,7 @@ namespace mrv
         const char* advance_to_column(unsigned start, unsigned column);
 
     public:
+        file::Path emojiPath;
         std::string fontPath;
         std::string text;
         uint16_t fontSize;

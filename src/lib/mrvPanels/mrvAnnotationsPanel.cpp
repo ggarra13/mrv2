@@ -152,7 +152,7 @@ namespace mrv
 
             int numFonts = fontList.size();
             int font = settings->getValue<int>(kTextFont);
-            if (font > numFonts)
+            if (font >= numFonts)
                 font = 0;
             c->value(font);
             c->tooltip(_("Selects the current font from the list"));
@@ -210,6 +210,7 @@ namespace mrv
 
                     auto u8 = out.u8string();
                     w->fontPath = std::string(u8.begin(), u8.end());
+                    w->emojiPath = image::emojiFont();
 #endif
                     view->redrawWindows();
                 });
@@ -244,8 +245,7 @@ namespace mrv
                     if (!w)
                         return;
                     if (pct < 1.F) pct = 1.F;
-                    int fontSize = o->value() * pct * p.ui->uiView->viewZoom()
-                                   * pixels_per_unit;
+                    int fontSize = o->value() * pct * pixels_per_unit;
                     w->fontSize = fontSize;
 #endif
 
