@@ -89,6 +89,7 @@ namespace mrv
         if (!desktop::X11() && !desktop::XWayland())
             Fl::Pen::unsubscribe(this);
 #endif
+        resizing = false;
         Fl::remove_timeout(resize_idle_cb, this);
         active_list.erase(std::remove(active_list.begin(), active_list.end(),
                                       this), active_list.end());
@@ -109,6 +110,7 @@ namespace mrv
         if (!desktop::X11() && !desktop::XWayland())
             Fl::Pen::unsubscribe(this);
 #endif
+        resizing = false;
         Fl::remove_timeout(resize_idle_cb, this);
         Fl_Double_Window::hide();
     }
