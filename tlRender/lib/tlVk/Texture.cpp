@@ -344,6 +344,20 @@ namespace tl
                 vkFreeCommandBuffers(ctx.device, pool, 1, &cmd);
             }
 
+            // Source stage for the barrier that precedes a synchronous
+            // upload into an image that may still be sampled by frames
+            // already submitted on the queue.  A TOP_OF_PIPE source stage
+            // creates no dependency on those reads, so the layout change
+            // and the copy could overwrite texels still being sampled.
+            VkPipelineStageFlags uploadSrcStage(VkImageLayout current)
+            {
+                if (current == VK_IMAGE_LAYOUT_UNDEFINED)
+                    return VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT;
+                return VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT |
+                       VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT |
+                       VK_PIPELINE_STAGE_TRANSFER_BIT;
+            }
+
             template <typename T>
             void padRgbToRgba(const void* src, void* dst, size_t pixelCount,
                               T alpha)
@@ -919,7 +933,8 @@ namespace tl
             // Transition image to transfer dst
             transition(cmd,
                        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_ACCESS_NONE,
-                       VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_ACCESS_TRANSFER_WRITE_BIT,
+                       uploadSrcStage(p.currentLayout),
+                       VK_ACCESS_TRANSFER_WRITE_BIT,
                        VK_PIPELINE_STAGE_TRANSFER_BIT);
 
             // Prepare region copy
@@ -1210,7 +1225,7 @@ namespace tl
                 transition(
                     cmd,
                     VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_ACCESS_NONE,
-                    VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+                    uploadSrcStage(p.currentLayout),
                     VK_ACCESS_TRANSFER_WRITE_BIT,
                     VK_PIPELINE_STAGE_TRANSFER_BIT);
 
