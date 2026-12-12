@@ -435,18 +435,25 @@ namespace tl
             if (fontInfo.family.empty())
                 return out;
 
-            FT_Face face = p.getFTFace(fontInfo);
-
-            float scale;
-            FT_Error ftError = setFacePixelSize(face, fontInfo.size, scale);
-            if (ftError)
+            try
             {
-                _log("Cannot set font size for metrics", log::Type::Error);
-                // Optional: fall back to face defaults or return zeroed metrics
+                FT_Face face = p.getFTFace(fontInfo);
+
+                float scale;
+                FT_Error ftError = setFacePixelSize(face, fontInfo.size, scale);
+                if (ftError)
+                {
+                    _log("Cannot set font size for metrics", log::Type::Error);
+                    // Optional: fall back to face defaults or return zeroed metrics
+                }
+                out.ascender = face->size->metrics.ascender / 64;
+                out.descender = face->size->metrics.descender / 64;
+                out.lineHeight = face->size->metrics.height / 64;
             }
-            out.ascender = face->size->metrics.ascender / 64;
-            out.descender = face->size->metrics.descender / 64;
-            out.lineHeight = face->size->metrics.height / 64;
+            catch(const std::exception& e)
+            {
+                _log("Cannot get metrics", log::Type::Error);
+            }
             return out;
         }
 

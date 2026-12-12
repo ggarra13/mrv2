@@ -55,7 +55,7 @@ namespace mrv
 
         if (!fontSystem->hasFont(out))
         {
-            fontSystem->addFont(out);
+            fontSystem->addFont(path.get());
         }
         return out;
     }
