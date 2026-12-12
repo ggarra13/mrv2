@@ -50,6 +50,7 @@ namespace mrv
 
     DragButton::~DragButton()
     {
+        Fl::remove_timeout(update_drag_cb, this);
     }
 
     void DragButton::update_drag()
