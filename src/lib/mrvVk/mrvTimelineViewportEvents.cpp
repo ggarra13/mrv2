@@ -772,6 +772,9 @@ namespace mrv
                 p.multilineText = std::make_shared<VKTextShape>();
                 shape = p.multilineText;
 
+                if (!p.fontSystem)
+                    p.fontSystem = image::FontSystem::create(context);
+
                 shape->fontSystem = p.fontSystem;
                 fs::path fontPath = fontList[(unsigned)font];
                 shape->fontPath = tl::file::fromFileSystem(fontPath);
