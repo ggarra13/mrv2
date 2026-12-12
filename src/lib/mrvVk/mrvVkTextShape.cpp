@@ -871,6 +871,7 @@ namespace mrv
         {
             json.at("fontPath").get_to(value.fontPath);
         }
+        value.emojiPath = image::emojiFont();
 
         // If invalid font path, choose the first font on the system.
         if (value.fontPath.empty() || !fs::exists(value.fontPath))
