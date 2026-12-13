@@ -17,15 +17,13 @@ Fixes
 
 - UI/Annotations: The UI would not refresh when changing between a hard and a soft brush.
 
-- Vulkan/Text: Text annotations could crash the Vulkan backend when switching fonts.
+- UI/Wayland: Text annotations could crash GNOME 51 when switching fonts with the tablet.
 
 - UI/Windows: Panels can now again be dragged with the mouse.
 
 - UI/Wayland: Kwin now responds properly to the tablet events.
 
-- UI/Wayland: Support for windows with decorations (questions, color picker, etc) have been dropped as GNOME 51 would have problems with them due to a bug in th e compositor.
-
-
+- UI/Wayland: Support for windows with decorations (questions, color picker, etc) have been dropped as GNOME 51 would have problems with them due to a bug in the compositor at 100% DPI.
 
 Libraries  	 
 ---------
