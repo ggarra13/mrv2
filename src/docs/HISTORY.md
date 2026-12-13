@@ -1,7 +1,11 @@
 v1.9.0
 ======
 
+Fixes
+-----
+
 - UI/Linux: Fixed mrv2 desktop categories.
+
 
 v1.8.9
 ======
