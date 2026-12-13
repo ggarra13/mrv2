@@ -39,7 +39,7 @@ The free version still includes:
 ```
 Tone-mapping (OpenGL) and HDR (Vulkan)
 OpenEXR layer switching
-Python Editor for interactive editing of pyrhon scripts.
+Python Editor for interactive editing of python scripts.
 Saving Images and Movies with Audio
 Annotations
 Limited WebRTC Remote Reviews (2 artists for 30 minutes)
