@@ -107,9 +107,6 @@ namespace mrv
             Fl_Group* bg = new Fl_Group(g->x(), Y + 20, g->w(), 50);
             bg->begin();
 
-            // bg = new Fl_Group(g->x(), Y + 20, g->w(), 40);
-            // bg->begin();
-
             auto cW = new Widget< Fl_Choice >(
                 g->x() + 100, Y + 20, g->w() - 100, 20, _("Font"));
             c = cW;
@@ -125,7 +122,7 @@ namespace mrv
 #endif
 
 #ifdef VULKAN_BACKEND
-            const std::vector<fs::path>& fontList = image::discoverSystemFonts();
+            const std::vector<fs::path>& fontList = image::discoverSystemFonts(true);
             for (const auto& font : fontList)
             {
                 auto u8 = font.filename().u8string();
@@ -138,7 +135,7 @@ namespace mrv
 #endif
 
 #ifdef WEBGPU_BACKEND
-            const std::vector<fs::path>& fontList = image::discoverSystemFonts();
+            const std::vector<fs::path>& fontList = image::discoverSystemFonts(true);
             for (const auto& font : fontList)
             {
                 auto u8 = font.filename().u8string();
@@ -159,19 +156,16 @@ namespace mrv
             cW->callback(
                 [=, this](auto o)
                 {
-                    int font = o->value();
                     auto view = p.ui->uiView;
+                    const Fl_Menu_Item* item = c->mvalue();
+                    std::string selectedFontName = item->label();
 #ifdef OPENGL_BACKEND
-                    auto numFonts = Fl::set_fonts("-*");
                     settings->setValue(kTextFont, font);
                     MultilineInput* w = view->getMultilineInput();
                     if (!w)
                         return;
-                    if (font >= numFonts)
-                        font = FL_HELVETICA;
-                    int attrs = 0;
-                    const char* fontName =
-                        Fl::get_font_name((Fl_Font)font, &attrs);
+
+                    int font = fonts::compare(selectedFontName);
                     w->textfont((Fl_Font)font);
                     w->redraw();
 #endif
@@ -181,10 +175,8 @@ namespace mrv
                     auto w = view->getMultilineInput();
                     if (!w)
                         return;
-                    const Fl_Menu_Item* item = c->mvalue();
-                    std::string selectedFontName = item->label();
 
-                    const std::vector<fs::path>& fontList = image::discoverSystemFonts();
+                    const std::vector<fs::path>& fontList = image::discoverSystemFonts(true);
                     if (fontList.empty())
                     {
                         LOG_ERROR("No fonts installed on this system.");

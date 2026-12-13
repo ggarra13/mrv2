@@ -139,7 +139,8 @@ namespace tl
         };
 
         //! Return the list of all fonts found in the current OS.
-        std::vector<fs::path> discoverSystemFonts();
+        //! Optionally filter italic, bold and oblique fonts.
+        std::vector<fs::path> discoverSystemFonts(bool filter = false);
 
         //! Return an installed emoji font is available.
         file::Path emojiFont();

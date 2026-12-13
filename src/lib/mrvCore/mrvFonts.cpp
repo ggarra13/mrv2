@@ -22,6 +22,9 @@ namespace mrv
                 const char* fontName = Fl::get_font_name((Fl_Font)i, &attrs);
                 if (!fontName)
                     continue;
+                if ((attrs & FL_BOLD) ||
+                    (attrs & FL_ITALIC))
+                    continue;
                 out.push_back(fontName);
             }
             return out;

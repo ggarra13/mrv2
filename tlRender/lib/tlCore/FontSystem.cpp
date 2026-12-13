@@ -949,7 +949,7 @@ namespace tl
             return out;
         }
 
-        std::vector<fs::path> discoverSystemFonts()
+        std::vector<fs::path> discoverSystemFonts(bool filter)
         {
             std::vector<fs::path> out;
             const std::vector<fs::path> fontDirs = getSystemFontPaths();
@@ -969,7 +969,7 @@ namespace tl
                         continue;
 
                     const auto filename = entry.path().filename().string();
-                    if (std::regex_search(filename, excludeRegex))
+                    if (filter && std::regex_search(filename, excludeRegex))
                         continue;
 
                     const auto ext = entry.path().extension().string();
