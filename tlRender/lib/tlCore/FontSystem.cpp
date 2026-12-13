@@ -24,6 +24,7 @@
 #include <set>
 #include <iostream>
 #include <fstream>
+#include <regex>
 #include <vector>
 #include <cstdint>
 
@@ -953,6 +954,11 @@ namespace tl
             std::vector<fs::path> out;
             const std::vector<fs::path> fontDirs = getSystemFontPaths();
 
+            // Exclude bold, italic and oblique variants.
+            static const std::regex excludeRegex(
+                R"(bold|italic|oblique)",
+                std::regex_constants::icase);
+
             for (const auto& dir : fontDirs)
             {
                 if (!fs::exists(dir) || !fs::is_directory(dir))
@@ -960,6 +966,10 @@ namespace tl
 
                 for (const auto& entry : fs::recursive_directory_iterator(dir)) {
                     if (!entry.is_regular_file())
+                        continue;
+
+                    const auto filename = entry.path().filename().string();
+                    if (std::regex_search(filename, excludeRegex))
                         continue;
 
                     const auto ext = entry.path().extension().string();
