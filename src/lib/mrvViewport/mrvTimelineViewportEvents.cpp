@@ -1758,6 +1758,9 @@ namespace mrv
             p.mousePos = _getFocus();
             p.mousePress = p.mousePos;
 
+            if (!children() && Fl::focus() != this)
+                take_focus();
+
 #if defined(VULKAN_BACKEND) || defined(WEBGPU_BACKEND)
             if (p.multilineText)
             {
