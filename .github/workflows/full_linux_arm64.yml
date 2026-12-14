@@ -178,7 +178,7 @@ jobs:
         with:
           name: mrv2-Linux-arm64
           path: |
-            packages/BUILD-Linux-amd64/Release/mrv2-*.deb
-            packages/BUILD-Linux-amd64/Release/mrv2-*.rpm
-            packages/BUILD-Linux-amd64/Release/mrv2-*.tar.gz
+            packages/BUILD-Linux-aarch64/Release/mrv2-*.deb
+            packages/BUILD-Linux-aarch64/Release/mrv2-*.rpm
+            packages/BUILD-Linux-aarch64/Release/mrv2-*.tar.gz
           if-no-files-found: warn
