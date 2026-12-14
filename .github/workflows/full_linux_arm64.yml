@@ -124,10 +124,10 @@ jobs:
             chmod 600 ~/.ssh/id_ed25519
             ssh-keyscan github.com >> ~/.ssh/known_hosts
 
-      - name: Add SourceForge to known_hosts
-        run: |
-          mkdir -p ~/.ssh
-          ssh-keyscan frs.sourceforge.net >> ~/.ssh/known_hosts
+      # - name: Add SourceForge to known_hosts
+      #   run: |
+      #     mkdir -p ~/.ssh
+      #     ssh-keyscan frs.sourceforge.net >> ~/.ssh/known_hosts
 
       - name: Set executable permissions
         run: |
@@ -169,6 +169,16 @@ jobs:
         run: |
           ./etc/runme_nolog.sh -t package clean 
 
-      - name: Upload binaries
-        run: |
-          ./bin/release/upload_sourceforge.sh
+      # - name: Upload binaries
+      #   run: |
+      #     ./bin/release/upload_sourceforge.sh
+      
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: mrv2-Linux-arm64
+          path: |
+            packages/BUILD-Linux-amd64/Release/mrv2-*.deb
+            packages/BUILD-Linux-amd64/Release/mrv2-*.rpm
+            packages/BUILD-Linux-amd64/Release/mrv2-*.tar.gz
+          if-no-files-found: warn

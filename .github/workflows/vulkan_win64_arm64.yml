@@ -315,11 +315,11 @@ jobs:
         run: |
           icacls "ssh\id_rsa" /inheritance:r /grant:r "%USERNAME%:R"
 
-      - name: Add SourceForge to known_hosts
-        shell: bash
-        run: |
-          mkdir -p ~/.ssh
-          ssh-keyscan frs.sourceforge.net >> ~/.ssh/known_hosts
+      # - name: Add SourceForge to known_hosts
+      #   shell: bash
+      #   run: |
+      #     mkdir -p ~/.ssh
+      #     ssh-keyscan frs.sourceforge.net >> ~/.ssh/known_hosts
 
       - name: Set executable permissions
         run: |
@@ -362,6 +362,15 @@ jobs:
         run: |
           ./etc/runme_nolog.sh -v -t package -vk clean
 
-      - name: Upload binaries
-        run: |
-          ./bin/release/upload_sourceforge.sh -vk
+      # - name: Upload binaries
+      #   run: |
+      #     ./bin/release/upload_sourceforge.sh -vk
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: vmrv2-Windows-vulkan-arm64
+          path: |
+            packages/Windows-vulkan-amd64/Release/vmrv2-*.exe
+            packages/Windows-vulkan-amd64/Release/vmrv2-*.zip
+          if-no-files-found: warn

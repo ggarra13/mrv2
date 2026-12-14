@@ -295,8 +295,16 @@ jobs:
           TLRENDER_YASM: ON
         run: ./etc/runme_nolog.sh -t package -vk
 
-      - name: Upload binaries
-        run: ./bin/release/upload_sourceforge.sh -vk
+      # - name: Upload binaries
+      #   run: ./bin/release/upload_sourceforge.sh -vk
+        
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: vmrv2-Darwin-vulkan-arm64
+          path: |
+            packages/Darwin-vulkan-amd64/Release/vmrv2-*.dmg
+          if-no-files-found: warn
 
       # ── 12. Cleanup — delete the ephemeral keychain ───────────────────────
       # This step runs even if earlier steps fail so the certificate is
