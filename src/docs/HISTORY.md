@@ -11,6 +11,8 @@ Fixes
 
 - UI/Linux: Fixed mrv2 desktop categories.
 
+- UI/Wayland/Pen:  Surfaces with decorations would make widgets unselecteable dure to drawing the shadow surface in front of the window.  libdecor bug.
+
 
 v1.8.9
 ======
