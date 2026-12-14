@@ -1,8 +1,13 @@
 v1.9.0
 ======
 
+ChangeLog
+---------
+
 Fixes
 -----
+
+- Some standing Validation and, more so, Sync errors which I was unaware existed, on the Vulkan backend.
 
 - UI/Linux: Fixed mrv2 desktop categories.
 
