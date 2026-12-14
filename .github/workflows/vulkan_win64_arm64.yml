@@ -371,6 +371,6 @@ jobs:
         with:
           name: vmrv2-Windows-vulkan-arm64
           path: |
-            packages/Windows-vulkan-amd64/Release/vmrv2-*.exe
-            packages/Windows-vulkan-amd64/Release/vmrv2-*.zip
+            packages/Windows-vulkan-aarch64/Release/vmrv2-*.exe
+            packages/Windows-vulkan-aarch64/Release/vmrv2-*.zip
           if-no-files-found: warn

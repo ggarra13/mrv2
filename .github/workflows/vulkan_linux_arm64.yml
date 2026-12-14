@@ -266,7 +266,7 @@ jobs:
         with:
           name: vmrv2-Linux-vulkan-arm64
           path: |
-            packages/Linux-vulkan-amd64/Release/vmrv2-*.rpm
-            packages/Linux-vulkan-amd64/Release/vmrv2-*.deb
-            packages/Linux-vulkan-amd64/Release/vmrv2-*.tar.gz
+            packages/Linux-vulkan-aarch64/Release/vmrv2-*.rpm
+            packages/Linux-vulkan-aarch64/Release/vmrv2-*.deb
+            packages/Linux-vulkan-aarch64/Release/vmrv2-*.tar.gz
           if-no-files-found: warn

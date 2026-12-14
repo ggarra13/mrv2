@@ -303,7 +303,7 @@ jobs:
         with:
           name: vmrv2-Darwin-vulkan-arm64
           path: |
-            packages/Darwin-vulkan-amd64/Release/vmrv2-*.dmg
+            packages/Darwin-vulkan-arm64/Release/vmrv2-*.dmg
           if-no-files-found: warn
 
       # ── 12. Cleanup — delete the ephemeral keychain ───────────────────────
