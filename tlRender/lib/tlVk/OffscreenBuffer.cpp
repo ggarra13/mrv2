@@ -38,6 +38,52 @@ namespace tl
 
         namespace
         {
+            void makeOffscreenDependencies(VkSubpassDependency deps[2],
+                                           bool depth)
+            {
+                const VkPipelineStageFlags depthStages = depth ?
+                                                         (VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT |
+                                                          VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT) : 0;
+                const VkAccessFlags depthAccess = depth ?
+                                                  (VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT |
+                                                   VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT) : 0;
+
+                // Previous users of this buffer: earlier passes, sampling in a
+                // shader, or a transfer (blit/copy).  The external scope covers
+                // earlier command buffers in submission order too.
+                deps[0] = {};
+                deps[0].srcSubpass    = VK_SUBPASS_EXTERNAL;
+                deps[0].dstSubpass    = 0;
+                deps[0].srcStageMask  = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT |
+                                        VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT |
+                                        VK_PIPELINE_STAGE_TRANSFER_BIT | depthStages;
+                deps[0].srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT |
+                                        VK_ACCESS_SHADER_READ_BIT |
+                                        VK_ACCESS_TRANSFER_READ_BIT |
+                                        VK_ACCESS_TRANSFER_WRITE_BIT |
+                                        (depth ? VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT : 0);
+                deps[0].dstStageMask  = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT |
+                                        depthStages;
+                deps[0].dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_READ_BIT |
+                                        VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | depthAccess;
+
+                // Later users: sampling the result, transfers, or another pass.
+                deps[1] = {};
+                deps[1].srcSubpass    = 0;
+                deps[1].dstSubpass    = VK_SUBPASS_EXTERNAL;
+                deps[1].srcStageMask  = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT |
+                                        (depth ? VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT : 0);
+                deps[1].srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT |
+                                        (depth ? VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT : 0);
+                deps[1].dstStageMask  = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT |
+                                        VK_PIPELINE_STAGE_TRANSFER_BIT |
+                                        VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT |
+                                        depthStages;
+                deps[1].dstAccessMask = VK_ACCESS_SHADER_READ_BIT |
+                                        VK_ACCESS_TRANSFER_READ_BIT |
+                                        VK_ACCESS_COLOR_ATTACHMENT_READ_BIT |
+                                        VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | depthAccess;
+            }
 
             VkSampleCountFlagBits getVulkanSamples(OffscreenSampling sampling)
             {
@@ -1060,10 +1106,15 @@ namespace tl
                 subpass.pDepthStencilAttachment = &depthRef;
             }
 
+            VkSubpassDependency deps[2];
+            makeOffscreenDependencies(deps, hasDepth() || hasStencil());
+
             VkRenderPassCreateInfo rpInfo{};
             rpInfo.sType           = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
             rpInfo.attachmentCount = static_cast<uint32_t>(attachments.size());
             rpInfo.pAttachments    = attachments.data();
+            rpInfo.dependencyCount = 2;
+            rpInfo.pDependencies   = deps;
             rpInfo.subpassCount    = 1;
             rpInfo.pSubpasses      = &subpass;
 
@@ -1158,10 +1209,15 @@ namespace tl
                 subpass.pDepthStencilAttachment = &depthRef;
             }
 
+            VkSubpassDependency deps[2];
+            makeOffscreenDependencies(deps, hasDepth() || hasStencil());
+
             VkRenderPassCreateInfo rpInfo{};
             rpInfo.sType           = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
             rpInfo.attachmentCount = static_cast<uint32_t>(attachments.size());
             rpInfo.pAttachments    = attachments.data();
+            rpInfo.dependencyCount = 2;
+            rpInfo.pDependencies   = deps;
             rpInfo.subpassCount    = 1;
             rpInfo.pSubpasses      = &subpass;
 

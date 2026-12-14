@@ -877,6 +877,10 @@ namespace mrv
             // Get frameIndex
             frameIndex = frameIndex % vlk::MAX_FRAMES_IN_FLIGHT;
 
+            // Clear the frame; this also transitions the image to PRESENT_SRC.
+            begin_render_pass(cmd);
+            end_render_pass(cmd);
+
             bool changed_screen = false;
             if (p.screen_index != this->screen_num())
             {
@@ -888,10 +892,6 @@ namespace mrv
             // different scaling.  Recreate swapchain.
             if (changed_screen)
             {
-                // If we changed screen, we should still begin/end the clear
-                // render pass.
-                begin_render_pass(cmd);
-                end_render_pass(cmd);
                 m_swapchain_needs_recreation = true;
                 redraw();
                 return;
