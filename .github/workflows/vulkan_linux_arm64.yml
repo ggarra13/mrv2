@@ -262,7 +262,7 @@ jobs:
       #     ./bin/release/upload_sourceforge.sh -vk
 
       - name: Upload artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: vmrv2-Linux-vulkan-arm64
           path: |
