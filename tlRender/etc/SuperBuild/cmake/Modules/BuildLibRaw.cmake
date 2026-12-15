@@ -56,9 +56,9 @@ if (NOT LibRaw_FOUND)
 	${CMAKE_CURRENT_BINARY_DIR}/../../../deps/LibRaw/src/LibRaw/CMakeLists.txt
     )
 
-    set(LibRaw_DEPENDENCIES LibRaw_cmake ${jasper_DEP} ${LCMS2_DEP} ${ZLIB_DEP})
+    set(LibRaw_DEPENDENCIES LibRaw_cmake ${jasper_DEP} ${LCMS2_DEP}  ${ZLIB_DEP})
     if(TLRENDER_JPEG)
-	list(APPEND LibRaw_DEPENDENCIES ${TLRENDER_JPEG_DEP})
+	list(APPEND LibRaw_DEPENDENCIES ${libjpeg-turbo_DEP})
     endif()
     message(STATUS "LibRaw DEPENDENCIES=${LibRaw_DEPENDENCIES}")
     
