@@ -20,6 +20,7 @@ Libraries
 ---------
 
 - libexpat 2.11.0
+- libraw 0.22.2
 
 
 v1.8.9

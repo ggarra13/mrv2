@@ -6,16 +6,21 @@ endif()
 if (NOT LibRaw_FOUND)
     include(ExternalProject)
 
-    set(LibRaw_URL "https://www.libraw.org/data/LibRaw-0.22.0.tar.gz")  # was 0.21.1
-    set(LibRaw_TAG )
+    set(LibRaw_GIT_REPOSITORY "https://github.com/LibRaw/LibRaw.git")
+    set(LibRaw_GIT_TAG "0.22.2")
 
-    set(LibRaw_cmake_URL "https://github.com/LibRaw/LibRaw-cmake")
-    set(LibRaw_cmake_TAG 35127051d127f1e1e3dc0ec3a9f59fa48a244ddd)
+    set(LibRaw_cmake_GIT_REPOSITORY "https://github.com/LibRaw/LibRaw-cmake")
+    set(LibRaw_cmake_GIT_TAG "35127051d127f1e1e3dc0ec3a9f59fa48a244ddd")
+    
+    # set(LibRaw_cmake_GIT_REPOSITORY
+    # 	"https://github.com/LibRaw/LibRaw-cmake.git")
+    # set(LibRaw_cmake_GIT_TAG
+    # 	"eb98e4325aef2ce85d2eb031c2ff18640ca616d3")
 
     ExternalProject_Add(
 	LibRaw_cmake
-	GIT_REPOSITORY ${LibRaw_cmake_URL}
-	GIT_TAG ${LibRaw_cmake_TAG}
+	GIT_REPOSITORY ${LibRaw_cmake_GIT_REPOSITORY}
+	GIT_TAG ${LibRaw_cmake_GIT_TAG}
 	BUILD_IN_SOURCE 0
 	BUILD_ALWAYS 0
 	UPDATE_COMMAND ""
@@ -65,7 +70,8 @@ if (NOT LibRaw_FOUND)
     ExternalProject_Add(
 	LibRaw
 	PREFIX ${CMAKE_CURRENT_BINARY_DIR}/../../../deps/LibRaw
-	URL ${LibRaw_URL}
+	GIT_REPOSITORY ${LibRaw_GIT_REPOSITORY}
+	GIT_TAG ${LibRaw_GIT_TAG}
 	DEPENDS ${LibRaw_DEPENDENCIES}
 	PATCH_COMMAND ${LibRaw_PATCH}
 	LIST_SEPARATOR |
