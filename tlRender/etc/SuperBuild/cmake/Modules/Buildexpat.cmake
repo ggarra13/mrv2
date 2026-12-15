@@ -7,7 +7,7 @@ if (NOT expat_FOUND)
     include(ExternalProject)
 
     set(expat_GIT_REPOSITORY "https://github.com/libexpat/libexpat.git")
-    set(expat_GIT_TAG "R_2_7_2")  # was 2_7_1
+    set(expat_GIT_TAG "R_2_11_0")  # was 2_7_2
 
     set(expat_DEPENDENCIES )
     message(STATUS "expat DEPENDENCIES=${expat_DEPENDENCIES}")

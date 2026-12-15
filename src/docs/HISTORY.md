@@ -4,6 +4,9 @@ v1.9.0
 ChangeLog
 ---------
 
+- OTIO Image Sequences with an incorrect rate (<= 0), are fixed to use 24 FPS instead.
+
+
 Fixes
 -----
 
@@ -12,6 +15,11 @@ Fixes
 - UI/Linux: Fixed mrv2 desktop categories.
 
 - UI/Wayland/Pen:  Surfaces with decorations would make widgets unselecteable dure to drawing the shadow surface in front of the window.  libdecor bug.
+
+Libraries
+---------
+
+- libexpat 2.11.0
 
 
 v1.8.9
