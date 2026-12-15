@@ -223,6 +223,7 @@ namespace tl
             // once, in _init(), and were left pointing at the composables
             // and media references of whichever timeline was previously set.
             p.otioTimeline = value;
+            fixSeqRates(p.otioTimeline.value);
             p.indexTimeline();
             p.findSeqWatches();
             if (p.otioTimeline.value)

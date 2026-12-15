@@ -33,6 +33,9 @@ namespace tl
         //! paths that name the same file in different ways.
         std::string normalMediaPath(const file::Path&);
 
+        //! Fix sequence rates that have 0 or less than 0 to use 24 instead.
+        void fixSeqRates(OTIO_NS::Timeline* otioTimeline);
+
         //! Get the OTIO spatial coordinates of a media reference. These are
         //! optional; media without them is laid out from the image size.
         //! The coordinates are returned as authored, in the OTIO coordinate

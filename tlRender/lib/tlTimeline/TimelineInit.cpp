@@ -75,6 +75,24 @@ namespace tl
                 lexically_normal());
         }
 
+        //! Image sequence references that do not give a rate use 24 fps.
+        void fixSeqRates(OTIO_NS::Timeline* otioTimeline)
+        {
+            if (!otioTimeline) return;
+            for (auto clip : otioTimeline->find_children<OTIO_NS::Clip>())
+            {
+                for (const auto& i : clip->media_references())
+                {
+                    if (auto seq = dynamic_cast<OTIO_NS::ImageSequenceReference*>(i.second))
+                    {
+                        if (seq->rate() <= 0.0)
+                        {
+                            seq->set_rate(24.0);
+                        }
+                    }
+                }
+            }
+        }
 
         namespace
         {
@@ -584,6 +602,7 @@ namespace tl
                             otioTimeline = dynamic_cast<OTIO_NS::Timeline*>(
                                 OTIO_NS::Timeline::from_json_string(json,
                                                                     &otioError));
+                            fixSeqRates(otioTimeline);
                         }
                     }
                     else
@@ -643,6 +662,7 @@ namespace tl
                             arg(path.get()).
                             arg(otioError.details));
                     }
+                    fixSeqRates(otioTimeline);
                 }
                 else if (".otioz" == ext)
                 {
@@ -806,6 +826,8 @@ namespace tl
                      string::Format("Unsupported file format: \"{0}\"").
                      arg(path.get()).str()));
             }
+
+            fixSeqRates(otioTimeline);
 
             OTIO_NS::AnyDictionary dict;
             dict["path"] = path.get();
