@@ -961,16 +961,6 @@ namespace mrv
           << "Copyright Niklas Haas et al." << std::endl
           << std::endl;
 #endif
-#ifdef TLRENDER_LIBWEBP
-        int webp_version = WebPGetEncoderVersion();
-        o << "libwebp v"
-          << WebDecodeVersionMajor(webp_version) << "."
-          << WebDecodeVersionMinor(webp_version) << "."
-          << WebDecodeVersionRevision(webp_version) << std::endl
-          << "Copyright (c) 2010, Google Inc. All rights reserved."
-          << std::endl
-          << std::endl;
-#endif
 #ifdef TLRENDER_PNG
         o << PNG_HEADER_VERSION_STRING
           << "Copyright (c) 1995-2019 The PNG Reference Library Authors."
@@ -1007,6 +997,22 @@ namespace mrv
              "reserved."
           << endl
           << endl;
+#ifdef TLRENDER_LIBWEBP
+        int webp_version = WebPGetEncoderVersion();
+        o << "libwebp v"
+          << WebDecodeVersionMajor(webp_version) << "."
+          << WebDecodeVersionMinor(webp_version) << "."
+          << WebDecodeVersionRevision(webp_version) << std::endl
+          << "Copyright (c) 2010, Google Inc. All rights reserved."
+          << std::endl
+          << std::endl;
+#endif
+#ifdef FLTK_USE_WAYLAND
+        o << "libwayland v" << WAYLAND_VERSION << endl
+          << "Copyright © 2012 Intel Corporation"
+          << endl
+          << endl;
+#endif
 #ifdef TLRENDER_SVG
         o << "lunasvg v"
           << LUNASVG_VERSION_MAJOR << "."
@@ -1014,12 +1020,6 @@ namespace mrv
           << LUNASVG_VERSION_MICRO
           << endl
           << "Copyright (c) 2020-2026 Samuel Ugochukwu <sammycageagle@gmail.com>."        << endl
-          << endl;
-#endif
-#ifdef FLTK_USE_WAYLAND
-        o << "libwayland v" << WAYLAND_VERSION << endl
-          << "Copyright © 2012 Intel Corporation"
-          << endl
           << endl;
 #endif
 #ifdef TLRENDER_USD
