@@ -10,7 +10,7 @@ if (NOT LibRaw_FOUND)
     set(LibRaw_GIT_TAG "0.22.2")
 
     set(LibRaw_cmake_GIT_REPOSITORY "https://github.com/LibRaw/LibRaw-cmake")
-    set(LibRaw_cmake_GIT_TAG "35127051d127f1e1e3dc0ec3a9f59fa48a244ddd")
+    set(LibRaw_cmake_GIT_TAG "eb98e4325aef2ce85d2eb031c2ff18640ca616d3")
 
     ExternalProject_Add(
 	LibRaw_cmake
@@ -45,18 +45,16 @@ if (NOT LibRaw_FOUND)
     )
 
     #
-    # This copies the .cmake files from Libraw-cmake.  Two files need
-    # patching thou.
+    # This copies the .cmake files from Libraw-cmake.
     #
     set(LibRaw_PATCH
 	COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different
 	${CMAKE_CURRENT_BINARY_DIR}/../../../deps/LibRaw_cmake/src/LibRaw_cmake/cmake <SOURCE_DIR>/cmake
 	COMMAND ${CMAKE_COMMAND} -E copy_if_different
-	${CMAKE_CURRENT_SOURCE_DIR}/patches/LibRaw-patch/CMakeLists.txt 
-	${CMAKE_CURRENT_BINARY_DIR}/../../../deps/LibRaw/src/LibRaw/CMakeLists.txt
+	${CMAKE_CURRENT_BINARY_DIR}/../../../deps/LibRaw_cmake/src/LibRaw_cmake/CMakeLists.txt <SOURCE_DIR>
     )
 
-    set(LibRaw_DEPENDENCIES LibRaw_cmake ${jasper_DEP} ${LCMS2_DEP}  ${ZLIB_DEP})
+    set(LibRaw_DEPENDENCIES LibRaw_cmake ${LCMS2_DEP} ${ZLIB_DEP})
     if(TLRENDER_JPEG)
 	list(APPEND LibRaw_DEPENDENCIES ${libjpeg-turbo_DEP})
     endif()
