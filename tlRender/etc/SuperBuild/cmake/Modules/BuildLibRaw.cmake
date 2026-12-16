@@ -11,11 +11,6 @@ if (NOT LibRaw_FOUND)
 
     set(LibRaw_cmake_GIT_REPOSITORY "https://github.com/LibRaw/LibRaw-cmake")
     set(LibRaw_cmake_GIT_TAG "35127051d127f1e1e3dc0ec3a9f59fa48a244ddd")
-    
-    # set(LibRaw_cmake_GIT_REPOSITORY
-    # 	"https://github.com/LibRaw/LibRaw-cmake.git")
-    # set(LibRaw_cmake_GIT_TAG
-    # 	"eb98e4325aef2ce85d2eb031c2ff18640ca616d3")
 
     ExternalProject_Add(
 	LibRaw_cmake
@@ -41,7 +36,7 @@ if (NOT LibRaw_FOUND)
 	-DBUILD_SHARED_LIBS=ON
 	-DBUILD_STATIC_LIBS=OFF
 	-DENABLE_OPENMP=ON
-	-DENABLE_JASPER=ON
+	-DENABLE_JASPER=OFF
 	-DENABLE_LCMS=ON
 	-DENABLE_X3FTOOLS=ON
 	-DENABLE_EXAMPLES=OFF
