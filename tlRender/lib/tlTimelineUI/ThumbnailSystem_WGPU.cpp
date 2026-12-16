@@ -26,6 +26,8 @@
 #    include <emscripten/threading.h>
 #endif
 
+#include <cstdio>
+
 namespace tl
 {
     namespace timelineui
@@ -457,7 +459,6 @@ namespace tl
 
                 if (!submitted)
                 {
-                    fprintf(stderr, "not submitted\n");
                     return nullptr;
                 }
 
@@ -502,7 +503,7 @@ namespace tl
                 {
                     std::memset(
                         image->getData(), 0, image->getDataByteCount());
-                    fprintf(stderr, "not ready\n");
+                    runOnGPUThread([&] { p.thumbnailThread.buffer.reset(); });
                     return nullptr;
                 }
 
@@ -666,19 +667,22 @@ namespace tl
                     }  // try
                     catch (const std::exception& e)
                     {
-                        std::cerr << e.what() << std::endl;
+                        std::cerr << "[thumb] exception: " << e.what() << std::endl;
                     }
                     request->promise.set_value(image);
+                    if (image)
+                    {
+                        std::unique_lock<std::mutex> lock(p.thumbnailMutex.mutex);
 
-                    const std::string key = getThumbnailKey(
-                        request->path,
-                        request->mediaPath,
-                        request->mediaReferenceKey,
-                        request->height,
-                        request->time,
-                        request->options);
-                    std::unique_lock<std::mutex> lock(p.thumbnailMutex.mutex);
-                    p.thumbnailMutex.cache.add(key, image, image ? image->getDataByteCount() : 0);
+                        const std::string key = getThumbnailKey(
+                            request->path,
+                            request->mediaPath,
+                            request->mediaReferenceKey,
+                            request->height,
+                            request->time,
+                            request->options);
+                        p.thumbnailMutex.cache.add(key, image, image->getDataByteCount());
+                    }
                 }
                 else if (p.ioCacheCount() > 0 && p.ioCacheIdle(ioCacheTimeout))
                 {

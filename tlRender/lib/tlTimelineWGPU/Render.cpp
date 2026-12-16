@@ -1059,6 +1059,7 @@ namespace tl
                 size_t slotSize = renderOptions.vaoSize;
                 p.vaoPool = wgpu::VAOPool::create(ctx, slotSize);
             }
+            p.vaoPool->beginFrame();
 
             if (renderOptions.glyphTexture && !p.glyphTextureAtlas)
             {

@@ -250,7 +250,7 @@ namespace tl
                 const math::Box2i&,
                 const image::Color4f& = image::Color4f(1.F, 1.F, 1.F),
                 const timeline::ImageOptions& =
-                timeline::ImageOptions()) override {};
+                timeline::ImageOptions()) override;
 
             //! Draws an image to the internal FBO.
             void drawImage(

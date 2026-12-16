@@ -6,6 +6,8 @@
 
 #include <sstream>
 
+#include <cstdio>
+
 namespace tl
 {
     namespace timelineui
@@ -558,14 +560,20 @@ namespace tl
                             timeline->getMediaInfo(request->mediaPath, info);
                         }
                     }
-                    catch (const std::exception&)
-                    {}
+                    catch (const std::exception& e)
+                    {
+                        fprintf(stderr, "[thumb] info exception: %s\n", e.what());
+                    }
                     request->promise.set_value(info);
 
-                    const std::string key = getInfoKey(
-                        request->path, request->mediaPath, request->options);
-                    std::unique_lock<std::mutex> lock(p.infoMutex.mutex);
-                    p.infoMutex.cache.add(key, info);
+                    if (!info.video.empty() || info.audio.isValid())
+                    {
+                        const std::string key = getInfoKey(
+                            request->path, request->mediaPath,
+                            request->options);
+                        std::unique_lock<std::mutex> lock(p.infoMutex.mutex);
+                        p.infoMutex.cache.add(key, info);
+                    }
                 }
             }
         }

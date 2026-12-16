@@ -691,6 +691,27 @@ namespace tl
         }
 
         void Render::drawImage(
+            const std::shared_ptr<image::Image>& image,
+            const math::Box2i& box,
+            const image::Color4f& color,
+            const timeline::ImageOptions& imageOptions)
+        {
+            TLRENDER_P();
+
+            // _drawImageCommon() opens its own pass, so close any active one.
+            const bool inPass = p.renderPass != nullptr;
+            if (inPass)
+                endRenderPass();
+
+            drawImage(
+                image, std::shared_ptr<wgpu::Texture>(), box, color,
+                imageOptions);
+
+            if (inPass)
+                beginLoadRenderPass();
+        }
+
+        void Render::drawImage(
             const std::shared_ptr<wgpu::OffscreenBuffer>& fbo,
             const std::shared_ptr<image::Image>& image,
             const std::shared_ptr<wgpu::Texture>& tex,
