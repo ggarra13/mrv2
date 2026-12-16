@@ -2270,7 +2270,10 @@ namespace mrv
             hsv.a = calculate_brightness(in, brightness_type);
 
             c->uiPixelL->value(float_printf(buf, hsv.a));
+
+#ifndef __EMSCRIPTEN__
             c->redraw();
+#endif
         }
 
         void TimelineViewport::updatePixelBar() noexcept
