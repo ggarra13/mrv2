@@ -230,11 +230,6 @@ extern "C"
 #include <tlCore/StringFormat.h>
 
 
-#ifdef TLRENDER_RAW
-#    define __STDC_VERSION__ 201112L // Avoid compiler warning
-#    include <jasper/jas_version.h>  // Must be included last.
-#endif
-
 #if defined(TLRENDER_SSL) || defined(TLRENDER_NET)
 #    include <openssl/opensslv.h>
 #endif
@@ -925,14 +920,6 @@ namespace mrv
         o << "Imath v" << IMATH_VERSION_STRING << endl
           << "Copyright Contributors to the OpenEXR Project" << endl
           << endl;
-#ifdef TLRENDER_RAW
-        o << "Jasper v" << jas_getversion() << endl
-          << JAS_COPYRIGHT << endl
-          << "Little Color Management System v" << (LCMS_VERSION / 1000.0)
-          << endl
-          << "Copyright (c) 1998-Present Marti Maria Saguer" << endl
-          << endl;
-#endif
 #ifdef TLRENDER_AOM
         o << "libaom v3" << endl
           << "Copyright (c) 2016, Alliance for Open Media. All rights reserved."
