@@ -241,6 +241,10 @@ if(TLRENDER_PNG)
     add_definitions(-DTLRENDER_PNG)
 endif()
 
+if(TLRENDER_RAW)
+    add_definitions(-DTLRENDER_RAW)
+endif()
+
 if(TLRENDER_SSL)
     add_definitions(-DTLRENDER_SSL)
 endif()
