@@ -12,9 +12,12 @@ Fixes
 
 - Some standing Validation and, more so, Sync errors which I was unaware existed, on the Vulkan backend.
 
+- UI/Linux: Fixed a redraw of pixel color bar showing ghosted values when NANs were shown.
+
 - UI/Linux: Fixed mrv2 desktop categories.
 
 - UI/Wayland/Pen:  Surfaces with decorations would make widgets unselecteable dure to drawing the shadow surface in front of the window.  libdecor bug.
+
 
 Libraries
 ---------
