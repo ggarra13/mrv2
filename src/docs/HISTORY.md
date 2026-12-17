@@ -4,19 +4,23 @@ v1.9.0
 ChangeLog
 ---------
 
-- OTIO Image Sequences with an incorrect rate (<= 0), are fixed to use 24 FPS instead.
+- OTIO: Image Sequences with an incorrect rate (<= 0), are fixed to use 24 FPS instead.
 
-- Added two new menu functions:
+- Edit: Added two new menu functions:
   	* Edit/Tracks/Add Video Track
 	* Edit/Tracks/Add Audio Track
+
+- Edit: Display of tracks now are correcly shown, with foreground video tracks shown above the background ones.
+
+- Edit: Moving clips are now able to be done from one video track to another.  Same for audio tracks.
 
 
 Fixes
 -----
 
-- Note annotations clearing and setting from the Annotations panel on network connections.
+- Network: Note annotations clearing and setting from the Annotations panel on network connections.
 
-- Some standing Validation and, more so, Sync errors which I was unaware existed, on the Vulkan backend.
+- Vulkan: Some standing Validation and, more so, Sync errors which I was unaware existed, on the Vulkan backend.
 
 - UI/Linux: Fixed a redraw of pixel color bar showing ghosted values when NANs were shown.
 
