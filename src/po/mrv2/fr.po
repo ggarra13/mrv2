@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: mrv2 v1.2.6\n"
 "Report-Msgid-Bugs-To: ggarra13@gmail.com\n"
-"POT-Creation-Date: 2026-12-09 07:14-0300\n"
+"POT-Creation-Date: 2026-12-17 18:25-0300\n"
 "PO-Revision-Date: 2023-02-11 13:42-0300\n"
 "Last-Translator: Gonzalo Garramuño <ggarra13@gmail.com>\n"
 "Language: fr\n"
@@ -3408,6 +3408,12 @@ msgstr "Supprimer le ou les espaces vidéo à l'instant actuel."
 msgid "Remove selected items."
 msgstr "Supprimer les éléments sélectionnés."
 
+msgid "Add a new video track."
+msgstr "Ajouter une nouvelle piste vidéo."
+
+msgid "Add a new audio track."
+msgstr "Ajouter une nouvelle piste audio."
+
 msgid "Items selected must be on the same track."
 msgstr "Les éléments sélectionnés doivent être sur la même piste."
 
@@ -5147,6 +5153,12 @@ msgstr "Édition/Sélection/Ajouter une transition"
 
 msgid "Edit/Selected/Remove Items"
 msgstr "Édition/Sélection/Supprimer les éléments"
+
+msgid "Edit/Tracks/Add Video Track"
+msgstr "Édition/Pistes/Ajouter une piste vidéo"
+
+msgid "Edit/Tracks/Add Audio Track"
+msgstr "Édition/Pistes/Ajouter une piste audio"
 
 msgid "Edit/Undo"
 msgstr "Édition/Annuler"

@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: mrv2 v1.6.3\n"
 "Report-Msgid-Bugs-To: ggarra13@gmail.com\n"
-"POT-Creation-Date: 2026-12-09 07:14-0300\n"
+"POT-Creation-Date: 2026-12-17 18:25-0300\n"
 "PO-Revision-Date: 2024-08-30 23:49-0300\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -3374,6 +3374,12 @@ msgstr "वर्तमान समय पर वीडियो गैप ह�
 msgid "Remove selected items."
 msgstr "चयनित आइटम हटाएँ।"
 
+msgid "Add a new video track."
+msgstr "एक नया वीडियो ट्रैक जोड़ें।"
+
+msgid "Add a new audio track."
+msgstr "एक नया ऑडियो ट्रैक जोड़ें।"
+
 msgid "Items selected must be on the same track."
 msgstr "चयनित आइटम एक ही ट्रैक पर होने चाहिए।"
 
@@ -5069,6 +5075,12 @@ msgstr "संपादन/चयनित/ट्रांज़िशन जो
 
 msgid "Edit/Selected/Remove Items"
 msgstr "संपादन/चयनित/आइटम हटाएँ"
+
+msgid "Edit/Tracks/Add Video Track"
+msgstr "संपादन/ट्रैक/वीडियो ट्रैक जोड़ें"
+
+msgid "Edit/Tracks/Add Audio Track"
+msgstr "संपादन/ट्रैक/ऑडियो ट्रैक जोड़ें"
 
 msgid "Edit/Undo"
 msgstr "संपादन/पहले जैसा"

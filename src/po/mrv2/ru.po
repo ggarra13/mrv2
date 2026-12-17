@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: mrv2 v1.6.3\n"
 "Report-Msgid-Bugs-To: ggarra13@gmail.com\n"
-"POT-Creation-Date: 2026-12-09 07:14-0300\n"
+"POT-Creation-Date: 2026-12-17 18:25-0300\n"
 "PO-Revision-Date: 2023-02-11 13:42-0300\n"
 "Last-Translator: Gonzalo Garramuño <ggarra13@gmail.com>\n"
 "Language: ru\n"
@@ -3413,6 +3413,12 @@ msgstr "Удалить видеоразрыв(ы) в текущий момент
 msgid "Remove selected items."
 msgstr "Удалить выбранные элементы."
 
+msgid "Add a new video track."
+msgstr "Добавить новую видеодорожку."
+
+msgid "Add a new audio track."
+msgstr "Добавить новую аудиодорожку."
+
 msgid "Items selected must be on the same track."
 msgstr "Выбранные элементы должны находиться на одной дорожке."
 
@@ -5111,6 +5117,12 @@ msgstr "Правка/Выделенное/Добавить переход"
 
 msgid "Edit/Selected/Remove Items"
 msgstr "Правка/Выделенное/Удалить элементы"
+
+msgid "Edit/Tracks/Add Video Track"
+msgstr "Правка/Дорожки/Добавить видеодорожку"
+
+msgid "Edit/Tracks/Add Audio Track"
+msgstr "Правка/Дорожки/Добавить аудиодорожку"
 
 msgid "Edit/Undo"
 msgstr "Правка/Отменить"

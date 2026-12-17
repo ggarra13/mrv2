@@ -6,9 +6,9 @@
 #, fuzzy
 msgid ""
 msgstr ""
-"Project-Id-Version: mrv2 v1.8.9\n"
+"Project-Id-Version: mrv2 v1.9.0\n"
 "Report-Msgid-Bugs-To: ggarra13@gmail.com\n"
-"POT-Creation-Date: 2026-12-11 03:25-0300\n"
+"POT-Creation-Date: 2026-12-17 18:25-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -3185,6 +3185,12 @@ msgstr ""
 msgid "Remove selected items."
 msgstr ""
 
+msgid "Add a new video track."
+msgstr ""
+
+msgid "Add a new audio track."
+msgstr ""
+
 msgid "Items selected must be on the same track."
 msgstr ""
 
@@ -4834,6 +4840,12 @@ msgid "Edit/Selected/Add Transition"
 msgstr ""
 
 msgid "Edit/Selected/Remove Items"
+msgstr ""
+
+msgid "Edit/Tracks/Add Video Track"
+msgstr ""
+
+msgid "Edit/Tracks/Add Audio Track"
 msgstr ""
 
 msgid "Edit/Undo"

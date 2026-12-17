@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: mrv2 v1.7.8\n"
 "Report-Msgid-Bugs-To: ggarra13@gmail.com\n"
-"POT-Creation-Date: 2026-12-09 07:14-0300\n"
+"POT-Creation-Date: 2026-12-17 18:25-0300\n"
 "PO-Revision-Date: 2026-09-29 22:48+0900\n"
 "Last-Translator: coolvitto\n"
 "Language-Team: \n"
@@ -3344,6 +3344,12 @@ msgstr "現在の時刻のビデオギャップを削除します。"
 msgid "Remove selected items."
 msgstr "選択した項目を削除します。"
 
+msgid "Add a new video track."
+msgstr "新しいビデオトラックを追加"
+
+msgid "Add a new audio track."
+msgstr "新しいオーディオトラックを追加"
+
 msgid "Items selected must be on the same track."
 msgstr "選択されたアイテムは同じトラック上にある必要があります。"
 
@@ -5009,6 +5015,12 @@ msgstr "編集/選択/トランジションを追加"
 
 msgid "Edit/Selected/Remove Items"
 msgstr "編集/選択/項目を削除"
+
+msgid "Edit/Tracks/Add Video Track"
+msgstr "編集/トラック/ビデオトラックを追加"
+
+msgid "Edit/Tracks/Add Audio Track"
+msgstr "編集/トラック/オーディオトラックを追加"
 
 msgid "Edit/Undo"
 msgstr "編集/元に戻す"

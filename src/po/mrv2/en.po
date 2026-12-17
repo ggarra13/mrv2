@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: mrv2 v1.1.6\n"
 "Report-Msgid-Bugs-To: ggarra13@gmail.com\n"
-"POT-Creation-Date: 2026-12-09 07:14-0300\n"
+"POT-Creation-Date: 2026-12-17 18:25-0300\n"
 "PO-Revision-Date: 2024-05-09 12:13-0300\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -3383,6 +3383,12 @@ msgstr "Remove video gap(s) at current time."
 msgid "Remove selected items."
 msgstr "Remove selected items."
 
+msgid "Add a new video track."
+msgstr "Add a new video track."
+
+msgid "Add a new audio track."
+msgstr "Add a new audio track."
+
 msgid "Items selected must be on the same track."
 msgstr "Items selected must be on the same track."
 
@@ -5064,6 +5070,12 @@ msgstr "Edit/Selected/Add Transition"
 
 msgid "Edit/Selected/Remove Items"
 msgstr "Edit/Selected/Remove Items"
+
+msgid "Edit/Tracks/Add Video Track"
+msgstr "Edit/Tracks/Add Video Track"
+
+msgid "Edit/Tracks/Add Audio Track"
+msgstr "Edit/Tracks/Add Audio Track"
 
 msgid "Edit/Undo"
 msgstr "Edit/Undo"
