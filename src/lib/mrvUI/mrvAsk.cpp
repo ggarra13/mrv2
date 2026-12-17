@@ -57,7 +57,6 @@ namespace mrv
         Fl_Group::current(0);
         // create a new top level window
         Fl_Window* w = message_form = new Fl_Window(410, 103);
-        w->clear_border();
         message_form->callback(button_cb);
         Fl_Group* g = new Fl_Group(0, 0, 410, 103);
         g->box(FL_UP_BOX);
