@@ -1854,6 +1854,64 @@ namespace mrv
 #endif
     }
 
+    //! Menu function to add a video track.
+    void edit_add_video_track_cb(Fl_Menu_* m, ViewerUI* ui)
+    {
+        if (handleFocusEvent(ui, _("Add a new video track.")))
+            return;
+
+        auto player = ui->uiView->getTimelinePlayer();
+        if (!player)
+            return;
+
+        edit_store_undo(player, ui);
+
+        auto timeline = player->getTimeline();
+
+        // Append a new video track
+        appendChild(
+            timeline->tracks(),
+            new Track("Video", std::nullopt, Track::Kind::video));
+
+        updateTimeline(timeline, ui);
+        toOtioFile(timeline, ui);
+
+        edit_clear_redo(ui);
+
+#ifdef MRV2_NETWORK
+        tcp->pushMessage("Edit/Tracks/Add Video Track", 1);
+#endif
+    }
+
+    //! Menu function to add an audio track.
+    void edit_add_audio_track_cb(Fl_Menu_* m, ViewerUI* ui)
+    {
+        if (handleFocusEvent(ui, _("Add a new audio track.")))
+            return;
+
+        auto player = ui->uiView->getTimelinePlayer();
+        if (!player)
+            return;
+
+        edit_store_undo(player, ui);
+
+        auto timeline = player->getTimeline();
+
+        // Append a new audio track
+        appendChild(
+            timeline->tracks(),
+            new Track("Audio", std::nullopt, Track::Kind::audio));
+
+        updateTimeline(timeline, ui);
+        toOtioFile(timeline, ui);
+
+        edit_clear_redo(ui);
+
+#ifdef MRV2_NETWORK
+        tcp->pushMessage("Edit/Tracks/Add Audio Track", 1);
+#endif
+    }
+
     void _addTransition(const OTIO_NS::Item* left, const OTIO_NS::Item* right)
     {
         if (!left || !right)

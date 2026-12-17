@@ -705,7 +705,7 @@ namespace mrv
                     clear_note_annotation_cb(ui);
                     if (annotationsPanel)
                     {
-                        //annotationsPanel->notes->value("");
+                        annotationsPanel->notes->value("");
                     }
                 }
                 else if (c == "Create Note Annotation")
@@ -720,7 +720,7 @@ namespace mrv
                     add_note_annotation_cb(ui, text);
                     if (annotationsPanel)
                     {
-                        //annotationsPanel->notes->value(text.c_str());
+                        annotationsPanel->notes->value(text.c_str());
                     }
                 }
                 else if (c == "Create Shape")
@@ -1418,6 +1418,26 @@ namespace mrv
                     }
                     timelineui::DisplayOptions value = message["value"];
                     ui->uiTimeline->setDisplayOptions(value);
+                }
+                else if (c == "Edit/Tracks/Add Video")
+                {
+                    bool receive = uiPrefs->ReceiveTimeline->value();
+                    if (!receive)
+                    {
+                        tcp->unlock();
+                        return;
+                    }
+                    edit_add_video_track_cb(nullptr, ui);
+                }
+                else if (c == "Edit/Tracks/Add Audio")
+                {
+                    bool receive = uiPrefs->ReceiveTimeline->value();
+                    if (!receive)
+                    {
+                        tcp->unlock();
+                        return;
+                    }
+                    edit_add_audio_track_cb(nullptr, ui);
                 }
                 else if (c == "Timeline/FrameView")
                 {

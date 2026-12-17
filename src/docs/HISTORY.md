@@ -6,9 +6,15 @@ ChangeLog
 
 - OTIO Image Sequences with an incorrect rate (<= 0), are fixed to use 24 FPS instead.
 
+- Added two new menu functions:
+  	* Edit/Tracks/Add Video Track
+	* Edit/Tracks/Add Audio Track
+
 
 Fixes
 -----
+
+- Note annotations clearing and setting from the Annotations panel on network connections.
 
 - Some standing Validation and, more so, Sync errors which I was unaware existed, on the Vulkan backend.
 

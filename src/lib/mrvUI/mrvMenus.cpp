@@ -1792,6 +1792,15 @@ namespace mrv
                 kEditRemoveSelected.hotkey(),
                 (Fl_Callback*)edit_selected_remove_cb, ui, mode);
 
+            menu->add(
+                _("Edit/Tracks/Add Video Track"), 0,
+                // kEditAddVideoTrack.hotkey(),
+                (Fl_Callback*)edit_add_video_track_cb, ui, mode);
+
+            menu->add(
+                _("Edit/Tracks/Add Audio Track"), 0,
+                // kEditAddAudioTrack.hotkey(),
+                (Fl_Callback*)edit_add_audio_track_cb, ui, mode);
 
             menu->add(
                 _("Edit/Undo"), kEditUndo.hotkey(),
