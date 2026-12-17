@@ -1876,6 +1876,8 @@ namespace mrv
         updateTimeline(timeline, ui);
         toOtioFile(timeline, ui);
 
+        ui->uiTimeline->frameView();
+
         edit_clear_redo(ui);
 
 #ifdef MRV2_NETWORK
@@ -1906,6 +1908,8 @@ namespace mrv
         toOtioFile(timeline, ui);
 
         edit_clear_redo(ui);
+
+        ui->uiTimeline->frameView();
 
 #ifdef MRV2_NETWORK
         tcp->pushMessage("Edit/Tracks/Add Audio Track", 1);
@@ -2678,6 +2682,33 @@ namespace mrv
         updateTimeline(player->getTimeline(), ui);
     }
 
+    //! Move the annotations of a clip that changed tracks.  Annotations are
+    //! not tied to a track, so the rest are left where they are.
+    static void moveClipAnnotations(
+        const OTIO_NS::TimeRange& range,
+        const OTIO_NS::RationalTime& insertTime, ViewerUI* ui)
+    {
+        auto view = ui->uiView;
+        auto player = view->getTimelinePlayer();
+        if (!player)
+            return;
+
+        auto annotations = deepCopyAnnotations(player->getAllAnnotations());
+        for (auto& annotation : annotations)
+        {
+            if (annotation->allFrames || !range.contains(annotation->time))
+                continue;
+            annotation->time =
+                insertTime + (annotation->time - range.start_time());
+        }
+        player->setAllAnnotations(annotations);
+
+        App::unsaved_edits = true;
+        ui->uiMain->update_title_bar();
+
+        view->redraw();
+    }
+
     //! Associated items (like the audio of a video clip) are sent along with
     //! the clicked item.  An item can be both selected and associated with
     //! another selected item, so remove any duplicates.
@@ -2812,6 +2843,45 @@ namespace mrv
             auto toTrack = trackAt(tracks, move.toTrack);
             if (!toTrack)
                 continue;
+
+            if (move.fromTrack != move.toTrack)
+            {
+                // The destination index is one past the last child when
+                // dropping at the end of a track or on an empty one.
+                const auto rate =
+                    fromTrack->trimmed_range().duration().rate();
+                const auto oldRange =
+                    fromItem->trimmed_range_in_parent().value();
+
+                RationalTime insertTime(0.0, rate);
+                if (auto item = dynamic_cast<Item*>(
+                        childAt(toTrack, move.toOtioIndex)))
+                {
+                    insertTime =
+                        item->trimmed_range_in_parent().value().start_time();
+                }
+                else
+                {
+                    const auto& children = toTrack->children();
+                    for (auto i = children.rbegin(); i != children.rend(); ++i)
+                    {
+                        if (auto last = dynamic_cast<Item*>(i->value))
+                        {
+                            insertTime = last->trimmed_range_in_parent()
+                                             .value()
+                                             .end_time_exclusive();
+                            break;
+                        }
+                    }
+                }
+
+                moveClipAnnotations(
+                    TimeRange(
+                        oldRange.start_time().rescaled_to(rate),
+                        oldRange.duration().rescaled_to(rate)),
+                    insertTime.rescaled_to(rate), ui);
+                continue;
+            }
 
             auto toChild = childAt(toTrack, toIndex);
             if (!toChild)

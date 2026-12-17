@@ -39,6 +39,8 @@ namespace tl
             struct Track
             {
                 int index = 0;
+                //! Index in the OTIO stack (disabled tracks are counted).
+                int otioTrackIndex = 0;
                 TrackType type = TrackType::kNone;
                 OTIO_NS::TimeRange timeRange;
                 std::shared_ptr<ui::Label> label;
@@ -56,8 +58,12 @@ namespace tl
                 math::Size2i size;
                 int clipHeight = 0;
                 int transitionHeight = 0;
+                //! Row occupied by the clips (empty if the track is hidden).
+                math::Box2i clipArea;
             };
             std::vector<Track> tracks;
+            //! Track indexes from the top of the display to the bottom.
+            std::vector<int> displayOrder;
 
             struct SizeData
             {
@@ -142,7 +148,7 @@ namespace tl
                 const std::shared_ptr<IItem>& item, int trackIndex) const;
 
             std::vector<MouseItemDropTarget>
-            getDropTargets(const math::Box2i& geometry, int index, int track);
+            getDropTargets(int index, int track);
         };
     } // namespace timelineui
 } // namespace tl

@@ -82,8 +82,10 @@ namespace tl
             p.thumbnailSystem = context->getSystem<timelineui::ThumbnailSystem>();
 
             const auto otioTimeline = timeline->getTimeline();
+            int otioTrackIndex = -1;
             for (const auto& child : otioTimeline->tracks()->children())
             {
+                ++otioTrackIndex;
                 if (auto otioTrack =
                         OTIO_NS::dynamic_retainer_cast<OTIO_NS::Track>(child))
                 {
@@ -92,6 +94,7 @@ namespace tl
                     Private::Track track;
                     int otioIndex = 0;
                     track.index = p.tracks.size();
+                    track.otioTrackIndex = otioTrackIndex;
                     std::string trackLabel = otioTrack->name();
                     if (OTIO_NS::Track::Kind::video == otioTrack->kind())
                     {
@@ -174,6 +177,21 @@ namespace tl
 
                     p.tracks.push_back(track);
                 }
+            }
+
+            // In OTIO, later video tracks are composited over earlier ones,
+            // so show the video tracks in reverse order (top one first),
+            // followed by the rest in their original order.
+            const int tracksSize = static_cast<int>(p.tracks.size());
+            for (int i = tracksSize - 1; i >= 0; --i)
+            {
+                if (TrackType::Video == p.tracks[i].type)
+                    p.displayOrder.push_back(i);
+            }
+            for (int i = 0; i < tracksSize; ++i)
+            {
+                if (TrackType::Video != p.tracks[i].type)
+                    p.displayOrder.push_back(i);
             }
 
             _tracksUpdate();
@@ -385,8 +403,9 @@ namespace tl
                                p.size.margin + p.size.border * 5
                                : 0;
             float y = rulerH + g.min.y;
-            for (const auto& track : p.tracks)
+            for (const int i : p.displayOrder)
             {
+                auto& track = p.tracks[i];
                 const bool visible = _isTrackVisible(track.index);
 
                 math::Size2i labelSizeHint;
@@ -404,6 +423,11 @@ namespace tl
                 track.durationLabel->setGeometry(math::Box2i(
                     g.min.x + track.size.w - durationSizeHint.w, y,
                     durationSizeHint.w, durationSizeHint.h));
+
+                track.clipArea = math::Box2i(
+                    g.min.x,
+                    y + std::max(labelSizeHint.h, durationSizeHint.h),
+                    g.w(), visible ? track.clipHeight : 0);
 
                 for (const auto& item : track.items)
                 {
@@ -495,7 +519,7 @@ namespace tl
             int tracksHeight = 0;
             bool minimumTrackHeightInit = true;
             int minimumTrackHeight = 0;
-            for (int i = 0; i < p.tracks.size(); ++i)
+            for (const int i : p.displayOrder)
             {
                 auto& track = p.tracks[i];
                 const bool visible = _isTrackVisible(track.index);
@@ -512,6 +536,11 @@ namespace tl
                     {
                         const math::Size2i& sizeHint = item->getSizeHint();
                         track.size.h = std::max(track.size.h, sizeHint.h);
+                    }
+                    // Give empty tracks a row, so items can be dropped.
+                    if (track.items.empty())
+                    {
+                        track.size.h = p.size.fontMetrics.lineHeight * 2;
                     }
                     track.clipHeight = track.size.h;
                     if (_displayOptions.trackInfo)
@@ -666,7 +695,7 @@ namespace tl
                                             Private::MouseItemData>(
                                             item, j, i));
                                     p.mouse.dropTargets =
-                                        p.getDropTargets(g, j, i);
+                                        p.getDropTargets(j, i);
                                     moveToFront(item);
                                     if (_options.editAssociatedClips)
                                     {
@@ -1117,52 +1146,58 @@ namespace tl
         }
 
         std::vector<TimelineItem::Private::MouseItemDropTarget>
-        TimelineItem::Private::getDropTargets(
-            const math::Box2i& geometry, int index, int trackIndex)
+        TimelineItem::Private::getDropTargets(int index, int trackIndex)
         {
             std::vector<MouseItemDropTarget> out;
-            if (trackIndex >= 0 && trackIndex < tracks.size())
+            const int tracksSize = static_cast<int>(tracks.size());
+            if (trackIndex < 0 || trackIndex >= tracksSize)
+                return out;
+
+            for (int t = 0; t < tracksSize; ++t)
             {
-                const auto& track = tracks[trackIndex];
-                if (track.type == tracks[trackIndex].type)
+                const auto& track = tracks[t];
+                const math::Box2i& area = track.clipArea;
+                if (track.type != tracks[trackIndex].type || area.h() <= 0)
+                    continue;
+
+                auto addTarget = [&](int i, int x, const math::Box2i& mouse)
                 {
-                    size_t i = 0;
-                    math::Box2i g;
-                    for (; i < track.items.size(); ++i)
-                    {
-                        const auto& item = track.items[i];
-                        g = item->getGeometry();
-                        if (i == index || i == (index + 1))
-                        {
-                            continue;
-                        }
-                        MouseItemDropTarget dt;
-                        dt.index = i;
-                        dt.track = trackIndex;
-                        dt.mouse = math::Box2i(
-                            g.min.x - size.handle, g.min.y, size.handle * 2,
-                            g.h());
-                        dt.draw = math::Box2i(
-                            g.min.x - size.border * 2,
-                            size.scrollPos.y + geometry.min.y, size.border * 4,
-                            geometry.h());
-                        out.push_back(dt);
-                    }
-                    if (!track.items.empty() &&
-                        index < (track.items.size() - 1))
-                    {
-                        MouseItemDropTarget dt;
-                        dt.index = i;
-                        dt.track = trackIndex;
-                        dt.mouse = math::Box2i(
-                            g.max.x - size.handle, g.min.y, size.handle * 2,
-                            g.h());
-                        dt.draw = math::Box2i(
-                            g.max.x - size.border * 2,
-                            size.scrollPos.y + geometry.min.y, size.border * 4,
-                            geometry.h());
-                        out.push_back(dt);
-                    }
+                    MouseItemDropTarget dt;
+                    dt.index = i;
+                    dt.track = t;
+                    dt.mouse = mouse;
+                    dt.draw = math::Box2i(
+                        x - size.border * 2, area.min.y, size.border * 4,
+                        area.h());
+                    out.push_back(dt);
+                };
+                auto edge = [&](int x)
+                {
+                    return math::Box2i(
+                        x - size.handle, area.min.y, size.handle * 2,
+                        area.h());
+                };
+
+                const bool source = t == trackIndex;
+                const int count = static_cast<int>(track.items.size());
+                if (0 == count)
+                {
+                    // The whole row accepts the drop.
+                    addTarget(0, area.min.x, area);
+                    continue;
+                }
+                for (int i = 0; i < count; ++i)
+                {
+                    // Dropping next to itself would not move the item.
+                    if (source && (i == index || i == index + 1))
+                        continue;
+                    const int x = track.items[i]->getGeometry().min.x;
+                    addTarget(i, x, edge(x));
+                }
+                if (!source || index < count - 1)
+                {
+                    const int x = track.items.back()->getGeometry().max.x;
+                    addTarget(count, x, edge(x));
                 }
             }
             return out;

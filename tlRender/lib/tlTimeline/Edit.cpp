@@ -386,7 +386,8 @@ namespace tl
             {
                 auto fromTrack = getTrack(move.fromTrack);
                 auto toTrack = getTrack(move.toTrack);
-                if (!fromTrack || !toTrack)
+                if (!fromTrack || !toTrack ||
+                    fromTrack->kind() != toTrack->kind())
                     continue;
                 if (move.fromOtioIndex < 0 ||
                     move.fromOtioIndex >=

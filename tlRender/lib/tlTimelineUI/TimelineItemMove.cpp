@@ -6,6 +6,8 @@
 #include "TimelineItem.h"
 #include "TimelineItemPrivate.h"
 
+#include <set>
+
 namespace tl
 {
     namespace timelineui
@@ -26,8 +28,8 @@ namespace tl
                 // other tracks, whose items do not necessarily have the same
                 // indexes (gaps, different clip splits), so they are placed
                 // by time instead of by index.
+                // An empty track is dropped onto at time zero.
                 OTIO_NS::RationalTime dropTime(0.0, 24.0);
-                bool hasDropTime = false;
                 if (dropTarget.track >= 0 && dropTarget.track < tracksSize)
                 {
                     const auto& items = p.tracks[dropTarget.track].items;
@@ -36,13 +38,11 @@ namespace tl
                     {
                         dropTime =
                             items[dropTarget.index]->getTimeRange().start_time();
-                        hasDropTime = true;
                     }
                     else if (!items.empty())
                     {
                         dropTime =
                             items.back()->getTimeRange().end_time_exclusive();
-                        hasDropTime = true;
                     }
                 }
 
@@ -67,13 +67,55 @@ namespace tl
                     return static_cast<int>(items.size());
                 };
 
+                // Position of a track among the tracks of its kind.
+                auto kindPosition = [&](int track)
+                {
+                    int out = 0;
+                    for (int i = 0; i < track; ++i)
+                    {
+                        if (p.tracks[i].type == p.tracks[track].type)
+                            ++out;
+                    }
+                    return out;
+                };
+
+                // Track of the same kind "offset" places away, or -1.
+                auto offsetTrack = [&](int track, int offset)
+                {
+                    const int position = kindPosition(track) + offset;
+                    for (int i = 0; i < tracksSize; ++i)
+                    {
+                        if (p.tracks[i].type == p.tracks[track].type &&
+                            kindPosition(i) == position)
+                            return i;
+                    }
+                    return -1;
+                };
+
+                // How many tracks the clicked item moved, say V1 to V2.
+                // Linked items move the same amount (A1 to A2).
+                const int primaryTrack = p.mouse.items[0]->track;
+                const int offset = kindPosition(dropTarget.track) -
+                                   kindPosition(primaryTrack);
+
+                // If any linked item of a kind has no track to go to, all
+                // of that kind stay put, so they do not pile onto one track.
+                std::set<TrackType> blocked;
+                for (const auto& item : p.mouse.items)
+                {
+                    if (offsetTrack(item->track, offset) < 0)
+                        blocked.insert(p.tracks[item->track].type);
+                }
+
                 std::vector<timeline::MoveData> moveData;
                 for (const auto& item : p.mouse.items)
                 {
                     const int fromTrack = item->track;
                     const int fromIndex = item->index;
-                    const int toTrack = dropTarget.track +
-                                        (item->track - p.mouse.items[0]->track);
+                    const int toTrack =
+                        blocked.count(p.tracks[fromTrack].type)
+                            ? fromTrack
+                            : offsetTrack(fromTrack, offset);
                     if (fromTrack < 0 || fromTrack >= tracksSize ||
                         toTrack < 0 || toTrack >= tracksSize)
                         continue;
@@ -87,7 +129,7 @@ namespace tl
 
                     // The clicked item uses the drop target index as is.
                     int toIndex = dropTarget.index;
-                    if (hasDropTime && toTrack != dropTarget.track)
+                    if (toTrack != dropTarget.track)
                         toIndex = findDropIndex(toTrack);
 
                     const auto& toOtioIndexes = p.tracks[toTrack].otioIndexes;
@@ -108,8 +150,10 @@ namespace tl
                     moveData.push_back(
                         {
                             timeline::MoveType::Clip,
-                            fromTrack, fromIndex, fromOtioIndex,
-                            toTrack, toIndex, toOtioIndex
+                            p.tracks[fromTrack].otioTrackIndex, fromIndex,
+                            fromOtioIndex,
+                            p.tracks[toTrack].otioTrackIndex, toIndex,
+                            toOtioIndex
                         });
                     item->p->hide();
                 }
