@@ -1950,11 +1950,14 @@ namespace mrv
                 return 1;
             }
 
+#ifndef OPENGL_BACKEND
             p.lastCursor = FL_CURSOR_NONE;
             _updateCursor();
+#endif
+
             updateCoords();
 
-            // If we are drawing or erasing, draw the cursor.
+            // If we are drawing or erasing, draw the graphic cursor.
             if (hasDrawnCursor(p.actionMode))
             {
                 if (currentVoiceOver)

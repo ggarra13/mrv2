@@ -221,17 +221,17 @@ namespace mrv
         {
             if (Fl::event_inside(x(), y(), kCrossSize, kCrossSize))
             {
-                top_window()->cursor(FL_CURSOR_ARROW);
+                App::ui->uiView->set_cursor(FL_CURSOR_ARROW);
                 return 1;
             }
             else
             {
-                top_window()->cursor(FL_CURSOR_INSERT);
+                App::ui->uiView->set_cursor(FL_CURSOR_INSERT);
             }
             break;
         }
         case FL_LEAVE:
-            top_window()->cursor(FL_CURSOR_CROSS);
+            App::ui->uiView->set_cursor(FL_CURSOR_DEFAULT);
             return 1;
         }
 

@@ -14,11 +14,13 @@ ChangeLog
 
 - Edit: Display of tracks now are correcly shown, with foreground video tracks shown above the background ones.
 
-- Edit: Moving clips are now able to be done from one video track to another.  Same for audio tracks.
+- Edit: Moving clips can now be done from one video track to another.  Same for audio tracks.
 
 
 Fixes
 -----
+
+- UI/Cursor: OpenGL backend now properly changes the cursor from an insert icon to an arrow when the cursor is positioned over the X in the text entry widget.  Regression in v1.8.9.
 
 - UI/Font: OpenGL backend would change fonts when the text entry was moved.
 
