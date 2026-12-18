@@ -20,6 +20,8 @@ ChangeLog
 Fixes
 -----
 
+- UI/Font: OpenGL backend would change fonts when the text entry was moved.
+
 - Network: Note annotations clearing and setting from the Annotations panel on network connections.
 
 - Vulkan: Some standing Validation and, more so, Sync errors which I was unaware existed, on the Vulkan backend.

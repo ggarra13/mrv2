@@ -160,12 +160,12 @@ namespace mrv
                     const Fl_Menu_Item* item = c->mvalue();
                     std::string selectedFontName = item->label();
 #ifdef OPENGL_BACKEND
-                    settings->setValue(kTextFont, font);
                     MultilineInput* w = view->getMultilineInput();
                     if (!w)
                         return;
 
                     int font = fonts::compare(selectedFontName);
+                    settings->setValue(kTextFont, font);
                     w->textfont((Fl_Font)font);
                     w->redraw();
 #endif
