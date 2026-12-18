@@ -1800,7 +1800,8 @@ namespace mrv
             menu->add(
                 _("Edit/Tracks/Add Video Track Below"),
                 kEditAddVideoTrackBelow.hotkey(),
-                (Fl_Callback*)edit_add_video_track_below_cb, ui, mode);
+                (Fl_Callback*)edit_add_video_track_below_cb, ui,
+                mode | FL_MENU_DIVIDER);
 
             menu->add(
                 _("Edit/Tracks/Add Audio Track Above"),

@@ -6,9 +6,11 @@ ChangeLog
 
 - OTIO: Image Sequences with an incorrect rate (<= 0), are fixed to use 24 FPS instead.
 
-- Edit: Added two new menu functions:
-  	* Edit/Tracks/Add Video Track
-	* Edit/Tracks/Add Audio Track
+- Edit: Added 4 new menu functions:
+  	* Edit/Tracks/Add Video Track Above
+  	* Edit/Tracks/Add Video Track Below
+	* Edit/Tracks/Add Audio Track Above
+	* Edit/Tracks/Add Audio Track Below
 
 - Edit: Display of tracks now are correcly shown, with foreground video tracks shown above the background ones.
 
