@@ -1899,10 +1899,11 @@ namespace mrv
 
         auto timeline = player->getTimeline();
 
-        // Append a new audio track
-        appendChild(
-            timeline->tracks(),
-            new Track("Audio", std::nullopt, Track::Kind::audio));
+        auto stack = timeline->tracks();
+        stack->insert_child(0,
+                            new Track("Audio", std::nullopt,
+                                      Track::Kind::audio));
+
 
         updateTimeline(timeline, ui);
         toOtioFile(timeline, ui);
@@ -1962,9 +1963,9 @@ namespace mrv
         auto timeline = player->getTimeline();
 
         // Append a new audio track
-        auto stack = timeline->tracks();
-        stack->insert_child(0,
-                            new Track("Audio", std::nullopt, Track::Kind::audio));
+        appendChild(
+            timeline->tracks(),
+            new Track("Audio", std::nullopt, Track::Kind::audio));
 
         updateTimeline(timeline, ui);
         toOtioFile(timeline, ui);
