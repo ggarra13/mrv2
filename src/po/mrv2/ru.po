@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: mrv2 v1.6.3\n"
 "Report-Msgid-Bugs-To: ggarra13@gmail.com\n"
-"POT-Creation-Date: 2026-12-17 18:25-0300\n"
+"POT-Creation-Date: 2026-12-18 04:33-0300\n"
 "PO-Revision-Date: 2023-02-11 13:42-0300\n"
 "Last-Translator: Gonzalo Garramuño <ggarra13@gmail.com>\n"
 "Language: ru\n"
@@ -3413,11 +3413,17 @@ msgstr "Удалить видеоразрыв(ы) в текущий момент
 msgid "Remove selected items."
 msgstr "Удалить выбранные элементы."
 
-msgid "Add a new video track."
-msgstr "Добавить новую видеодорожку."
+msgid "Add a new video track above."
+msgstr "Добавить новую видеодорожку выше."
 
-msgid "Add a new audio track."
-msgstr "Добавить новую аудиодорожку."
+msgid "Add a new audio track above."
+msgstr "Добавить новую аудиодорожку выше."
+
+msgid "Add a new video track below."
+msgstr "Добавить новую видеодорожку ниже."
+
+msgid "Add a new audio track below."
+msgstr "Добавить новую аудиодорожку ниже."
 
 msgid "Items selected must be on the same track."
 msgstr "Выбранные элементы должны находиться на одной дорожке."
@@ -5118,11 +5124,17 @@ msgstr "Правка/Выделенное/Добавить переход"
 msgid "Edit/Selected/Remove Items"
 msgstr "Правка/Выделенное/Удалить элементы"
 
-msgid "Edit/Tracks/Add Video Track"
-msgstr "Правка/Дорожки/Добавить видеодорожку"
+msgid "Edit/Tracks/Add Video Track Above"
+msgstr "Правка/Дорожки/Добавить видеодорожку выше"
 
-msgid "Edit/Tracks/Add Audio Track"
-msgstr "Правка/Дорожки/Добавить аудиодорожку"
+msgid "Edit/Tracks/Add Video Track Below"
+msgstr "Правка/Дорожки/Добавить видеодорожку ниже"
+
+msgid "Edit/Tracks/Add Audio Track Above"
+msgstr "Правка/Дорожки/Добавить аудиодорожку выше"
+
+msgid "Edit/Tracks/Add Audio Track Below"
+msgstr "Правка/Дорожки/Добавить аудиодорожку ниже"
 
 msgid "Edit/Undo"
 msgstr "Правка/Отменить"
@@ -9060,6 +9072,18 @@ msgstr "Удалить выбранное"
 
 msgid "Edit - Add Transition"
 msgstr "Правка - Добавить переход"
+
+msgid "Edit - Add Audio Track Above"
+msgstr "Правка - Добавить аудиодорожку выше"
+
+msgid "Edit - Add Audio Track Below"
+msgstr "Правка - Добавить аудиодорожку ниже"
+
+msgid "Edit - Add Video Track Above"
+msgstr "Правка - Добавить видеодорожку выше"
+
+msgid "Edit - Add Video Track Below"
+msgstr "Правка - Добавить видеодорожку ниже"
 
 msgid "Edit - Fill Tool"
 msgstr "Редактирование — инструмент заполнения"

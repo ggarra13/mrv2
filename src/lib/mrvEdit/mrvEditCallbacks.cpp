@@ -1855,9 +1855,9 @@ namespace mrv
     }
 
     //! Menu function to add a video track.
-    void edit_add_video_track_cb(Fl_Menu_* m, ViewerUI* ui)
+    void edit_add_video_track_above_cb(Fl_Menu_* m, ViewerUI* ui)
     {
-        if (handleFocusEvent(ui, _("Add a new video track.")))
+        if (handleFocusEvent(ui, _("Add a new video track above.")))
             return;
 
         auto player = ui->uiView->getTimelinePlayer();
@@ -1881,14 +1881,14 @@ namespace mrv
         edit_clear_redo(ui);
 
 #ifdef MRV2_NETWORK
-        tcp->pushMessage("Edit/Tracks/Add Video Track", 1);
+        tcp->pushMessage("Edit/Tracks/Add Video Track Above", 1);
 #endif
     }
 
     //! Menu function to add an audio track.
-    void edit_add_audio_track_cb(Fl_Menu_* m, ViewerUI* ui)
+    void edit_add_audio_track_above_cb(Fl_Menu_* m, ViewerUI* ui)
     {
-        if (handleFocusEvent(ui, _("Add a new audio track.")))
+        if (handleFocusEvent(ui, _("Add a new audio track above.")))
             return;
 
         auto player = ui->uiView->getTimelinePlayer();
@@ -1912,7 +1912,69 @@ namespace mrv
         ui->uiTimeline->frameView();
 
 #ifdef MRV2_NETWORK
-        tcp->pushMessage("Edit/Tracks/Add Audio Track", 1);
+        tcp->pushMessage("Edit/Tracks/Add Audio Track Above", 1);
+#endif
+    }
+
+    //! Menu function to prepend a video track.
+    void edit_add_video_track_below_cb(Fl_Menu_* m, ViewerUI* ui)
+    {
+        if (handleFocusEvent(ui, _("Add a new video track below.")))
+            return;
+
+        auto player = ui->uiView->getTimelinePlayer();
+        if (!player)
+            return;
+
+        edit_store_undo(player, ui);
+
+        auto timeline = player->getTimeline();
+
+        // Append a new video track
+        auto stack = timeline->tracks();
+        stack->insert_child(0, new Track("Video", std::nullopt,
+                                         Track::Kind::video));
+
+        updateTimeline(timeline, ui);
+        toOtioFile(timeline, ui);
+
+        ui->uiTimeline->frameView();
+
+        edit_clear_redo(ui);
+
+#ifdef MRV2_NETWORK
+        tcp->pushMessage("Edit/Tracks/Add Video Track Below", 1);
+#endif
+    }
+
+    //! Menu function to add an audio track.
+    void edit_add_audio_track_below_cb(Fl_Menu_* m, ViewerUI* ui)
+    {
+        if (handleFocusEvent(ui, _("Add a new audio track below.")))
+            return;
+
+        auto player = ui->uiView->getTimelinePlayer();
+        if (!player)
+            return;
+
+        edit_store_undo(player, ui);
+
+        auto timeline = player->getTimeline();
+
+        // Append a new audio track
+        auto stack = timeline->tracks();
+        stack->insert_child(0,
+                            new Track("Audio", std::nullopt, Track::Kind::audio));
+
+        updateTimeline(timeline, ui);
+        toOtioFile(timeline, ui);
+
+        edit_clear_redo(ui);
+
+        ui->uiTimeline->frameView();
+
+#ifdef MRV2_NETWORK
+        tcp->pushMessage("Edit/Tracks/Add Audio Track Below", 1);
 #endif
     }
 

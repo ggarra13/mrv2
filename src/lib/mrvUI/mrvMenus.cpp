@@ -1793,14 +1793,24 @@ namespace mrv
                 (Fl_Callback*)edit_selected_remove_cb, ui, mode);
 
             menu->add(
-                _("Edit/Tracks/Add Video Track"), 0,
-                // kEditAddVideoTrack.hotkey(),
-                (Fl_Callback*)edit_add_video_track_cb, ui, mode);
+                _("Edit/Tracks/Add Video Track Above"),
+                kEditAddVideoTrackAbove.hotkey(),
+                (Fl_Callback*)edit_add_video_track_above_cb, ui, mode);
 
             menu->add(
-                _("Edit/Tracks/Add Audio Track"), 0,
-                // kEditAddAudioTrack.hotkey(),
-                (Fl_Callback*)edit_add_audio_track_cb, ui, mode);
+                _("Edit/Tracks/Add Video Track Below"),
+                kEditAddVideoTrackBelow.hotkey(),
+                (Fl_Callback*)edit_add_video_track_below_cb, ui, mode);
+
+            menu->add(
+                _("Edit/Tracks/Add Audio Track Above"),
+                kEditAddAudioTrackAbove.hotkey(),
+                (Fl_Callback*)edit_add_audio_track_above_cb, ui, mode);
+
+            menu->add(
+                _("Edit/Tracks/Add Audio Track Below"),
+                kEditAddAudioTrackBelow.hotkey(),
+                (Fl_Callback*)edit_add_audio_track_below_cb, ui, mode);
 
             menu->add(
                 _("Edit/Undo"), kEditUndo.hotkey(),

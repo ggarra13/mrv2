@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: mrv2 v0.7.7\n"
 "Report-Msgid-Bugs-To: ggarra13@gmail.com\n"
-"POT-Creation-Date: 2026-12-17 18:25-0300\n"
+"POT-Creation-Date: 2026-12-18 04:33-0300\n"
 "PO-Revision-Date: 2023-02-11 13:42-0300\n"
 "Last-Translator: Gonzalo Garramuño <ggarra13@gmail.com>\n"
 "Language-Team: Spanish <es@tp.org.es>\n"
@@ -3399,11 +3399,17 @@ msgstr "Videolücke(n) an der aktuellen Zeit entfernen."
 msgid "Remove selected items."
 msgstr "Ausgewählte Elemente entfernen."
 
-msgid "Add a new video track."
-msgstr "Eine neue Videospur hinzufügen."
+msgid "Add a new video track above."
+msgstr "Eine neue Videospur darüber hinzufügen."
 
-msgid "Add a new audio track."
-msgstr "Eine neue Audiospur hinzufügen."
+msgid "Add a new audio track above."
+msgstr "Eine neue Audiospur darüber hinzufügen."
+
+msgid "Add a new video track below."
+msgstr "Eine neue Videospur darunter hinzufügen."
+
+msgid "Add a new audio track below."
+msgstr "Eine neue Audiospur darunter hinzufügen."
 
 msgid "Items selected must be on the same track."
 msgstr "Ausgewählte Elemente müssen sich auf derselben Spur befinden."
@@ -5119,11 +5125,17 @@ msgstr "Bearbeiten/Auswahl/Übergang hinzufügen"
 msgid "Edit/Selected/Remove Items"
 msgstr "Bearbeiten/Auswahl/Elemente entfernen"
 
-msgid "Edit/Tracks/Add Video Track"
-msgstr "Bearbeiten/Spuren/Videospur hinzufügen"
+msgid "Edit/Tracks/Add Video Track Above"
+msgstr "Bearbeiten/Spuren/Videospur darüber hinzufügen"
 
-msgid "Edit/Tracks/Add Audio Track"
-msgstr "Bearbeiten/Spuren/Audiospur hinzufügen"
+msgid "Edit/Tracks/Add Video Track Below"
+msgstr "Bearbeiten/Spuren/Videospur darunter hinzufügen"
+
+msgid "Edit/Tracks/Add Audio Track Above"
+msgstr "Bearbeiten/Spuren/Audiospur darüber hinzufügen"
+
+msgid "Edit/Tracks/Add Audio Track Below"
+msgstr "Bearbeiten/Spuren/Audiospur darunter hinzufügen"
 
 msgid "Edit/Undo"
 msgstr "Bearbeiten/Rckgngig"
@@ -9074,6 +9086,18 @@ msgstr "Auswahl entfernen"
 
 msgid "Edit - Add Transition"
 msgstr "Bearbeiten - Übergang hinzufügen"
+
+msgid "Edit - Add Audio Track Above"
+msgstr "Bearbeiten – Audiospur darüber hinzufügen"
+
+msgid "Edit - Add Audio Track Below"
+msgstr "Bearbeiten – Audiospur darunter hinzufügen"
+
+msgid "Edit - Add Video Track Above"
+msgstr "Bearbeiten – Videospur darüber hinzufügen"
+
+msgid "Edit - Add Video Track Below"
+msgstr "Bearbeiten – Videospur darunter hinzufügen"
 
 msgid "Edit - Fill Tool"
 msgstr "Bearbeiten – Füllwerkzeug"

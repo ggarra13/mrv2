@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: mrv2 v1.9.0\n"
 "Report-Msgid-Bugs-To: ggarra13@gmail.com\n"
-"POT-Creation-Date: 2026-12-17 18:25-0300\n"
+"POT-Creation-Date: 2026-12-18 04:33-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -3185,10 +3185,16 @@ msgstr ""
 msgid "Remove selected items."
 msgstr ""
 
-msgid "Add a new video track."
+msgid "Add a new video track above."
 msgstr ""
 
-msgid "Add a new audio track."
+msgid "Add a new audio track above."
+msgstr ""
+
+msgid "Add a new video track below."
+msgstr ""
+
+msgid "Add a new audio track below."
 msgstr ""
 
 msgid "Items selected must be on the same track."
@@ -4842,10 +4848,16 @@ msgstr ""
 msgid "Edit/Selected/Remove Items"
 msgstr ""
 
-msgid "Edit/Tracks/Add Video Track"
+msgid "Edit/Tracks/Add Video Track Above"
 msgstr ""
 
-msgid "Edit/Tracks/Add Audio Track"
+msgid "Edit/Tracks/Add Video Track Below"
+msgstr ""
+
+msgid "Edit/Tracks/Add Audio Track Above"
+msgstr ""
+
+msgid "Edit/Tracks/Add Audio Track Below"
 msgstr ""
 
 msgid "Edit/Undo"
@@ -8481,6 +8493,18 @@ msgid "Remove Selected"
 msgstr ""
 
 msgid "Edit - Add Transition"
+msgstr ""
+
+msgid "Edit - Add Audio Track Above"
+msgstr ""
+
+msgid "Edit - Add Audio Track Below"
+msgstr ""
+
+msgid "Edit - Add Video Track Above"
+msgstr ""
+
+msgid "Edit - Add Video Track Below"
 msgstr ""
 
 msgid "Edit - Fill Tool"

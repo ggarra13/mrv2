@@ -365,6 +365,12 @@ namespace mrv
 
     extern Hotkey kEditAddTransition;
 
+    extern Hotkey kEditAddVideoTrackAbove;
+    extern Hotkey kEditAddVideoTrackBelow;
+
+    extern Hotkey kEditAddAudioTrackAbove;
+    extern Hotkey kEditAddAudioTrackBelow;
+
     extern Hotkey kEditFill;
     extern Hotkey kEditMove;
     extern Hotkey kEditTrim;

@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: mrv2 v1.1.6\n"
 "Report-Msgid-Bugs-To: ggarra13@gmail.com\n"
-"POT-Creation-Date: 2026-12-17 18:25-0300\n"
+"POT-Creation-Date: 2026-12-18 04:33-0300\n"
 "PO-Revision-Date: 2024-05-09 12:13-0300\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -3383,11 +3383,17 @@ msgstr "Remove video gap(s) at current time."
 msgid "Remove selected items."
 msgstr "Remove selected items."
 
-msgid "Add a new video track."
-msgstr "Add a new video track."
+msgid "Add a new video track above."
+msgstr "Add a new video track above."
 
-msgid "Add a new audio track."
-msgstr "Add a new audio track."
+msgid "Add a new audio track above."
+msgstr "Add a new audio track above."
+
+msgid "Add a new video track below."
+msgstr "Add a new video track below."
+
+msgid "Add a new audio track below."
+msgstr "Add a new audio track below."
 
 msgid "Items selected must be on the same track."
 msgstr "Items selected must be on the same track."
@@ -5071,11 +5077,17 @@ msgstr "Edit/Selected/Add Transition"
 msgid "Edit/Selected/Remove Items"
 msgstr "Edit/Selected/Remove Items"
 
-msgid "Edit/Tracks/Add Video Track"
-msgstr "Edit/Tracks/Add Video Track"
+msgid "Edit/Tracks/Add Video Track Above"
+msgstr "Edit/Tracks/Add Video Track Above"
 
-msgid "Edit/Tracks/Add Audio Track"
-msgstr "Edit/Tracks/Add Audio Track"
+msgid "Edit/Tracks/Add Video Track Below"
+msgstr "Edit/Tracks/Add Video Track Below"
+
+msgid "Edit/Tracks/Add Audio Track Above"
+msgstr "Edit/Tracks/Add Audio Track Above"
+
+msgid "Edit/Tracks/Add Audio Track Below"
+msgstr "Edit/Tracks/Add Audio Track Below"
 
 msgid "Edit/Undo"
 msgstr "Edit/Undo"
@@ -8991,6 +9003,18 @@ msgstr "Remove Selected"
 
 msgid "Edit - Add Transition"
 msgstr "Edit - Add Transition"
+
+msgid "Edit - Add Audio Track Above"
+msgstr "Edit - Add Audio Track Above"
+
+msgid "Edit - Add Audio Track Below"
+msgstr "Edit - Add Audio Track Below"
+
+msgid "Edit - Add Video Track Above"
+msgstr "Edit - Add Video Track Above"
+
+msgid "Edit - Add Video Track Below"
+msgstr "Edit - Add Video Track Below"
 
 msgid "Edit - Fill Tool"
 msgstr "Edit - Fill Tool"

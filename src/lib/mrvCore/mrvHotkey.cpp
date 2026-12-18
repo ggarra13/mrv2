@@ -279,6 +279,12 @@ namespace mrv
 
     Hotkey kEditAddTransition(false, false, false, false, 0);
 
+    Hotkey kEditAddVideoTrackAbove(false, false, false, false, 0);
+    Hotkey kEditAddVideoTrackBelow(false, false, false, false, 0);
+
+    Hotkey kEditAddAudioTrackAbove(false, false, false, false, 0);
+    Hotkey kEditAddAudioTrackBelow(false, false, false, false, 0);
+
     Hotkey kEditFill(false, false, false, false, 0);
     Hotkey kEditMove(false, false, false, false, 0);
     Hotkey kEditTrim(false, false, false, false, 0);
@@ -567,6 +573,16 @@ namespace mrv
         HotkeyEntry(_("Remove Selected"), &kEditRemoveSelected),
 
         HotkeyEntry(_("Edit - Add Transition"), &kEditAddTransition),
+
+        HotkeyEntry(_("Edit - Add Audio Track Above"),
+                    &kEditAddAudioTrackAbove),
+        HotkeyEntry(_("Edit - Add Audio Track Below"),
+                    &kEditAddAudioTrackBelow),
+
+        HotkeyEntry(_("Edit - Add Video Track Above"),
+                    &kEditAddVideoTrackAbove),
+        HotkeyEntry(_("Edit - Add Video Track Below"),
+                    &kEditAddVideoTrackBelow),
 
         HotkeyEntry(_("Edit - Fill Tool"), &kEditFill),
 

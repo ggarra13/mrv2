@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: mrv2 v1.2.7\n"
 "Report-Msgid-Bugs-To: ggarra13@gmail.com\n"
-"POT-Creation-Date: 2026-12-17 18:25-0300\n"
+"POT-Creation-Date: 2026-12-18 04:33-0300\n"
 "PO-Revision-Date: 2023-02-11 13:42-0300\n"
 "Last-Translator: Gonzalo Garramuño <ggarra13@gmail.com>\n"
 "Language: pt\n"
@@ -3387,11 +3387,17 @@ msgstr "Remover intervalo(s) de vídeo no tempo atual."
 msgid "Remove selected items."
 msgstr "Remover itens selecionados."
 
-msgid "Add a new video track."
-msgstr "Adicionar uma nova faixa de vídeo."
+msgid "Add a new video track above."
+msgstr "Adicionar uma nova faixa de vídeo acima."
 
-msgid "Add a new audio track."
-msgstr "Adicionar uma nova faixa de áudio."
+msgid "Add a new audio track above."
+msgstr "Adicionar uma nova faixa de áudio acima."
+
+msgid "Add a new video track below."
+msgstr "Adicionar uma nova faixa de vídeo abaixo."
+
+msgid "Add a new audio track below."
+msgstr "Adicionar uma nova faixa de áudio abaixo."
 
 msgid "Items selected must be on the same track."
 msgstr "Os itens selecionados devem estar na mesma faixa."
@@ -5107,11 +5113,17 @@ msgstr "Editar/Selecionado/Adicionar transição"
 msgid "Edit/Selected/Remove Items"
 msgstr "Editar/Selecionado/Remover itens"
 
-msgid "Edit/Tracks/Add Video Track"
-msgstr "Editar/Faixas/Adicionar faixa de vídeo"
+msgid "Edit/Tracks/Add Video Track Above"
+msgstr "Editar/Faixas/Adicionar faixa de vídeo acima"
 
-msgid "Edit/Tracks/Add Audio Track"
-msgstr "Editar/Faixas/Adicionar faixa de áudio"
+msgid "Edit/Tracks/Add Video Track Below"
+msgstr "Editar/Faixas/Adicionar faixa de vídeo abaixo"
+
+msgid "Edit/Tracks/Add Audio Track Above"
+msgstr "Editar/Faixas/Adicionar faixa de áudio acima"
+
+msgid "Edit/Tracks/Add Audio Track Below"
+msgstr "Editar/Faixas/Adicionar faixa de áudio abaixo"
 
 msgid "Edit/Undo"
 msgstr "Editar/Desfazer"
@@ -9054,6 +9066,18 @@ msgstr "Remover selecionados"
 
 msgid "Edit - Add Transition"
 msgstr "Editar - Adicionar Transição"
+
+msgid "Edit - Add Audio Track Above"
+msgstr "Editar - Adicionar faixa de áudio acima"
+
+msgid "Edit - Add Audio Track Below"
+msgstr "Editar - Adicionar faixa de áudio abaixo"
+
+msgid "Edit - Add Video Track Above"
+msgstr "Editar - Adicionar faixa de vídeo acima"
+
+msgid "Edit - Add Video Track Below"
+msgstr "Editar - Adicionar faixa de vídeo abaixo"
 
 msgid "Edit - Fill Tool"
 msgstr "Edição - Ferramenta Preencher"

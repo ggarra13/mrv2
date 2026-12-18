@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: mrv2 v1.7.8\n"
 "Report-Msgid-Bugs-To: ggarra13@gmail.com\n"
-"POT-Creation-Date: 2026-12-17 18:25-0300\n"
+"POT-Creation-Date: 2026-12-18 04:33-0300\n"
 "PO-Revision-Date: 2026-09-29 22:48+0900\n"
 "Last-Translator: coolvitto\n"
 "Language-Team: \n"
@@ -3344,11 +3344,17 @@ msgstr "現在の時刻のビデオギャップを削除します。"
 msgid "Remove selected items."
 msgstr "選択した項目を削除します。"
 
-msgid "Add a new video track."
-msgstr "新しいビデオトラックを追加"
+msgid "Add a new video track above."
+msgstr "上に新しいビデオトラックを追加"
 
-msgid "Add a new audio track."
-msgstr "新しいオーディオトラックを追加"
+msgid "Add a new audio track above."
+msgstr "上に新しいオーディオトラックを追加"
+
+msgid "Add a new video track below."
+msgstr "下に新しいビデオトラックを追加"
+
+msgid "Add a new audio track below."
+msgstr "下に新しいオーディオトラックを追加"
 
 msgid "Items selected must be on the same track."
 msgstr "選択されたアイテムは同じトラック上にある必要があります。"
@@ -5016,11 +5022,17 @@ msgstr "編集/選択/トランジションを追加"
 msgid "Edit/Selected/Remove Items"
 msgstr "編集/選択/項目を削除"
 
-msgid "Edit/Tracks/Add Video Track"
-msgstr "編集/トラック/ビデオトラックを追加"
+msgid "Edit/Tracks/Add Video Track Above"
+msgstr "編集/トラック/上にビデオトラックを追加"
 
-msgid "Edit/Tracks/Add Audio Track"
-msgstr "編集/トラック/オーディオトラックを追加"
+msgid "Edit/Tracks/Add Video Track Below"
+msgstr "編集/トラック/下にビデオトラックを追加"
+
+msgid "Edit/Tracks/Add Audio Track Above"
+msgstr "編集/トラック/上にオーディオトラックを追加"
+
+msgid "Edit/Tracks/Add Audio Track Below"
+msgstr "編集/トラック/下にオーディオトラックを追加"
 
 msgid "Edit/Undo"
 msgstr "編集/元に戻す"
@@ -8830,6 +8842,18 @@ msgstr "選択項目を削除"
 
 msgid "Edit - Add Transition"
 msgstr "編集 - トランジションを追加"
+
+msgid "Edit - Add Audio Track Above"
+msgstr "編集 - 上にオーディオトラックを追加"
+
+msgid "Edit - Add Audio Track Below"
+msgstr "編集 - 下にオーディオトラックを追加"
+
+msgid "Edit - Add Video Track Above"
+msgstr "編集 - 上にビデオトラックを追加"
+
+msgid "Edit - Add Video Track Below"
+msgstr "編集 - 下にビデオトラックを追加"
 
 msgid "Edit - Fill Tool"
 msgstr "編集 - 塗りつぶしツール"

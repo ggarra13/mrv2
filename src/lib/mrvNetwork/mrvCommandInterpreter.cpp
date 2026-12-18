@@ -1419,7 +1419,7 @@ namespace mrv
                     timelineui::DisplayOptions value = message["value"];
                     ui->uiTimeline->setDisplayOptions(value);
                 }
-                else if (c == "Edit/Tracks/Add Video")
+                else if (c == "Edit/Tracks/Add Video Track Above")
                 {
                     bool receive = uiPrefs->ReceiveTimeline->value();
                     if (!receive)
@@ -1427,9 +1427,9 @@ namespace mrv
                         tcp->unlock();
                         return;
                     }
-                    edit_add_video_track_cb(nullptr, ui);
+                    edit_add_video_track_above_cb(nullptr, ui);
                 }
-                else if (c == "Edit/Tracks/Add Audio")
+                else if (c == "Edit/Tracks/Add Audio Track Above")
                 {
                     bool receive = uiPrefs->ReceiveTimeline->value();
                     if (!receive)
@@ -1437,7 +1437,27 @@ namespace mrv
                         tcp->unlock();
                         return;
                     }
-                    edit_add_audio_track_cb(nullptr, ui);
+                    edit_add_audio_track_above_cb(nullptr, ui);
+                }
+                else if (c == "Edit/Tracks/Add Video Track Below")
+                {
+                    bool receive = uiPrefs->ReceiveTimeline->value();
+                    if (!receive)
+                    {
+                        tcp->unlock();
+                        return;
+                    }
+                    edit_add_video_track_below_cb(nullptr, ui);
+                }
+                else if (c == "Edit/Tracks/Add Audio Track Below")
+                {
+                    bool receive = uiPrefs->ReceiveTimeline->value();
+                    if (!receive)
+                    {
+                        tcp->unlock();
+                        return;
+                    }
+                    edit_add_audio_track_below_cb(nullptr, ui);
                 }
                 else if (c == "Timeline/FrameView")
                 {

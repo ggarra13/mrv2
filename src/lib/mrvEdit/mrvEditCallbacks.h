@@ -90,11 +90,17 @@ namespace mrv
     //! Menu function to remove audio gap at current time.
     void edit_time_remove_video_gap_cb(Fl_Menu_* m, ViewerUI* ui);
 
-    //! Menu function to add a video track.
-    void edit_add_video_track_cb(Fl_Menu_* m, ViewerUI* ui);
+    //! Menu function to add a video track above.
+    void edit_add_video_track_above_cb(Fl_Menu_* m, ViewerUI* ui);
 
     //! Menu function to add an audio track.
-    void edit_add_audio_track_cb(Fl_Menu_* m, ViewerUI* ui);
+    void edit_add_audio_track_above_cb(Fl_Menu_* m, ViewerUI* ui);
+
+    //! Menu function to add a video track above.
+    void edit_add_video_track_below_cb(Fl_Menu_* m, ViewerUI* ui);
+
+    //! Menu function to add an audio track.
+    void edit_add_audio_track_below_cb(Fl_Menu_* m, ViewerUI* ui);
 
     //! Menu function to remove selected items.
     void edit_selected_remove_cb(Fl_Menu_* m, ViewerUI* ui);
