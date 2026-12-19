@@ -80,11 +80,17 @@ namespace mrv
 #ifdef __linux__
             caLocation = "/etc/ssl/certs/ca-certificates.crt";
 #elif defined(__APPLE__)
+#ifdef __x86_64__
             caLocation = "/usr/local/etc/openssl@3/cert.pem";
+#else
+            caLocation = "/opt/homebrew/etc/openssl@3/cert.pem";
+#endif
 #else
             caLocation = "";
 #endif
         }
+
+        LOG_STATUS("Using cacert " << caLocation);
 
         if (!caLocation.empty())
             config.caCertificatePemFile = caLocation;

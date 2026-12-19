@@ -1281,14 +1281,14 @@ v->FPS->value( g );}
             }
             Fl_Group {} {
               label Rendering open
-              xywh {280 37 555 360} box EMBOSSED_BOX align 5
+              xywh {280 37 555 360} box EMBOSSED_BOX align 5 hide
             } {
               Fl_Group {} {
                 label {Image Rendering} open
                 xywh {294 62 531 184} box ROUNDED_BOX
               } {
                 Fl_Choice Debanding {
-                  label {Debanding (Vulkan)} open selected
+                  label {Debanding (Vulkan)} open
                   tooltip {Makes gradients smoother on video files.} xywh {556 76 160 25} down_box BORDER_BOX
                 } {
                   MenuItem {} {
@@ -1309,7 +1309,7 @@ v->FPS->value( g );}
                   }
                 }
                 Fl_Choice VideoLevels {
-                  label {Video Levels} selected
+                  label {Video Levels}
                   xywh {556 110 160 25} down_box BORDER_BOX
                 } {
                   MenuItem {} {
@@ -1326,7 +1326,7 @@ v->FPS->value( g );}
                   }
                 }
                 Fl_Choice AlphaBlend {
-                  label {Alpha Blend} selected
+                  label {Alpha Blend}
                   xywh {556 144 160 25} down_box BORDER_BOX
                 } {
                   MenuItem {} {
@@ -1343,7 +1343,7 @@ v->FPS->value( g );}
                   }
                 }
                 Fl_Choice MinifyFilter {
-                  label {Minify Filter} selected
+                  label {Minify Filter}
                   xywh {556 178 160 25} down_box BORDER_BOX
                 } {
                   MenuItem {} {
@@ -1356,7 +1356,7 @@ v->FPS->value( g );}
                   }
                 }
                 Fl_Choice MagnifyFilter {
-                  label {Magnify Filter} selected
+                  label {Magnify Filter}
                   xywh {556 212 160 25} down_box BORDER_BOX
                 } {
                   MenuItem {} {
@@ -2129,8 +2129,8 @@ uiPrefs->VoiceOverPath->value( r.c_str() );}
               }
             }
             Fl_Group {} {
-              label WebRTC
-              tooltip {WebRTC settings} xywh {288 37 555 360} box EMBOSSED_BOX align 5 hide
+              label WebRTC open
+              tooltip {WebRTC settings} xywh {288 37 555 360} box EMBOSSED_BOX align 5
             } {
               Fl_Group {} {
                 label Connection open
@@ -2144,7 +2144,8 @@ if (value == 0)
 {
     v->WebRTCSignalingServer->value("wss://sync.filmaura.cloud/sync");
     v->WebRTCStunServer->value("stun:stun.l.google.com:19302");
-    v->WebRTCTurnServer->value("turn://turn.filmaura.cloud:3478");
+    //v->WebRTCTurnServer->value("turn://turn.filmaura.cloud:3478");    
+    v->WebRTCTurnServer->value("");
 }
 else if (value == 1)
 {
@@ -2156,7 +2157,7 @@ else if (value == 2)
     v->WebRTCSignalingServer->value("");
     v->WebRTCStunServer->value("");    
     v->WebRTCTurnServer->value("");
-}} open
+}} open selected
                   tooltip {WebRTC presets} xywh {440 75 180 25} down_box BORDER_BOX align 132 textcolor 32
                   class {mrv::Choice}
                 } {

@@ -16,7 +16,7 @@ ChangeLog
 
 - Edit: Moving clips can now be done from one video track to another.  Same for audio tracks.
 
-- Edit: Trim and Roll now properly undo their actions.
+- Edit: Trim, Slip and Roll now properly undo or redo their actions.
 
 - Edit: Trim and Roll try to keep associated tracks rounding to the same frame.
 
@@ -36,7 +36,7 @@ Fixes
 
 - UI/Linux: Fixed a redraw of pixel color bar showing ghosted values when NANs were shown.
 
-- UI/Linux: Fixed mrv2 desktop categories.
+- UI/Linux: Fixed mrv2 and vmrv2 desktop categories in DEB and RPM installers.
 
 - UI/Wayland/Pen:  Surfaces with decorations would make widgets unselecteable dure to drawing the shadow surface in front of the window.  libdecor bug.
 

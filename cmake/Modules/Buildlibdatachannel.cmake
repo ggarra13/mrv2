@@ -5,9 +5,11 @@
 include( ExternalProject )
 
 # Stable TAG
-set(libdatachannel_REPOSITORY "https://github.com/paullouisageneau/libdatachannel.git" )
-#set(libdatachannel_GIT_TAG v0.24.2 )
-set(libdatachannel_GIT_TAG 0400bc1e0452f62be14025eabde2bbf83bb1cad6)
+set(libdatachannel_REPOSITORY "https://github.com/paullouisageneau/libdatachannel.git")
+set(libdatachannel_GIT_TAG v0.25.0 )
+
+# was:
+#set(libdatachannel_GIT_TAG 0400bc1e0452f62be14025eabde2bbf83bb1cad6)
 
 set(libdatachannel_DEPENDENCIES )
 list(APPEND libdatachannel_DEPENDENCIES ${OpenSSL_DEP} ${nlohmann-json_DEP})
