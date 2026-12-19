@@ -594,6 +594,10 @@ echo "WebGPU support ..................... ${TLRENDER_WGPU} 	(TLRENDER_WGPU)"
 echo "WebCodecs support instead of FFmpeg. ${TLRENDER_WEBCODECS} 	(TLRENDER_WEBCODECS)"
 echo "ZFile support ...................... ${TLRENDER_ZFILE} 	(TLRENDER_ZFILE)"
 
+echo "PYTHON=$PYTHON"
+echo "PYTHONHOME=$PYTHONHOME"
+echo "PYTHONPATH=$PYTHONPATH"
+
 if [[ $ASK_TO_CONTINUE == 1 ]]; then
     ask_to_continue
 fi
@@ -734,6 +738,7 @@ cmd="${EMCMAKE} cmake -G 'Ninja'
 	   ${CMAKE_FLAGS} ../.."
 
 unset PYTHON # Needed so that emcmake works fine
+
 time run_cmd $cmd
 
 time run_cmd cmake --build . --verbose $FLAGS --config $CMAKE_BUILD_TYPE --target all
