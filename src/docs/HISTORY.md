@@ -46,6 +46,7 @@ Fixes
 Libraries
 ---------
 
+- libdatachannel 0.25.0
 - libexpat 2.11.0
 - libraw 0.22.2
 
