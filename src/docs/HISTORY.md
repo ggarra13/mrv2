@@ -16,6 +16,10 @@ ChangeLog
 
 - Edit: Moving clips can now be done from one video track to another.  Same for audio tracks.
 
+- Edit: Trim and Roll now properly undo their actions.
+
+- Edit: Trim and Roll try to keep associated tracks rounding to the same frame.
+
 
 Fixes
 -----
@@ -33,6 +37,8 @@ Fixes
 - UI/Linux: Fixed mrv2 desktop categories.
 
 - UI/Wayland/Pen:  Surfaces with decorations would make widgets unselecteable dure to drawing the shadow surface in front of the window.  libdecor bug.
+
+- Edit: Switching timelines could run into some race issues.  Now threads are safe.
 
 
 Libraries
