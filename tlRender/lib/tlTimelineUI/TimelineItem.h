@@ -10,6 +10,7 @@
 #include <tlTimeline/Edit.h>
 #include <tlTimeline/Player.h>
 
+#include <cmath>
 #include <vector>
 
 namespace tl
@@ -23,6 +24,13 @@ namespace tl
     {
         //! Track types.
         enum class TrackType { kNone, Video, Audio };
+
+        // Round a time to the nearest whole frame at the given (video) rate.
+        inline OTIO_NS::RationalTime roundToFrame(
+            const OTIO_NS::RationalTime& t, const double rate)
+        {
+            return OTIO_NS::RationalTime(t.rescaled_to(rate)).round();
+        }
 
         //! Timeline item.
         //!

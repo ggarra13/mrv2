@@ -145,6 +145,7 @@ namespace tl
                 // the framesFoundObserver callback (main thread) and drained
                 // by the player's own thread each loop.
                 std::vector<OTIO_NS::TimeRange> framesFound;
+                io::Info ioInfo;
 
                 std::mutex mutex;
             };
@@ -158,6 +159,8 @@ namespace tl
                 std::vector<int> channelMute;
                 std::chrono::steady_clock::time_point muteTimeout;
                 std::map<int64_t, AudioFrame> cache;
+                io::Info ioInfo;
+
                 bool reset = false;
                 std::mutex mutex;
             };
@@ -199,6 +202,7 @@ namespace tl
                 std::map<int64_t, AudioRequest> audioRequests;
                 std::chrono::steady_clock::time_point cacheTimer;
                 std::chrono::steady_clock::time_point logTimer;
+                io::Info ioInfo;
                 std::atomic<bool> running;
                 std::thread thread;
             };

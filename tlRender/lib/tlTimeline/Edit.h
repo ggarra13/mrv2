@@ -44,7 +44,10 @@ namespace tl
         {
             UndoOnly,
             Clip,
-            Transition
+            Transition,
+            Trim,
+            RollLeft,
+            RollRight,
         };
 
         //! Move items data.

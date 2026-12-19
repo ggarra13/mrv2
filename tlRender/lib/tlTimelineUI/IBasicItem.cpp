@@ -105,6 +105,16 @@ namespace tl
             }
         }
 
+        void IBasicItem::setDurationPreview(const OTIO_NS::RationalTime& value)
+        {
+            TLRENDER_P();
+            p.durationLabel = _getDurationLabel(value);
+            p.draw.durationGlyphs.clear();
+            p.size.textInit = true;
+            _updates |= ui::Update::Size;
+            _updates |= ui::Update::Draw;
+        }
+
         void IBasicItem::sizeHintEvent(const ui::SizeHintEvent& event)
         {
             const bool displayScaleChanged =
@@ -356,6 +366,7 @@ namespace tl
             TLRENDER_P();
             p.durationLabel = _getDurationLabel(_timeRange.duration());
             p.size.textInit = true;
+            p.draw.durationGlyphs.clear();
             _updates |= ui::Update::Size;
             _updates |= ui::Update::Draw;
         }

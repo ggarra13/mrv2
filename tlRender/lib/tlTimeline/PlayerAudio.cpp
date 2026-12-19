@@ -92,6 +92,7 @@ namespace tl
             std::vector<int> channelMute;
             std::chrono::steady_clock::time_point muteTimeout;
             bool reset = false;
+            io::Info ioInfo;
             {
                 std::unique_lock<std::mutex> lock(p->audioMutex.mutex);
                 speed = p->audioMutex.speed;
@@ -102,6 +103,7 @@ namespace tl
                 channelMute = p->audioMutex.channelMute;
                 muteTimeout = p->audioMutex.muteTimeout;
                 reset = p->audioMutex.reset;
+                ioInfo = p->ioInfo;
                 p->audioMutex.reset = false;
             }
 #if CHECK_AUDIO
@@ -136,7 +138,7 @@ namespace tl
                         std::numeric_limits<size_t>::max();
                 }
 
-                const auto& inputInfo = p->ioInfo.audio;
+                const auto& inputInfo = ioInfo.audio;
                 const size_t inSampleRate = inputInfo.sampleRate;
                 const size_t outSampleRate =
                     thread.info.sampleRate * speedMultiplier;

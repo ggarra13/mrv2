@@ -222,7 +222,7 @@ namespace mrv
     void TimelinePlayer::setTimeline(
         const OTIO_NS::SerializableObject::Retainer<OTIO_NS::Timeline>& timeline)
     {
-        _p->player->getTimeline()->setTimeline(timeline);
+        _p->player->setTimeline(timeline);
     }
 
     const file::Path& TimelinePlayer::path() const
@@ -261,7 +261,7 @@ namespace mrv
         return _p->player->getTimeRange();
     }
 
-    const tl::io::Info& TimelinePlayer::ioInfo() const
+    const tl::io::Info TimelinePlayer::ioInfo() const
     {
         return _p->player->getIOInfo();
     }

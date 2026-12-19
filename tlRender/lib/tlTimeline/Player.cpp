@@ -148,7 +148,9 @@ namespace tl
             p.mutex.audioOffset = p.audioOffset->get();
             p.mutex.cacheOptions = p.cacheOptions->get();
             p.mutex.cacheInfo = p.cacheInfo->get();
+            p.mutex.ioInfo = p.ioInfo;
             p.audioMutex.speed = p.speed->get();
+            p.audioMutex.ioInfo = p.ioInfo;
             p.log(context);
 
 #if defined(TLRENDER_AUDIO)
@@ -266,6 +268,7 @@ namespace tl
                             p.mutex.framesFound.clear();
                             p.thread.cacheDirection = p.mutex.cacheDirection;
                             p.thread.cacheOptions = p.mutex.cacheOptions;
+                            p.thread.ioInfo = p.mutex.ioInfo;
                         }
 
                         // Clear requests.
@@ -383,7 +386,7 @@ namespace tl
         {
             TLRENDER_P();
             const auto& timeRange = p.thread.timeRange;
-            if (!p.ioInfo.video.empty())
+            if (!p.thread.ioInfo.video.empty())
             {
                 const auto i = p.thread.videoCache.find(p.thread.currentTime);
                 if (i != p.thread.videoCache.end())
@@ -463,7 +466,7 @@ namespace tl
             return _p->timeRange;
         }
 
-        const io::Info& Player::getIOInfo() const
+        const io::Info Player::getIOInfo() const
         {
             return _p->ioInfo;
         }
@@ -1075,11 +1078,17 @@ namespace tl
             p.timeline->setTimeline(value);
             if (!p.timeline)
                 return;
+
+            const io::Info newIOInfo = p.timeline->getIOInfo();
             p.updateTimeRange();
             {
                 std::unique_lock<std::mutex> lock(p.mutex.mutex);
                 p.mutex.timeRange = p.timeRange->get();
+                p.mutex.clearRequests = true;
+                p.mutex.clearCache = true;
+                p.mutex.ioInfo = newIOInfo;
             }
+            p.ioInfo = newIOInfo;
             p.speed->setIfChanged(p.timeline->getTimeRange().duration().rate());
             p.inOutRange->setIfChanged(p.timeRange->get());
         }

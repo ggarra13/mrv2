@@ -29,7 +29,7 @@ namespace tl
                     const math::Box2i& g = item->geometry;
                     auto clip = static_cast<IBasicItem*>(item->p.get());
                     OTIO_NS::TimeRange trimmedRange = clip->getTrimmedRange();
-                    OTIO_NS::Item* otioItem = const_cast<OTIO_NS::Item*>(clip->getOtioItem());
+                    const OTIO_NS::Item* otioItem = clip->getOtioItem();
 
                     // Move the start and duration to clip time from timeline time.
                     OTIO_NS::RationalTime startTime = posToTime(event.prev.x);
@@ -61,15 +61,13 @@ namespace tl
                                                            duration.rate());
                     }
 
+                    // Only the visual item is changed while dragging.  The
+                    // otio timeline is edited on release, by the callback,
+                    // on the timeline that is saved to the EDL.
                     const OTIO_NS::TimeRange newTimeRange(startTime, duration);
                     clip->setTrimmedRange(newTimeRange);
-                    
-                    if (auto otioClip = dynamic_cast<OTIO_NS::Clip*>(otioItem))
-                    {
-                        otioClip->set_source_range(newTimeRange);
-                    }
-                    
                 }
+                break;
             }
             default:
                 break;
@@ -91,8 +89,42 @@ namespace tl
             }
             case Private::MouseMode::Item:
             {
-                const auto& otioTimeline = p.player->getTimeline()->getTimeline();
-                p.player->setTimeline(otioTimeline);
+                // The undo was already stored on mouse press.  The otio item
+                // was not touched while dragging, so its range is the
+                // original one and the visual item holds the slipped one.
+                std::vector<timeline::MoveData> moves;
+                for (const auto& item : p.mouse.items)
+                {
+                    auto clip = static_cast<IBasicItem*>(item->p.get());
+                    const OTIO_NS::Item* otioItem = clip->getOtioItem();
+                    if (!dynamic_cast<const OTIO_NS::Clip*>(otioItem))
+                        continue;
+
+                    const OTIO_NS::TimeRange origRange =
+                        otioItem->trimmed_range();
+                    const OTIO_NS::TimeRange newRange = clip->getTrimmedRange();
+                    const OTIO_NS::RationalTime startOffset =
+                        newRange.start_time() - origRange.start_time();
+                    if (startOffset.value() == 0.0)
+                        continue;
+
+                    const int trackIndex = item->track;
+                    const int itemIndex = item->index;
+
+                    timeline::MoveData data;
+                    data.type = timeline::MoveType::Trim; // slip = trim with
+                                                          // no duration change
+                    data.fromTrack = data.toTrack = trackIndex;
+                    data.fromIndex = data.toIndex = itemIndex;
+                    data.fromOtioIndex = data.toOtioIndex =
+                        p.tracks[trackIndex].otioIndexes[itemIndex];
+                    data.in_offset = startOffset;
+                    data.out_offset =
+                        OTIO_NS::RationalTime(0.0, origRange.duration().rate());
+                    moves.push_back(data);
+                }
+                if (!moves.empty() && p.moveCallback)
+                    p.moveCallback(moves);
                 break;
             }
             default:

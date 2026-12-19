@@ -32,6 +32,8 @@ namespace tl
 
             std::string getLabel() const;
 
+            void setDurationPreview(const OTIO_NS::RationalTime&);
+
             void setDisplayOptions(const DisplayOptions&) override;
 
             void sizeHintEvent(const ui::SizeHintEvent&) override;

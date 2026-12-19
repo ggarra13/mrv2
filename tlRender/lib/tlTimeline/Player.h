@@ -123,7 +123,7 @@ namespace tl
 
             //! Get the I/O information. This information is retrieved from
             //! the first clip in the timeline.
-            const io::Info& getIOInfo() const;
+            const io::Info getIOInfo() const;
 
             ///@}
 

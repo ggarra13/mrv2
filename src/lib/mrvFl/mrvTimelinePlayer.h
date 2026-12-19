@@ -66,7 +66,7 @@ namespace mrv
 
         //! Get the I/O information. This information is retrieved from
         //! the first clip in the timeline.
-        const tl::io::Info& ioInfo() const;
+        const tl::io::Info ioInfo() const;
 
         ///@}
 

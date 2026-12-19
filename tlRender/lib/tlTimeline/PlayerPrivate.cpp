@@ -608,7 +608,7 @@ namespace tl
             }
 
             // Get uncached video.
-            if (!ioInfo.video.empty())
+            if (!thread.ioInfo.video.empty())
             {
                 for (size_t rangeIndex = 0; rangeIndex < videoRanges.size();
                      ++rangeIndex)
@@ -661,7 +661,7 @@ namespace tl
             }
 
             // Get uncached audio.
-            if (ioInfo.audio.isValid())
+            if (thread.ioInfo.audio.isValid())
             {
                 std::set<int64_t> seconds;
                 for (const auto& range : audioRanges)

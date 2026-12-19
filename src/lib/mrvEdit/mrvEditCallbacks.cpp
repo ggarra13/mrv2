@@ -136,6 +136,7 @@ namespace mrv
         // Timeline navigation helpers.
         //
 
+
         //! Return only the tracks of a stack (skipping nested stacks).
         std::vector<Track*> getTrackList(OTIO_NS::Stack* stack)
         {
@@ -410,7 +411,10 @@ namespace mrv
             player->setTimeline(timeline);
             const double rate = time.rate();
             player->setSpeed(rate);
-            player->setInOutRange(player->timeRange());
+            const auto startTime = OTIO_NS::RationalTime(0, rate);
+            const OTIO_NS::TimeRange timeRange(
+                startTime,
+                timeline->duration().rescaled_to(rate));
             player->resetInPoint();
             player->resetOutPoint();
             player->setAllAnnotations(annotations);
@@ -418,13 +422,13 @@ namespace mrv
             player->setAllAnnotations(voannotations);
 #endif
 
+            ui->uiTimeline->setTimelinePlayer(nullptr);
             ui->uiTimeline->setTimelinePlayer(player);
             ui->uiTimeline->frameView();
             ui->uiTimeline->redraw();
 
             // Set the start and end frame
             const auto one_frame = RationalTime(1.0, rate);
-            const auto startTime = player->timeRange().start_time();
             auto endTime = startTime + timeline->duration() - one_frame;
             endTime = endTime.rescaled_to(rate);
 #ifdef __EMSCRIPTEN__
@@ -670,6 +674,7 @@ namespace mrv
                     }
                 });
         }
+
 
         bool isOTIOZ()
         {
@@ -954,6 +959,113 @@ namespace mrv
             {
                 ui->uiUndoEdit->bind_image(MRV2_LOAD_SVG(Undo_deactive));
                 ui->uiUndoEdit->deactivate();
+            }
+        }
+
+        //! \return true for the moves that trim an item's range.
+        bool isTrimMove(const tl::timeline::MoveType type)
+        {
+            return type == tl::timeline::MoveType::Trim ||
+                   type == tl::timeline::MoveType::RollLeft ||
+                   type == tl::timeline::MoveType::RollRight;
+        }
+
+        //! Apply start (in_offset) and duration (out_offset) offsets to the
+        //! item of a move, in the new, undo-safe timeline.
+        //! \return the item, with its range before and after.
+        Item* trimItem(
+            const tl::timeline::MoveData& move, OTIO_NS::Timeline* timeline,
+            TimeRange& origRange, TimeRange& newRange)
+        {
+            const auto tracks = timeline->tracks()->children();
+            auto item = dynamic_cast<Item*>(
+                childAt(trackAt(tracks, move.fromTrack), move.fromOtioIndex));
+            if (!item)
+            {
+                LOG_ERROR("Invalid otio item index for trim");
+                return nullptr;
+            }
+
+            origRange = item->trimmed_range();
+            auto start = origRange.start_time() + move.in_offset;
+            auto duration = origRange.duration() + move.out_offset;
+            newRange = TimeRange(start, duration);
+
+            if (auto clip = dynamic_cast<Clip*>(item))
+            {
+                OTIO_NS::ErrorStatus status;
+                const auto available = clip->available_range(&status);
+                if (!OTIO_NS::is_error(status))
+                {
+                    newRange = newRange.clamped(available);
+                }
+                else
+                {
+                    if (start.value() < 0.F)
+                        start = RationalTime(0.F, start.rate());
+                    if (duration.value() < 1.F)
+                        duration = RationalTime(1.F, duration.rate());
+                    newRange = TimeRange(start, duration);
+                }
+                clip->set_source_range(newRange);
+            }
+            else if (auto gap = dynamic_cast<OTIO_NS::Gap*>(item))
+            {
+                if (start.value() < 0.F)
+                    start = RationalTime(0.F, start.rate());
+                if (duration.value() < 1.F)
+                    duration = RationalTime(1.F, duration.rate());
+                newRange = TimeRange(start, duration);
+                gap->set_source_range(newRange);
+            }
+            return item;
+        }
+
+        //! Apply Trim, Slip and Roll moves.
+        void applyTrimMoves(
+            std::vector<tl::timeline::MoveData> moves, OTIO_NS::Timeline* timeline)
+        {
+            // Rolls insert gaps, which shifts the otio indexes of the
+            // following items, so go from the last item to the first.
+            std::sort(
+                moves.begin(), moves.end(),
+                [](const tl::timeline::MoveData& a, const tl::timeline::MoveData& b)
+                {
+                    if (a.fromTrack != b.fromTrack)
+                        return a.fromTrack < b.fromTrack;
+                    return a.fromOtioIndex > b.fromOtioIndex;
+                });
+
+            for (const auto& move : moves)
+            {
+                TimeRange origRange, newRange;
+                auto item = trimItem(move, timeline, origRange, newRange);
+                if (!item || move.type == tl::timeline::MoveType::Trim)
+                    continue;
+                if (!dynamic_cast<Clip*>(item))
+                    continue;
+
+                // Roll: fill what was trimmed away with a gap.
+                auto track = dynamic_cast<Track*>(item->parent());
+                if (!track)
+                    continue;
+
+                const auto gapDuration = origRange.duration() - newRange.duration();
+                if (gapDuration.value() <= 0.F)
+                    continue;
+
+                const TimeRange gapRange(
+                    RationalTime(0, gapDuration.rate()), gapDuration);
+                if (move.type == tl::timeline::MoveType::RollLeft &&
+                    newRange.start_time() > origRange.start_time())
+                {
+                    track->insert_child(move.fromOtioIndex, new OTIO_NS::Gap(gapRange));
+                }
+                else if (move.type == tl::timeline::MoveType::RollRight)
+                {
+                    track->insert_child(
+                        move.fromOtioIndex + 1, new OTIO_NS::Gap(gapRange));
+                }
             }
         }
 
@@ -2819,6 +2931,15 @@ namespace mrv
         if (moves.size() == 1 &&
             moves[0].type == tl::timeline::MoveType::UndoOnly)
         {
+            return;
+        }
+
+        if (isTrimMove(moves[0].type))
+        {
+            applyTrimMoves(moves, timeline);
+
+            updateTimeline(timeline, ui);
+            toOtioFile(timeline, ui);   // writes/updates EDL0x****.otio
             return;
         }
 

@@ -30,6 +30,7 @@ namespace tl
                 _mouse.pos.y = _mouse.pressPos.y;
                 const int offset = _mouse.pos.x - _mouse.pressPos.x;
                 math::Box2i move;
+                bool changed = false;
 
                 for (const auto& item : p.mouse.items)
                 {
@@ -55,29 +56,53 @@ namespace tl
                     }
 
 
+                    const double videoRate = _timeRange.duration().rate();
                     OTIO_NS::RationalTime startTime = posToTime(move.x());
                     OTIO_NS::RationalTime duration  = posToTime(move.x() + move.w()) - startTime;
                     startTime -= _timeRange.start_time();
 
                     // Clamp on clips.
+                    const OTIO_NS::TimeRange orig = otioItem->trimmed_range();
+
+                    const auto startDelta =
+                        roundToFrame(startTime - timeRange.start_time(), videoRate);
+                    const auto durDelta =
+                        roundToFrame(duration - timeRange.duration(), videoRate);
+
+                    const OTIO_NS::TimeRange proposedTrimmed(
+                        orig.start_time() + startDelta,
+                        orig.duration() + durDelta);
+
                     OTIO_NS::ErrorStatus status;
-                    const auto& availableRange = otioItem->available_range(&status);
+                    const auto availableRange = otioItem->available_range(&status);
                     if (!OTIO_NS::is_error(status))
                     {
-                        if (startTime < availableRange.start_time())
-                            continue;
-                        if (duration > availableRange.duration())
-                            continue;
-                    }
-                    else
-                    {
-                        if (startTime < OTIO_NS::RationalTime(0, startTime.rate()))
-                            continue;
-                        if (duration.value() <= 1.F)
-                        continue;
+                        const double rate = availableRange.duration().rate();
+                        const auto propStart = proposedTrimmed.start_time().rescaled_to(rate);
+                        const auto propEnd   = proposedTrimmed.end_time_exclusive().rescaled_to(rate);
+                        const auto availStart = availableRange.start_time();
+                        const auto availEnd   = availableRange.end_time_exclusive();
+
+                        if (propStart < availStart || propEnd > availEnd)
+                            continue; // or clamp move/proposedTrimmed to [availStart, availEnd]
                     }
 
+                    // Live feedback: show the new in/out frames of the clip
+                    // while dragging (the otio item is only edited on release).
+                    {
+                        clip->setTrimmedRange(proposedTrimmed);
+                        clip->setDurationPreview(timeRange.duration() + durDelta);
+                    }
                     item->p->setGeometry(move);
+                    changed = true;
+                }
+
+                // Items being dragged are skipped by the layout, so ask
+                // for a layout and draw to show the shrinking / expanding.
+                if (changed)
+                {
+                    _updates |= ui::Update::Size;
+                    _updates |= ui::Update::Draw;
                 }
                 break;
             }
@@ -104,116 +129,106 @@ namespace tl
                 math::Box2i move;
 
                 //
-                // Store an undo in callback
+                // NOTE: p.player belongs to the item and is stale once
+                //       the edit callback stores the undo (the viewer gets
+                //       a duplicated timeline).  So here we only READ the
+                //       timeline to compute the offsets.  The actual edit
+                //       is applied by the callback on the new timeline,
+                //       which is then saved to the EDL0x****.otio file.
                 //
-                _storeUndo();
-
                 const auto otioTimeline = p.player->getTimeline()->getTimeline();
+                std::vector<timeline::MoveData> moves;
                 for (const auto& item : p.mouse.items)
                 {
                     const math::Box2i& g = item->geometry;
                     OTIO_NS::TimeRange timeRange = item->p->getTimeRange();
-                    OTIO_NS::TimeRange origRange = timeRange;
+                    const OTIO_NS::TimeRange origRange = timeRange;
 
                     math::Size2i size = g.getSize();
                     if (p.mouse.side == Private::MouseClick::Left)
                     {
                         size.w -= offset;
                         move = math::Box2i(
-                            g.min + _mouse.pos - _mouse.pressPos,
-                            size);
+                            g.min + _mouse.pos - _mouse.pressPos, size);
                     }
-                    else if (p.mouse.side == Private::MouseClick::Right)
+                    else
                     {
                         size.w += offset;
                         move = math::Box2i(g.min, size);
                     }
 
+                    const double videoRate = _timeRange.duration().rate();
                     OTIO_NS::RationalTime startTime = posToTime(move.x());
-                    OTIO_NS::RationalTime duration  = posToTime(move.x() + move.w()) -
-                                                    startTime;
+                    OTIO_NS::RationalTime duration =
+                        posToTime(move.x() + move.w()) - startTime;
 
                     startTime -= _timeRange.start_time();
                     timeRange = OTIO_NS::TimeRange(startTime, duration);
 
-                    auto startOffset = timeRange.start_time() - origRange.start_time();
-                    auto durationOffset = timeRange.duration() - origRange.duration();
+                    auto startOffset =
+                        timeRange.start_time() - origRange.start_time();
+                    auto durationOffset =
+                        timeRange.duration() - origRange.duration();
+
+                    startOffset    = roundToFrame(startOffset, videoRate);
+                    durationOffset = roundToFrame(durationOffset, videoRate);
 
                     const int trackIndex = item->track;
                     const int itemIndex = item->index;
-                    const int otioItemIndex = p.tracks[trackIndex].otioIndexes[itemIndex];
+                    const int otioItemIndex =
+                        p.tracks[trackIndex].otioIndexes[itemIndex];
 
-                    OTIO_NS::ErrorStatus status;
-                    const auto& child = otioTimeline->tracks()->children()[trackIndex];
-                    if (auto otioTrack = OTIO_NS::dynamic_retainer_cast<OTIO_NS::Track>(child))
-                    {
-                        const auto& otioChild = otioTrack->children()[otioItemIndex];
-                        auto otioItem = OTIO_NS::dynamic_retainer_cast<OTIO_NS::Item>(otioChild);
+                    const auto& child =
+                        otioTimeline->tracks()->children()[trackIndex];
+                    auto otioTrack =
+                        OTIO_NS::dynamic_retainer_cast<OTIO_NS::Track>(child);
+                    if (!otioTrack)
+                        continue;
+                    auto otioItem = OTIO_NS::dynamic_retainer_cast<OTIO_NS::Item>(
+                        otioTrack->children()[otioItemIndex]);
+                    if (!otioItem)
+                        continue;
 
+                    auto parentRange = otioItem->trimmed_range_in_parent().value();
+                    auto proposedRange = OTIO_NS::TimeRange(
+                        parentRange.start_time() + startOffset,
+                        parentRange.duration() + durationOffset);
+                    OTIO_NS::TimeRange clampedRange;
+                    _clampRangeToNeighborTransitions(
+                        otioItem, proposedRange, clampedRange);
 
-                        auto parentRange = otioItem->trimmed_range_in_parent().value();
-                        auto proposedRange = OTIO_NS::TimeRange(parentRange.start_time() + startOffset,
-                                                             parentRange.duration() + durationOffset);
-                        OTIO_NS::TimeRange clampedRange;
+                    // Apply the correction done by the clamp.
+                    startOffset +=
+                        clampedRange.start_time() - proposedRange.start_time();
+                    durationOffset +=
+                        clampedRange.duration() - proposedRange.duration();
 
-                        _clampRangeToNeighborTransitions(otioItem, proposedRange, clampedRange);
+                    // The clamp may reintroduce fractions: snap again.
+                    startOffset    = roundToFrame(startOffset, videoRate);
+                    durationOffset = roundToFrame(durationOffset, videoRate);
 
-                        // Calculate the "Correction" applied by the clamp
-                        // If the clamp moved the start by +2 frames, we need to subtract that from our offset
-                        auto startCorrection = clampedRange.start_time() - proposedRange.start_time();
-                        auto durationCorrection = clampedRange.duration() - proposedRange.duration();
-
-                        // Apply the correction to your offsets
-                        startOffset += startCorrection;
-                        durationOffset += durationCorrection;
-
-                        if (auto otioClip = OTIO_NS::dynamic_retainer_cast<OTIO_NS::Clip>(otioChild))
-                        {
-                            origRange = otioClip->source_range().value();
-
-                            const auto& availableRange = otioClip->available_range(&status);
-                            auto startTime = origRange.start_time() + startOffset;
-                            auto duration  = origRange.duration() + durationOffset;
-                            timeRange = OTIO_NS::TimeRange(startTime, duration);
-
-                            // Clamp to available range if present
-                            if (!OTIO_NS::is_error(status))
-                            {
-                                timeRange = timeRange.clamped(availableRange);
-                            }
-                            else
-                            {
-                                if (startTime.value() < 0.F)
-                                    startTime = OTIO_NS::RationalTime(0.F, startTime.rate());
-                                if (duration.value() < 1.F)
-                                    duration = OTIO_NS::RationalTime(1.F, duration.rate());
-                                timeRange = OTIO_NS::TimeRange(startTime, duration);
-                            }
-
-                            otioClip->set_source_range(timeRange);
-                        }
-                        else if (auto otioGap = OTIO_NS::dynamic_retainer_cast<OTIO_NS::Gap>(otioChild))
-                        {
-                            auto startTime = origRange.start_time() + startOffset;
-                            auto duration  = origRange.duration() + durationOffset;
-
-                            if (startTime.value() < 0.F)
-                                startTime = OTIO_NS::RationalTime(0.F, startTime.rate());
-                            if (duration.value() < 1.F)
-                                duration = OTIO_NS::RationalTime(1.F, duration.rate());
-
-                            timeRange = OTIO_NS::TimeRange(startTime, duration);
-
-                            otioGap->set_source_range(timeRange);
-                        }
-                    }
+                    timeline::MoveData data;
+                    data.type = timeline::MoveType::Trim;
+                    data.fromTrack = data.toTrack = trackIndex;
+                    data.fromIndex = data.toIndex = itemIndex;
+                    data.fromOtioIndex = data.toOtioIndex = otioItemIndex;
+                    // Trim reuses the transition offsets:
+                    // in_offset = start offset, out_offset = duration offset.
+                    data.in_offset = startOffset;
+                    data.out_offset = durationOffset;
+                    moves.push_back(data);
                 }
-                p.player->setTimeline(otioTimeline);
+
+                // The callback stores the undo (once), applies the trim to
+                // the new timeline and saves it to the EDL.
+                if (!moves.empty() && p.moveCallback)
+                    p.moveCallback(moves);
                 break;
             }
             case Private::MouseMode::Transition:
             {
                 _mouseReleaseEventRoll(event);
+                break;
             }
             default:
                 break;

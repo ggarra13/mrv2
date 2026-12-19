@@ -12,7 +12,7 @@ namespace tl
 {
     namespace timelineui
     {
-        
+
         void TimelineItem::_mouseMoveEventRoll(ui::MouseMoveEvent& event)
         {
             TLRENDER_P();
@@ -27,7 +27,7 @@ namespace tl
                 _mouse.pos.y = _mouse.pressPos.y;
                 const int offset = _mouse.pos.x - _mouse.pressPos.x;
                 math::Box2i move;
-                    
+
                 for (const auto& item : p.mouse.items)
                 {
                     const math::Box2i& g = item->geometry;
@@ -40,12 +40,12 @@ namespace tl
                     std::vector<otime::TimeRange> itemRanges;
                     _getTransitionTimeRanges(itemRanges, transitionTrack,
                                              timeRange);
-                        
+
                     if (p.mouse.side == Private::MouseClick::Left)
                     {
                         math::Size2i size = g.getSize();
                         size.w -= offset;
-                        
+
                         move = math::Box2i(
                             g.min + _mouse.pos - _mouse.pressPos,
                             size );
@@ -59,7 +59,7 @@ namespace tl
 
                     const OTIO_NS::RationalTime& startTime = posToTime(move.x());
                     const OTIO_NS::RationalTime& duration  = posToTime(move.x() + move.w()) - startTime;
-                        
+
                     timeRange = OTIO_NS::TimeRange(startTime - _timeRange.start_time(), duration);
                     const OTIO_NS::RationalTime in_offset = itemRanges[1].start_time() -
                                                           timeRange.start_time();
@@ -80,28 +80,28 @@ namespace tl
                     {
                         continue;
                     }
-                    
+
                     if (timeRange.start_time() >= itemRanges[0].end_time_exclusive())
                     {
                         continue;
                     }
-                    
+
                     if (timeRange.end_time_exclusive() >= itemRanges[1].end_time_inclusive())
                     {
                         continue;
                     }
-                    
+
                     if (timeRange.end_time_exclusive() <= itemRanges[0].end_time_inclusive())
                     {
                         continue;
                     }
-                    
+
                     // Clamp on other transitions.
                     if (_transitionIntersects(item->p, transitionTrack, timeRange))
                     {
                         continue;
                     }
-                    
+
                     transitionItem->setDurationLabel(std::to_string(int(duration.value())));
                     item->p->setGeometry(move);
                 }
@@ -112,19 +112,21 @@ namespace tl
                 _mouse.pos.y = _mouse.pressPos.y;
                 const int offset = _mouse.pos.x - _mouse.pressPos.x;
                 math::Box2i move;
-                    
+                bool changed = false;
+
                 for (const auto& item : p.mouse.items)
                 {
                     const math::Box2i& g = item->geometry;
                     auto clip = static_cast<IBasicItem*>(item->p.get());
                     OTIO_NS::TimeRange timeRange = clip->getTimeRange();
+                    const OTIO_NS::TimeRange origTimeRange = timeRange;
                     const OTIO_NS::Item* otioItem = clip->getOtioItem();
 
                     if (p.mouse.side == Private::MouseClick::Left)
                     {
                         math::Size2i size = g.getSize();
                         size.w -= offset;
-                        
+
                         move = math::Box2i(
                             g.min + _mouse.pos - _mouse.pressPos,
                             size );
@@ -138,7 +140,7 @@ namespace tl
 
                     OTIO_NS::RationalTime startTime = posToTime(move.x());
                     const OTIO_NS::RationalTime& duration  = posToTime(move.x() + move.w()) - startTime;
-                        
+
 
                     startTime -= _timeRange.start_time();
                     // Clamp on clips.
@@ -146,24 +148,48 @@ namespace tl
                     timeRange = OTIO_NS::TimeRange(startTime, duration);
 
                     // Clamp on available range if present.
+                    const OTIO_NS::TimeRange orig = otioItem->trimmed_range();
+
+                    const double videoRate = _timeRange.duration().rate();
+                    const auto startDelta =
+                        roundToFrame(startTime - timeRange.start_time(), videoRate);
+                    const auto durDelta =
+                        roundToFrame(duration - timeRange.duration(), videoRate);
+
+                    const OTIO_NS::TimeRange proposedTrimmed(
+                        orig.start_time() + startDelta,
+                        orig.duration() + durDelta);
+
                     OTIO_NS::ErrorStatus status;
-                    const auto& availableRange = otioItem->available_range(&status);
+                    const auto availableRange = otioItem->available_range(&status);
                     if (!OTIO_NS::is_error(status))
                     {
-                        if (startTime < availableRange.start_time())
-                            continue;
-                        if (duration > availableRange.duration())
-                            continue;
+                        const double rate = availableRange.duration().rate();
+                        const auto propStart = proposedTrimmed.start_time().rescaled_to(rate);
+                        const auto propEnd   = proposedTrimmed.end_time_exclusive().rescaled_to(rate);
+                        const auto availStart = availableRange.start_time();
+                        const auto availEnd   = availableRange.end_time_exclusive();
+
+                        if (propStart < availStart || propEnd > availEnd)
+                            continue; // or clamp move/proposedTrimmed to [availStart, availEnd]
                     }
-                    else
+
+                    // Live feedback: show the new in/out frames of the clip
+                    // while dragging (the otio item is only edited on release).
                     {
-                        if (startTime < OTIO_NS::RationalTime(0, startTime.rate()))
-                            continue;
-                        if (duration.value() <= 1.F)
-                        continue;
+                        clip->setTrimmedRange(proposedTrimmed);
+                        clip->setDurationPreview(timeRange.duration() + durDelta);
                     }
-                    
                     item->p->setGeometry(move);
+                    changed = true;
+                }
+
+                // Items being dragged are skipped by the layout, so ask
+                // for a layout and draw to show the shrinking / expanding.
+                if (changed)
+                {
+                    _updates |= ui::Update::Size;
+                    _updates |= ui::Update::Draw;
                 }
                 break;
             }
@@ -190,105 +216,71 @@ namespace tl
                 _mouse.pos.y = _mouse.pressPos.y;
                 const int offset = _mouse.pos.x - _mouse.pressPos.x;
                 math::Box2i move;
-                
-                //
-                // Store an undo in before modifying timeline.
-                //
-                _storeUndo();
-                
-                const auto otioTimeline = p.player->getTimeline()->getTimeline();
 
+                //
+                // NOTE: p.player is stale once the edit callback stores the
+                //       undo (the viewer gets a duplicated timeline), so we
+                //       must not edit its timeline.  We send the offsets to
+                //       the callback, which stores the undo, edits the new
+                //       timeline and saves it to the EDL0x****.otio file.
+                //
+                std::vector<timeline::MoveData> moves;
                 for (const auto& item : p.mouse.items)
                 {
                     const math::Box2i& g = item->geometry;
-                    OTIO_NS::TimeRange timeRange = item->p->getTimeRange();
-                    OTIO_NS::TimeRange origRange = timeRange;
-                                        
+                    const OTIO_NS::TimeRange origRange = item->p->getTimeRange();
+                    OTIO_NS::TimeRange timeRange = origRange;
+
                     math::Size2i size = g.getSize();
                     if (p.mouse.side == Private::MouseClick::Left)
                     {
                         size.w -= offset;
                         move = math::Box2i(
-                            g.min + _mouse.pos - _mouse.pressPos,
-                            size );
-
+                            g.min + _mouse.pos - _mouse.pressPos, size);
                     }
                     else if (p.mouse.side == Private::MouseClick::Right)
                     {
                         size.w += offset;
                         move = math::Box2i(g.min, size);
                     }
+                    else
+                    {
+                        continue;
+                    }
 
                     OTIO_NS::RationalTime startTime = posToTime(move.x());
-                    OTIO_NS::RationalTime duration  = posToTime(move.x() + move.w()) -
-                                                    startTime;
+                    OTIO_NS::RationalTime duration =
+                        posToTime(move.x() + move.w()) - startTime;
 
                     startTime -= _timeRange.start_time();
                     timeRange = OTIO_NS::TimeRange(startTime, duration);
 
-                    const auto startOffset = timeRange.start_time() - origRange.start_time();
-                    const auto durationOffset = timeRange.duration() - origRange.duration();
-                    
                     const int trackIndex = item->track;
                     const int itemIndex = item->index;
-                    const int otioItemIndex = p.tracks[trackIndex].otioIndexes[itemIndex];
+                    const int otioItemIndex =
+                        p.tracks[trackIndex].otioIndexes[itemIndex];
+                    OTIO_NS::RationalTime startOffset =
+                        timeRange.start_time() - origRange.start_time();
+                    OTIO_NS::RationalTime durationOffset =
+                        timeRange.duration() - origRange.duration();
+                    // The clamp may reintroduce fractions: snap again.
+                    const double videoRate = _timeRange.duration().rate();
+                    startOffset    = roundToFrame(startOffset, videoRate);
+                    durationOffset = roundToFrame(durationOffset, videoRate);
 
-                    OTIO_NS::ErrorStatus status;
-                    const auto& child = otioTimeline->tracks()->children()[trackIndex];
-                    if (auto otioTrack = OTIO_NS::dynamic_retainer_cast<OTIO_NS::Track>(child))
-                    {
-                        const auto& otioChild = otioTrack->children()[otioItemIndex];
-                        if (auto otioItem = OTIO_NS::dynamic_retainer_cast<OTIO_NS::Clip>(otioChild))
-                        {
-                            origRange = otioItem->source_range().value();
-
-                            const auto& availableRange = otioItem->available_range(&status);            
-                            auto startTime = origRange.start_time() + startOffset;
-                            auto duration  = origRange.duration() + durationOffset;
-                            timeRange = OTIO_NS::TimeRange(startTime, duration);
-
-                            // Clamp to available range if present
-                            if (!OTIO_NS::is_error(status))
-                            {
-                                timeRange = timeRange.clamped(availableRange);
-                            }
-                            else
-                            {
-                                timeRange = timeRange.clamped(otime::TimeRange(
-                                                                  OTIO_NS::RationalTime(0.F, startTime.rate()),
-                                                                  OTIO_NS::RationalTime(1.F, duration.rate())));
-                            }
-                            
-                            otioItem->set_source_range(timeRange);
-
-                            OTIO_NS::TimeRange gapRange;
-                            int otioGapIndex = 0;
-                            if (p.mouse.side == Private::MouseClick::Left &&
-                                timeRange.start_time() > origRange.start_time())
-                            {
-                                gapRange = OTIO_NS::TimeRange(
-                                    OTIO_NS::RationalTime(0,
-                                                        timeRange.duration().rate()),
-                                    -durationOffset);
-                                otioGapIndex = otioItemIndex;
-                                OTIO_NS::Gap* gap = new OTIO_NS::Gap(gapRange);
-                                otioTrack->insert_child(otioGapIndex, gap);
-                            }
-                            else if (p.mouse.side == Private::MouseClick::Right &&
-                                     timeRange.duration() < origRange.duration())
-                            {
-                                gapRange = OTIO_NS::TimeRange(
-                                    OTIO_NS::RationalTime(0,
-                                                        timeRange.duration().rate()),
-                                    -durationOffset);
-                                otioGapIndex = otioItemIndex + 1;
-                                OTIO_NS::Gap* gap = new OTIO_NS::Gap(gapRange);
-                                otioTrack->insert_child(otioGapIndex, gap);
-                            }
-                        }
-                    }
+                    timeline::MoveData data;
+                    data.type = (p.mouse.side == Private::MouseClick::Left)
+                                    ? timeline::MoveType::RollLeft
+                                    : timeline::MoveType::RollRight;
+                    data.fromTrack = data.toTrack = trackIndex;
+                    data.fromIndex = data.toIndex = itemIndex;
+                    data.fromOtioIndex = data.toOtioIndex = otioItemIndex;
+                    data.in_offset = startOffset;
+                    data.out_offset = durationOffset;
+                    moves.push_back(data);
                 }
-                p.player->setTimeline(otioTimeline);
+                if (!moves.empty() && p.moveCallback)
+                    p.moveCallback(moves);
                 break;
             }
             case Private::MouseMode::Transition:
@@ -301,7 +293,7 @@ namespace tl
                 {
                     const math::Box2i& g = item->geometry;
                     OTIO_NS::TimeRange timeRange = item->p->getTimeRange();
-                    
+
                     // Get transition items (ie. the clips associated to the
                     // transition) time ranges.
                     const int transitionTrack = item->track;
@@ -309,7 +301,7 @@ namespace tl
                     std::vector<otime::TimeRange> itemRanges;
                     _getTransitionTimeRanges(itemRanges, transitionTrack,
                                              timeRange);
-                    
+
                     const OTIO_NS::RationalTime oneFrame =
                         OTIO_NS::RationalTime(1.F, timeRange.duration().rate());
 
@@ -317,7 +309,7 @@ namespace tl
                     {
                         math::Size2i size = g.getSize();
                         size.w -= offset;
-                        
+
                         move = math::Box2i(
                             g.min + _mouse.pos - _mouse.pressPos,
                             size );
@@ -342,10 +334,10 @@ namespace tl
                     {
                         duration  = OTIO_NS::RationalTime(2.F, duration.rate());
                         timeRange = OTIO_NS::TimeRange(startTime, duration);
-                        
+
                     }
-                    
-                    
+
+
                     if (timeRange.start_time() <= itemRanges[0].start_time())
                     {
                         auto diff = itemRanges[0].start_time() - timeRange.start_time()
@@ -353,14 +345,14 @@ namespace tl
                         timeRange = OTIO_NS::TimeRange(itemRanges[0].start_time() + oneFrame,
                                                      timeRange.duration() - diff);
                     }
-                    
+
                     if (timeRange.start_time() >= itemRanges[0].end_time_exclusive())
                     {
                         timeRange = OTIO_NS::TimeRange::range_from_start_end_time_inclusive(
                             itemRanges[1].start_time() - oneFrame,
                             timeRange.end_time_inclusive());
                     }
-                        
+
                     if (timeRange.end_time_exclusive() >= itemRanges[1].end_time_inclusive())
                     {
                         timeRange = OTIO_NS::TimeRange::range_from_start_end_time_inclusive(
@@ -368,7 +360,7 @@ namespace tl
                             itemRanges[1].end_time_inclusive());
                         timeRange = timeRange.duration_extended_by(-oneFrame);
                     }
-                    
+
                     if (timeRange.end_time_exclusive() <= itemRanges[0].end_time_inclusive())
                     {
                         timeRange = OTIO_NS::TimeRange::range_from_start_end_time_inclusive(
@@ -376,7 +368,7 @@ namespace tl
                             itemRanges[0].end_time_inclusive());
                         timeRange = timeRange.duration_extended_by(oneFrame);
                     }
-                    
+
                     // Clamp on other transitions.
                     if (_transitionIntersects(item->p, transitionTrack, timeRange))
                     {
@@ -399,7 +391,7 @@ namespace tl
                             }
                         }
                     }
-                    
+
                     const OTIO_NS::RationalTime in_offset = itemRanges[1].start_time() -
                                                           timeRange.start_time();
                     const OTIO_NS::RationalTime out_offset = timeRange.end_time_exclusive() -
@@ -407,7 +399,7 @@ namespace tl
                     assert(timeRange.contains(itemRanges[1].start_time()));
                     assert(in_offset.value() >= 1.F);
                     assert(out_offset.value() >= 1.F);
-                    
+
                     const int transitionOtioIndex =
                         p.tracks[transitionTrack].otioTransitionIndexes[transitionIndex];
                     moveData.push_back(
@@ -424,7 +416,7 @@ namespace tl
                     p.player->getTimeline()->getTimeline().value, moveData);
                 p.player->setTimeline(otioTimeline);
             }
-            }   
+            }
         }
 
     }
