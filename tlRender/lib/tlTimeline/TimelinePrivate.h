@@ -309,6 +309,11 @@ namespace tl
                 std::promise<AudioFrame> promise;
 
                 std::vector<AudioLayerData> layerData;
+
+                // Set when the layers could not be worked out. The frame is
+                // then returned with no layers at all (rather than as
+                // silence) so that the caller does not cache it.
+                bool failed = false;
             };
 
             // Shared between the main thread and the request thread; every field

@@ -278,7 +278,8 @@ namespace tl
             // that can fit in the cache. Note that this doesn't take into
             // account clips with different sizes or multiple tracks.
             const size_t byteCount =
-                sourceAudioInfo.sampleRate * sourceAudioInfo.getByteCount();
+                thread.ioInfo.audio.sampleRate *
+                thread.ioInfo.audio.getByteCount();
 
             return byteCount > 0 ?
                 ((thread.cacheOptions.audioGB * memory::gigabyte) / byteCount) :
@@ -418,6 +419,19 @@ namespace tl
                 {
                     auto audioFrame = audioRequestsIt->second.future.get();
                     audioFrame.seconds = audioRequestsIt->first;
+                    if (audioFrame.layers.empty())
+                    {
+                        // A frame with no layers is not "silence": the
+                        // timeline always returns at least one layer for a
+                        // successful request. It means the request failed
+                        // or the timeline was stopped (e.g., in the middle
+                        // of Timeline::setTimeline()). Do not cache it, or
+                        // this second stays silent until the cache is
+                        // cleared; it is requested again by cacheUpdate().
+                        audioRequestsIt =
+                            thread.audioRequests.erase(audioRequestsIt);
+                        continue;
+                    }
                     {
                         std::unique_lock<std::mutex> lock(audioMutex.mutex);
                         audioMutex.cache[audioRequestsIt->first] =

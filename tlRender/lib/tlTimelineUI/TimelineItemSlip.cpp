@@ -10,7 +10,7 @@ namespace tl
 {
     namespace timelineui
     {
-        
+
         void TimelineItem::_mouseMoveEventSlip(ui::MouseMoveEvent& event)
         {
             TLRENDER_P();
@@ -35,10 +35,10 @@ namespace tl
                     OTIO_NS::RationalTime startTime = posToTime(event.prev.x);
                     const OTIO_NS::RationalTime endTime = posToTime(event.pos.x);
                     const OTIO_NS::RationalTime offset  = endTime - startTime;
-                     
+
                     startTime = trimmedRange.start_time() + offset;
                     auto duration = trimmedRange.duration();
-                    
+
                     // Clamp on available range if present.
                     OTIO_NS::ErrorStatus status;
                     const auto& availableRange = otioItem->available_range(&status);
@@ -52,7 +52,7 @@ namespace tl
                     }
                     else
                     {
-                        if (startTime < 
+                        if (startTime <
                             OTIO_NS::RationalTime(0, startTime.rate()))
                             startTime = OTIO_NS::RationalTime(0,
                                                             startTime.rate());
@@ -64,8 +64,11 @@ namespace tl
                     // Only the visual item is changed while dragging.  The
                     // otio timeline is edited on release, by the callback,
                     // on the timeline that is saved to the EDL.
+                    const OTIO_NS::RationalTime origStart =
+                        otioItem->trimmed_range().start_time();
                     const OTIO_NS::TimeRange newTimeRange(startTime, duration);
                     clip->setTrimmedRange(newTimeRange);
+                    clip->setSlipPreview(newTimeRange.start_time() - origStart);
                 }
                 break;
             }
@@ -84,7 +87,7 @@ namespace tl
             case Private::MouseMode::kNone:
                 break;
             case Private::MouseMode::Transition:
-            {              
+            {
                 break;
             }
             case Private::MouseMode::Item:
@@ -107,6 +110,8 @@ namespace tl
                         newRange.start_time() - origRange.start_time();
                     if (startOffset.value() == 0.0)
                         continue;
+
+                    clip->setSlipPreview(time::invalidTime);
 
                     const int trackIndex = item->track;
                     const int itemIndex = item->index;

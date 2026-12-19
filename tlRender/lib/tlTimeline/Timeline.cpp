@@ -582,6 +582,20 @@ namespace tl
             auto timeRange = timeline::getTimeRange(p.otioTimeline.value);
             p.timeRange = timeRange.has_value() ? timeRange.value() :
                           time::invalidTimeRange;
+            // Forget what the previous timeline reported. The discovery below
+            // only assigns on success (and tags are only ever inserted), so
+            // without this a timeline with no audio (or whose first audio
+            // clip was trimmed away) keeps reporting the old audio format.
+            {
+                const io::Info empty;
+                p.ioInfo.video = empty.video;
+                p.ioInfo.videoTime = empty.videoTime;
+                p.ioInfo.videoSource = empty.videoSource;
+                p.ioInfo.audio = empty.audio;
+                p.ioInfo.audioTime = empty.audioTime;
+                p.ioInfo.audioSource = empty.audioSource;
+                p.ioInfo.tags.clear();
+            }
             // The old videoInfoClip/videoInfoByReference pointers belonged
             // to the tree we just released above and are now dangling --
             // they must be rebuilt against the new tree, not reused.

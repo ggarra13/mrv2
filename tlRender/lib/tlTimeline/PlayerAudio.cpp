@@ -93,17 +93,22 @@ namespace tl
             std::chrono::steady_clock::time_point muteTimeout;
             bool reset = false;
             io::Info ioInfo;
+            OTIO_NS::TimeRange timeRange = time::invalidTimeRange;
             {
                 std::unique_lock<std::mutex> lock(p->audioMutex.mutex);
                 speed = p->audioMutex.speed;
-                defaultSpeed = p->timeline->getTimeRange().duration().rate();
-                speedMultiplier = defaultSpeed / speed;
+                timeRange = p->audioMutex.timeRange;
+                defaultSpeed = timeRange.duration().rate();
+                speedMultiplier =
+                    (speed > 0.0 && defaultSpeed > 0.0) ?
+                    (defaultSpeed / speed) :
+                    0.0;
                 volume = p->audioMutex.volume;
                 mute = p->audioMutex.mute;
                 channelMute = p->audioMutex.channelMute;
                 muteTimeout = p->audioMutex.muteTimeout;
                 reset = p->audioMutex.reset;
-                ioInfo = p->ioInfo;
+                ioInfo = p->audioMutex.ioInfo;
                 p->audioMutex.reset = false;
             }
 #if CHECK_AUDIO
@@ -118,6 +123,19 @@ namespace tl
             std::memset(
                 outputBuffer, 0, outSamples * thread.info.getByteCount());
 
+            // No valid time range or speed yet (e.g., the timeline is being
+            // replaced): output silence.
+            if (speedMultiplier <= 0.0)
+            {
+                if (reset)
+                {
+                    // Keep the reset pending for the next callback.
+                    std::unique_lock<std::mutex> lock(p->audioMutex.mutex);
+                    p->audioMutex.reset = true;
+                }
+                return;
+            }
+
             switch (playback)
             {
             case Playback::Forward:
@@ -127,10 +145,9 @@ namespace tl
                 // playback is reset.
                 if (reset)
                 {
-                    if (thread.resample)
-                    {
-                        thread.resample->flush();
-                    }
+                    // Drop the resampler instead of flushing it, so that it
+                    // is rebuilt for the (possibly new) input format.
+                    thread.resample.reset();
                     thread.silence.reset();
                     thread.buffer.clear();
                     thread.rtAudioCurrentFrame = 0;
@@ -171,7 +188,7 @@ namespace tl
 
                 const int64_t playbackStartFrame =
                     playbackStartTime.rescaled_to(inSampleRate).value() -
-                    p->timeline->getTimeRange()
+                    timeRange
                         .start_time()
                         .rescaled_to(inSampleRate)
                         .value() -
@@ -420,8 +437,7 @@ namespace tl
 
                 // Send audio data to miniaudio.
                 const auto now = std::chrono::steady_clock::now();
-                if (defaultSpeed ==
-                        p->timeline->getTimeRange().duration().rate() &&
+                if (defaultSpeed == timeRange.duration().rate() &&
                     !mute && now >= muteTimeout &&
                     outSamples <= getSampleCount(thread.buffer))
                 {

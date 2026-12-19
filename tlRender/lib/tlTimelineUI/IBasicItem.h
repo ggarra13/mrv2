@@ -32,7 +32,11 @@ namespace tl
 
             std::string getLabel() const;
 
+            //! Set the new duration preview on a trim or roll.
             void setDurationPreview(const OTIO_NS::RationalTime&);
+
+            //! Set the new slip preview value.
+            void setSlipPreview(const OTIO_NS::RationalTime&);
 
             void setDisplayOptions(const DisplayOptions&) override;
 

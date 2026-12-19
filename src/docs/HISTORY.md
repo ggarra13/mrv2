@@ -20,6 +20,8 @@ ChangeLog
 
 - Edit: Trim and Roll try to keep associated tracks rounding to the same frame.
 
+- Edit: Slip now displays how many frames and audio samples the slip is.
+
 
 Fixes
 -----

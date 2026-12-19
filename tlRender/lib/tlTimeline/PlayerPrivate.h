@@ -88,14 +88,6 @@ namespace tl
             // player's thread uses its own copy in thread.timeRange.
             std::shared_ptr<observer::Value<OTIO_NS::TimeRange> > timeRange;
 
-            // The audio format of the media, found when the timeline was read.
-            // This is stable across media reference keys, because the timeline
-            // hands the readers its own audio format to convert to, so every
-            // reference is read in the format found when the timeline was
-            // read. This is what the audio thread reads, and is not the audio
-            // device format; that is audioInfo.
-            audio::Info sourceAudioInfo;
-
             std::shared_ptr<observer::Value<double> > speed;
             std::shared_ptr<observer::Value<Playback> > playback;
             std::shared_ptr<observer::Value<Loop> > loop;
@@ -159,7 +151,12 @@ namespace tl
                 std::vector<int> channelMute;
                 std::chrono::steady_clock::time_point muteTimeout;
                 std::map<int64_t, AudioFrame> cache;
+                // The main timeline's audio format and time range. These are
+                // what the audio callback reads; it must not touch
+                // Private::ioInfo or the Timeline directly, since both are
+                // rewritten by Player::setTimeline() on the main thread.
                 io::Info ioInfo;
+                OTIO_NS::TimeRange timeRange = time::invalidTimeRange;
 
                 bool reset = false;
                 std::mutex mutex;

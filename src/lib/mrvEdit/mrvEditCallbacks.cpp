@@ -32,12 +32,13 @@
 
 #include "mrvOS/mrvI8N.h"
 
-#include <set>
-#include <fstream>
 #include <algorithm>
-#include <memory>
-
+#include <cmath>
 #include <filesystem>
+#include <fstream>
+#include <memory>
+#include <set>
+
 namespace fs = std::filesystem;
 
 #include <FL/fl_utf8.h>
@@ -136,6 +137,18 @@ namespace mrv
         // Timeline navigation helpers.
         //
 
+        //! Snap a time to a whole number of frames at frameRate, returned in
+        //! the time's own rate (samples for audio), rounded once at that rate.
+        RationalTime snapToFrame(
+            const RationalTime& t, const double frameRate,
+            const bool floorIt = false)
+        {
+            const double frames = t.rescaled_to(frameRate).value();
+            const RationalTime whole(
+                floorIt ? std::floor(frames + 1e-6) : std::round(frames),
+                frameRate);
+            return RationalTime(std::round(whole.rescaled_to(t.rate()).value()), t.rate());
+        }
 
         //! Return only the tracks of a stack (skipping nested stacks).
         std::vector<Track*> getTrackList(OTIO_NS::Stack* stack)
@@ -986,9 +999,13 @@ namespace mrv
                 return nullptr;
             }
 
+            const double videoRate = move.out_offset.rate();
+
             origRange = item->trimmed_range();
-            auto start = origRange.start_time() + move.in_offset;
-            auto duration = origRange.duration() + move.out_offset;
+            auto start =
+                snapToFrame(origRange.start_time() + move.in_offset, videoRate);
+            auto duration =
+                snapToFrame(origRange.duration() + move.out_offset, videoRate);
             newRange = TimeRange(start, duration);
 
             if (auto clip = dynamic_cast<Clip*>(item))

@@ -87,7 +87,6 @@ namespace tl
             p.ioInfo = timeline->getIOInfo();
             p.timeRange =
                 observer::Value<OTIO_NS::TimeRange>::create(timeline->getTimeRange());
-            p.sourceAudioInfo = timeline->getIOInfo().audio;
 
             // Create observers.
             p.speed = observer::Value<double>::create(
@@ -123,6 +122,10 @@ namespace tl
                     if (auto player = weak.lock())
                     {
                         player->clearCache();
+                        // The composed audio changed, so what the audio
+                        // callback has buffered and where it thinks it is
+                        // in the timeline are stale.
+                        player->_p->resetAudioTime();
                     }
                 });
             p.framesFoundObserver =
@@ -151,6 +154,7 @@ namespace tl
             p.mutex.ioInfo = p.ioInfo;
             p.audioMutex.speed = p.speed->get();
             p.audioMutex.ioInfo = p.ioInfo;
+            p.audioMutex.timeRange = timeline->getTimeRange();
             p.log(context);
 
 #if defined(TLRENDER_AUDIO)
@@ -298,7 +302,7 @@ namespace tl
                         updateVideoFrame();
 
                         // Update the current audio data.
-                        if (p.sourceAudioInfo.isValid())
+                        if (p.thread.ioInfo.audio.isValid())
                         {
                             const auto& timeRange = p.timeline->getTimeRange();
                             std::vector<AudioFrame> audioFrameList;
@@ -1076,20 +1080,67 @@ namespace tl
             TLRENDER_P();
 
             p.timeline->setTimeline(value);
-            if (!p.timeline)
-                return;
 
             const io::Info newIOInfo = p.timeline->getIOInfo();
+            const OTIO_NS::TimeRange newTimeRange = p.timeline->getTimeRange();
+            const double newRate = newTimeRange.duration().rate();
             p.updateTimeRange();
+            if (newRate > 0.0)
+            {
+                p.speed->setIfChanged(newRate);
+            }
+
+            // Keep the playhead inside the new time range, since a trim can
+            // shorten the timeline underneath it.
+            const OTIO_NS::TimeRange range = p.timeRange->get();
+            OTIO_NS::RationalTime currentTime = p.currentTime->get();
+            if (range.duration().rate() > 0.0 &&
+                range.duration().value() > 0.0 &&
+                currentTime != time::invalidTime)
+            {
+                currentTime = currentTime.rescaled_to(range.duration().rate());
+                currentTime = std::max(
+                    range.start_time(),
+                    std::min(currentTime, range.end_time_inclusive()));
+                p.currentTime->setIfChanged(currentTime);
+            }
+            else
+            {
+                currentTime = p.currentTime->get();
+            }
+
             {
                 std::unique_lock<std::mutex> lock(p.mutex.mutex);
                 p.mutex.timeRange = p.timeRange->get();
+                // The player thread clamps what it caches (audio included)
+                // to the in/out range, so it must see the new one too.
+                p.mutex.inOutRange = p.timeRange->get();
+                p.mutex.currentTime = currentTime;
                 p.mutex.clearRequests = true;
                 p.mutex.clearCache = true;
                 p.mutex.ioInfo = newIOInfo;
+                // Playback time is measured from playbackStartTime, which
+                // is relative to the old time range; re-anchor it.
+                if (p.playback->get() != Playback::Stop)
+                {
+                    p.mutex.playbackStartTime = currentTime;
+                    p.mutex.playbackStartTimer =
+                        std::chrono::steady_clock::now();
+                }
             }
             p.ioInfo = newIOInfo;
-            p.speed->setIfChanged(p.timeline->getTimeRange().duration().rate());
+            {
+                // Everything the audio callback needs about the new
+                // timeline, under the one lock it reads it with.
+                std::unique_lock<std::mutex> lock(p.audioMutex.mutex);
+                p.audioMutex.ioInfo = newIOInfo;
+                p.audioMutex.timeRange = newTimeRange;
+                p.audioMutex.speed = p.speed->get();
+                p.audioMutex.cache.clear();
+            }
+            // Flush the callback's resampler, buffer and silence, and its
+            // position in the old timeline.
+            p.resetAudioTime();
             p.inOutRange->setIfChanged(p.timeRange->get());
         }
 

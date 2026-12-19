@@ -901,9 +901,19 @@ namespace tl
                         }
                     }
                 }
-                catch (const std::exception&)
+                catch (const std::exception& e)
                 {
-                    //! \todo How should this be handled?
+                    request->failed = true;
+                    request->layerData.clear();
+                    if (auto logSystemLocked = p.logSystem.lock())
+                    {
+                        logSystemLocked->print(
+                            "tl::Timeline",
+                            string::Format("Cannot get audio at {0}s: {1}").
+                                arg(request->seconds).
+                                arg(e.what()),
+                            log::Type::Error);
+                    }
                 }
 
                 p.thread.audioRequestsInProgress.push_back(request);
@@ -1227,6 +1237,11 @@ namespace tl
         {
             AudioFrame frame;
             frame.seconds = request.seconds;
+            if (request.failed)
+            {
+                // No layers: not silence, so that it is not cached.
+                return frame;
+            }
             for (auto& i : request.layerData)
             {
                 AudioLayer layer;

@@ -15,6 +15,7 @@ namespace tl
         struct IBasicItem::Private
         {
             std::string label;
+            std::string slipLabel;
             std::string durationLabel;
             ui::ColorRole colorRole = ui::ColorRole::VideoClip;
             std::vector<Marker> markers;
@@ -29,6 +30,7 @@ namespace tl
                 image::FontInfo fontInfo = image::FontInfo("", 0);
                 image::FontMetrics fontMetrics;
                 math::Size2i labelSize;
+                math::Size2i slipSize;
                 math::Size2i durationSize;
                 std::vector<math::Size2i> markerSizes;
             };
@@ -37,6 +39,7 @@ namespace tl
             struct DrawData
             {
                 std::vector<std::shared_ptr<image::Glyph> > labelGlyphs;
+                std::vector<std::shared_ptr<image::Glyph> > slipGlyphs;
                 std::vector<std::shared_ptr<image::Glyph> > durationGlyphs;
                 std::vector<std::vector<std::shared_ptr<image::Glyph> > >
                     markerGlyphs;
@@ -115,6 +118,25 @@ namespace tl
             _updates |= ui::Update::Draw;
         }
 
+        void IBasicItem::setSlipPreview(const OTIO_NS::RationalTime& value)
+        {
+            TLRENDER_P();
+            std::string nextLabel;
+            if (value.is_valid_time() && value.rate() > 0.0)
+            {
+                const int64_t frames = static_cast<int64_t>(std::llround(value.to_frames()));
+                nextLabel = (frames > 0 ? "+" : "") + std::to_string(frames) + "f";
+            }
+            if (nextLabel == p.slipLabel)
+                return;
+
+            p.slipLabel = nextLabel;
+            p.draw.slipGlyphs.clear();
+            p.size.textInit = true;
+            _updates |= ui::Update::Size;
+            _updates |= ui::Update::Draw;
+        }
+
         void IBasicItem::sizeHintEvent(const ui::SizeHintEvent& event)
         {
             const bool displayScaleChanged =
@@ -136,6 +158,10 @@ namespace tl
                     _displayOptions.fontSize * _displayScale);
                 p.size.fontMetrics =
                     event.fontSystem->getMetrics(p.size.fontInfo);
+                p.size.slipSize =
+                    (_displayOptions.clipInfo && !p.slipLabel.empty())
+                    ? event.fontSystem->getSize(p.slipLabel, p.size.fontInfo)
+                    : math::Size2i();
                 p.size.labelSize =
                     _displayOptions.clipInfo
                         ? event.fontSystem->getSize(p.label, p.size.fontInfo)
@@ -146,6 +172,7 @@ namespace tl
                               p.durationLabel, p.size.fontInfo)
                         : math::Size2i();
                 p.draw.labelGlyphs.clear();
+                p.draw.slipGlyphs.clear();
                 p.draw.durationGlyphs.clear();
                 p.draw.markerGlyphs.clear();
             }
@@ -178,6 +205,7 @@ namespace tl
             if (clipped)
             {
                 p.draw.labelGlyphs.clear();
+                p.draw.slipGlyphs.clear();
                 p.draw.durationGlyphs.clear();
                 p.draw.markerGlyphs.clear();
             }
@@ -251,6 +279,32 @@ namespace tl
                             durationGeometry.min.x,
                             durationGeometry.min.y +
                             p.size.fontMetrics.ascender));
+                }
+
+                if (!p.slipLabel.empty() && p.size.slipSize.w > 0)
+                {
+                    const math::Box2i slipGeometry(
+                        g2.min.x + 20 + (g2.w() - p.size.slipSize.w) / 2,
+                        g2.min.y + p.size.margin,
+                        p.size.slipSize.w,
+                        p.size.fontMetrics.lineHeight);
+                    if (math::intersects(drawRect, slipGeometry) &&
+                        !math::intersects(slipGeometry, labelGeometry) &&
+                        !math::intersects(slipGeometry, durationGeometry))
+                    {
+                        if (p.draw.slipGlyphs.empty())
+                        {
+                            p.draw.slipGlyphs = event.fontSystem->getGlyphs(
+                                p.slipLabel, p.size.fontInfo);
+                        }
+                        event.render->appendText(
+                            textInfos,
+                            p.draw.slipGlyphs,
+                            math::Vector2i(
+                                slipGeometry.min.x,
+                                slipGeometry.min.y +
+                                p.size.fontMetrics.ascender));
+                    }
                 }
             }
 

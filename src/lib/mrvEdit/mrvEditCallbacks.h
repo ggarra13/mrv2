@@ -38,6 +38,7 @@ namespace mrv
     bool edit_has_redo();
 
     //! Handle move of clip (used in shifting clips around in tlRender).
+    //! Handles also trims and rolls.
     void edit_move_clip_annotations(
         const std::vector<tl::timeline::MoveData>& moves, ViewerUI* ui);
 
