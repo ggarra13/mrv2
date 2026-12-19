@@ -392,7 +392,7 @@ namespace mrv
 
                 player->setOutPoint();
             }
-            else if (c == "resetInPoint")
+            else if (c == "resetOutPoint")
             {
                 bool receive = uiPrefs->ReceiveTimeline->value();
                 if (!receive || !player)

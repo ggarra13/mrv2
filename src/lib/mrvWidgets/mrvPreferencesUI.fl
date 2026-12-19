@@ -2144,7 +2144,6 @@ if (value == 0)
 {
     v->WebRTCSignalingServer->value("wss://sync.filmaura.cloud/sync");
     v->WebRTCStunServer->value("stun:stun.l.google.com:19302");
-    //v->WebRTCTurnServer->value("turn://turn.filmaura.cloud:3478");    
     v->WebRTCTurnServer->value("");
 }
 else if (value == 1)

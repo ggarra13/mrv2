@@ -27,6 +27,56 @@ namespace
 
 namespace mrv
 {
+    namespace
+    {
+        std::string findWebRTCCaBundle()
+        {
+            // 1. Bundled CA bundle takes priority so shipped builds are self-contained.
+            const std::string bundled = mrv::rootpath() + "/certs/cacert.pem";
+            if (mrv::file::isReadable(bundled))
+                return bundled;
+
+            // 2. Explicit environment overrides for proxies, custom CAs, or
+            //    debugging.
+            for (const char* var : {"MRV2_CA_BUNDLE", "SSL_CERT_FILE"})
+            {
+                if (const char* env = fl_getenv(var); env && *env)
+                {
+                    if (mrv::file::isReadable(env))
+                        return env;
+                }
+            }
+
+            // 3. Per-OS fallback candidates.
+            const std::vector<const char*> candidates = {
+#if defined(__linux__)
+                "/etc/ssl/certs/ca-certificates.crt",
+                "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem",
+                "/etc/ssl/cert.pem",
+#elif defined(__APPLE__)
+#if defined(__x86_64__)
+                "/usr/local/etc/openssl@3/cert.pem",
+                "/usr/local/etc/openssl/cert.pem",
+#else
+                "/opt/homebrew/etc/openssl@3/cert.pem",
+                "/opt/homebrew/etc/openssl/cert.pem",
+#endif
+                "/opt/local/etc/openssl/cert.pem",
+                "/etc/ssl/cert.pem",
+#endif
+            };
+
+            for (const char* path : candidates)
+            {
+                if (path && mrv::file::isReadable(path))
+                return path;
+            }
+
+            // Windows / no readable bundle: let libdatachannel/OpenSSL use its default store.
+            return {};
+        }
+    } // namespace
+
 
     void SignalingClient::connect(const std::string& studio,
                                   const std::string& roomId,
@@ -74,26 +124,12 @@ namespace mrv
 
         rtc::WebSocketConfiguration config;
 
-        std::string caLocation = mrv::rootpath() + "/certs/cacert.pem";
-        if (!file::isReadable(caLocation))
-        {
-#ifdef __linux__
-            caLocation = "/etc/ssl/certs/ca-certificates.crt";
-#elif defined(__APPLE__)
-#ifdef __x86_64__
-            caLocation = "/usr/local/etc/openssl@3/cert.pem";
-#else
-            caLocation = "/opt/homebrew/etc/openssl@3/cert.pem";
-#endif
-#else
-            caLocation = "";
-#endif
-        }
-
-        LOG_STATUS("Using cacert " << caLocation);
-
+        const std::string caLocation = findWebRTCCaBundle();
         if (!caLocation.empty())
+        {
+            LOG_STATUS("Using cacert " << caLocation);
             config.caCertificatePemFile = caLocation;
+        }
 
         websocket = std::make_shared<rtc::WebSocket>(config);
 

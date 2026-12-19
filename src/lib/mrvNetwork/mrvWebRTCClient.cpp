@@ -67,15 +67,21 @@ namespace mrv
             config.iceServers.emplace_back(stunServer);
         if (!turnServer.empty())
         {
-            //
-            // Format is:
-            //
-            // [turn|turns]:[username]:[password]@[hostname]:[port][?transport=udp|tcp|tls]
-            //
-            std::regex re(
-                R"(^(turn|turns):([^:@]+):([^@]+)@((?:[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*)|(?:\d{1,3}(?:\.\d{1,3}){3})|\[[0-9A-Fa-f:.%]+\]):([0-9]{1,5})(?:\?transport=(udp|tcp|tls))?$)");
+            // Matches:
+            //   turn[s]://user:pass@host:port[?transport=udp|tcp|tls]
+            //   turn[s]:user:pass@host:port[?transport=udp|tcp|tls]
+            // Note: avoids nested quantifiers (ReDoS-safe) and checks
+            //       port 1..65535.
+            static const std::regex kTurnServerRegex(
+                R"(^turns?:(?://)?([^:@/?#]+(?::[^@/?#]*)?)@)"
+                R"((\[(?:[0-9A-Fa-f:]+|%[A-Za-z0-9._~-]+)+\]|(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])|(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)*[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?))"
+                R"(:([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))"
+                R"((?:\?transport=(?:udp|tcp|tls))?$)",
+                std::regex::ECMAScript | std::regex::icase
+                );
+
             std::smatch m;
-            if (std::regex_match(turnServer, m, re))
+            if (std::regex_match(turnServer, m, kTurnServerRegex))
             {
                 config.iceServers.emplace_back(turnServer);
             }
@@ -87,8 +93,8 @@ namespace mrv
                 msg = _("Must match:");
                 LOG_ERROR(msg);
 
-                LOG_ERROR("[turn|turns]:[username]:[password]@[hostname]:[port][?transport=udp|tcp|tls]");
-                return;
+                LOG_ERROR("turn[s]://user:pass@host:port[?transport=udp|tcp|tls]");
+                LOG_ERROR("turn[s]:user:pass@host:port[?transport=udp|tcp|tls]");
             }
         }
         config.disableAutoNegotiation = true;
