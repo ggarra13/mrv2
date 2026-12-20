@@ -4,7 +4,8 @@ v1.9.1
 ChangeLog
 ---------
 
-- Edit: Transitions on video and audio tracks can be now be edited together when Edit/Associated is on (was Edit/Associated Clips before).
+- Edit: Transitions on video and audio tracks can be now be edited together when Edit/Associated is on, besides clips (was Edit/Associated Clips before).
+
 
 v1.9.0
 ======
