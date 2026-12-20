@@ -1,5 +1,4 @@
-DEBUG_CLOUDFLARE=0
-
+DEBUG_CLOUDFLARE = 0
 
 import os
 import sys
@@ -20,12 +19,16 @@ except ImportError:
 import json
 from io import StringIO
 
+
 def format_number(n, width):
     return str(n).rjust(width)
 
+
 # --- Global Configuration ---
 full_names = []
-headers = {}
+headers = {
+    "Accept": "application/vnd.github+json",
+}
 
 if "GITHUB_TOKEN" in os.environ:
     headers["Authorization"] = "token %s" % os.environ["GITHUB_TOKEN"]
@@ -41,19 +44,80 @@ linux_re = re.compile(R"Linux")
 macos_re = re.compile(R"(?:Darwin|Macintosh)")
 unknown_re = re.compile(R"Unknown")
 
+
 def get_date_arguments():
     parser = argparse.ArgumentParser(description='Process GitHub and SourceForge download counts.')
     parser.add_argument('user', type=str, help='GitHub username')
     parser.add_argument('repo', type=str, nargs='?', default=None, help='Repository name')
     parser.add_argument('tag', type=str, nargs='?', default=None, help='Tag/folder name')
-    parser.add_argument('start_date', type=str, default='2014-10-29')
+    parser.add_argument('start_date', type=str, nargs='?', default='2014-10-29')
     parser.add_argument('end_date', type=str, nargs='?', default=None)
+    parser.add_argument(
+        '--start-from-latest-asset',
+        action='store_true',
+        help='Use the latest GitHub release asset timestamp as the start date'
+    )
+    parser.add_argument(
+        '--asset-date-field',
+        choices=['updated_at', 'created_at'],
+        default='updated_at',
+        help='Asset timestamp field to use with --start-from-latest-asset (default: updated_at)'
+    )
     return parser.parse_args()
+
+
+def parse_iso_utc(ts_str):
+    if not ts_str:
+        return None
+    return datetime.fromisoformat(ts_str.replace('Z', '+00:00')).astimezone(timezone.utc)
+
+
+def get_latest_asset_date(user, repo, tag, date_field='updated_at'):
+    """Returns the latest UTC datetime among matching GitHub release assets, or None."""
+    if not user or not repo:
+        return None
+
+    full_name = f"{user}/{repo}"
+    latest_dt = None
+    latest_asset = None
+
+    try:
+        PER_PAGE = 100
+        for page in itertools.count(1):
+            url = f'https://api.github.com/repos/{full_name}/releases?per_page={PER_PAGE}&page={page}'
+            response = requests.get(url, headers=headers, timeout=30)
+            response.raise_for_status()
+            releases = response.json()
+            if not releases:
+                break
+
+            for r in releases:
+                if tag and r.get('tag_name') and not re.search(re.escape(tag), r['tag_name']):
+                    continue
+                for asset in r.get('assets', []):
+                    name = asset.get('name', '')
+                    if tag and not re.match(f'.*{re.escape(tag)}.*', name):
+                        continue
+                    dt = parse_iso_utc(asset.get(date_field))
+                    if dt is not None and (latest_dt is None or dt > latest_dt):
+                        latest_dt = dt
+                        latest_asset = name
+
+            if len(releases) < PER_PAGE:
+                break
+    except Exception as e:
+        print(f"Warning: could not determine latest asset date ({e}); falling back to provided start_date.")
+        return None
+
+    if latest_dt is not None:
+        print(f"Latest GitHub asset ({date_field}): {latest_asset} -> {latest_dt.strftime('%Y-%m-%d %H:%M:%S %Z')}")
+    return latest_dt
+
 
 global diff
 
-def parse_and_process_dates(args):
-    # (unchanged - your excellent date parser stays exactly the same)
+
+def parse_and_process_dates(args, override_start_dt=None):
     def parse_date_string(date_str, is_end_date=False):
         try:
             dt = datetime.strptime(date_str, '%Y-%m-%d %H:%M:%S %z')
@@ -76,7 +140,7 @@ def parse_and_process_dates(args):
             raise ValueError(f"Invalid date format '{date_str}'.")
 
     global diff
-    start_dt = parse_date_string(args.start_date, False)
+    start_dt = override_start_dt if override_start_dt is not None else parse_date_string(args.start_date, False)
     end_dt = datetime.now(timezone.utc) if not args.end_date else parse_date_string(args.end_date, True)
 
     if end_dt < start_dt:
@@ -108,13 +172,15 @@ def get_github_downloads(user, repo, tag):
     print(f"--- GitHub Downloads for {full_name} ---")
 
     mrv2_total = vmrv2_total = 0
-    mrv2_win = vmrv2_win = mrv2_lin = vmrv2_lin = mrv2_mac = vmrv2_mac = 0
+    mrv2_win = vmrv2_win = 0
+    mrv2_lin = vmrv2_lin = 0
+    mrv2_mac = vmrv2_mac = 0
 
     try:
         PER_PAGE = 100
         for page in itertools.count(1):
             url = f'https://api.github.com/repos/{full_name}/releases?per_page={PER_PAGE}&page={page}'
-            response = requests.get(url)
+            response = requests.get(url, headers=headers, timeout=30)
             response.raise_for_status()
             releases = response.json()
             if not releases:
@@ -159,6 +225,7 @@ _sf_session.headers.update({
     "Accept": "application/json",
 })
 
+
 def fetch_sf_json(full_url):
     """Fetches a SourceForge stats JSON URL using plain requests."""
     try:
@@ -179,11 +246,12 @@ def count_sourceforge(repo, folder_name, end_date, start_date, fetch_json):
     is_detailed_stats_folder = not any(key in folder_name.lower() for key in ['archive', 'beta'])
 
     mrv2_total = vmrv2_total = 0
-    mrv2_win = vmrv2_win = mrv2_lin = vmrv2_lin = mrv2_mac = vmrv2_mac = 0
+    mrv2_win = vmrv2_win = 0
+    mrv2_lin = vmrv2_lin = 0
+    mrv2_mac = vmrv2_mac = 0
     mrv2_unk = vmrv2_unk = 0
 
     if is_detailed_stats_folder:
-        # === DETAILED FILE-LEVEL STATS ===
         detailed_stats = {}
         version = folder_name.split('/')[-1] if '/' in folder_name else folder_name
         packages = ['mrv2', 'vmrv2']
@@ -203,7 +271,6 @@ def count_sourceforge(repo, folder_name, end_date, start_date, fetch_json):
                 if package == 'mrv2' and (pattern.endswith('aarch64.exe') or pattern.endswith('aarch64.zip')):
                     continue
 
-                # Build FULL URL here (uses the correct start_date for this folder)
                 full_url = (f"https://sourceforge.net/projects/{repo}/files/{file_path}"
                             f"/stats/json?start_date={start_date}&end_date={end_date}")
 
@@ -244,7 +311,7 @@ def count_sourceforge(repo, folder_name, end_date, start_date, fetch_json):
                                     if package == 'mrv2':
                                         mrv2_unk += count
                                     else:
-                                       vmrv2_unk += count
+                                        vmrv2_unk += count
                         except ValueError:
                             continue
 
@@ -273,7 +340,6 @@ def count_sourceforge(repo, folder_name, end_date, start_date, fetch_json):
                 mrv2_mac, vmrv2_mac,
                 mrv2_unk, vmrv2_unk)
 
-    # === AGGREGATED FOLDER STATS (beta + older released) ===
     urls = [
         f"https://sourceforge.net/projects/{repo}/files/{folder_name}/stats/json?start_date={start_date}&end_date={end_date}",
         f"https://sourceforge.net/projects/{repo}/files/archive/{folder_name}/stats/json?start_date={start_date}&end_date={end_date}"
@@ -281,7 +347,7 @@ def count_sourceforge(repo, folder_name, end_date, start_date, fetch_json):
 
     r = None
     for url in urls:
-        r = fetch_json(url)          # ← now passes full URL (consistent)
+        r = fetch_json(url)
         if r and 'oses' in r:
             break
         time.sleep(1)
@@ -314,12 +380,19 @@ def count_sourceforge(repo, folder_name, end_date, start_date, fetch_json):
 
     return (mrv2_total, vmrv2_total, mrv2_win, vmrv2_win, mrv2_lin, vmrv2_lin, mrv2_mac, vmrv2_mac, mrv2_unk, vmrv2_unk)
 
+
 # ====================== MAIN ======================
 if __name__ == "__main__":
     args = get_date_arguments()
-    beta_start_date_str, start_date_str, end_date_str, user, repo, tag = parse_and_process_dates(args)
 
-    # 1. GitHub (unchanged)
+    override_start_dt = None
+    if args.start_from_latest_asset:
+        override_start_dt = get_latest_asset_date(args.user, args.repo, args.tag, args.asset_date_field)
+
+    beta_start_date_str, start_date_str, end_date_str, user, repo, tag = parse_and_process_dates(
+        args, override_start_dt=override_start_dt
+    )
+
     (mrv2_github, vmrv2_github,
      mrv2_win_g, vmrv2_win_g,
      mrv2_lin_g, vmrv2_lin_g,
@@ -338,7 +411,7 @@ if __name__ == "__main__":
     print('===================================================================')
     github_total = mrv2_github + vmrv2_github
     print(f'{format_number(github_total, 5)} Total Downloads for GitHub')
-    
+
     mrv2_grand_total += mrv2_github
     vmrv2_grand_total += vmrv2_github
     mrv2_windows_grand_total += mrv2_win_g
@@ -354,9 +427,8 @@ if __name__ == "__main__":
 
     print(f"\n--- SourceForge Downloads for Project: {repo} ---")
 
-    # Run the three queries using plain requests)
     for folder, date_start in [
-        (tag, start_date_str),                     # released (detailed)
+        (tag, start_date_str),
         ("beta/opengl", beta_start_date_str),
         ("beta/vulkan", beta_start_date_str)
     ]:
@@ -378,7 +450,6 @@ if __name__ == "__main__":
         mrv2_unknown_grand_total += mrv2_unk_sf
         vmrv2_unknown_grand_total += vmrv2_unk_sf
 
-    # Final grand totals (your original printing code - unchanged)
     print("\n=======================================================================")
     print(f'{format_number(mrv2_windows_grand_total, 5)} Grand Total  mrv2 Windows Downloads (GitHub + SourceForge)')
     print(f'{format_number(mrv2_linux_grand_total, 5)} Grand Total  mrv2 Linux Downloads (GitHub + SourceForge)')
