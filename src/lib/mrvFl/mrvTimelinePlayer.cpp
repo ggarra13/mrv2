@@ -17,9 +17,20 @@
 
 #include "mrvNetwork/mrvTCP.h"
 
+#ifdef MRV2_NETWORK
+#    include "mrvCore/mrvBackend.h"
+#    if defined(VULKAN_BACKEND)
+#        include "mrvVk/mrvVkJson.h"
+#    elif defined(OPENGL_BACKEND)
+#        include "mrvGL/mrvGLJson.h"
+#    endif
+#endif
+
 #include "mrvCore/mrvMath.h"
 
 #include <tlDraw/Annotation.h>
+
+#include <algorithm>
 
 #include <tlCore/Math.h>
 #include <tlCore/Time.h>
@@ -1280,7 +1291,29 @@ namespace mrv
         p.undoAnnotations.clear();
         if (timelineViewport)
             timelineViewport->updateUndoRedoButtons();
-        // Network: see note below.
+
+#if defined(MRV2_NETWORK) && \
+    (defined(VULKAN_BACKEND) || defined(OPENGL_BACKEND))
+        // Send the edited shape (moved or rescaled) to the remote machines.
+        // Shapes are identified by their index in the annotation, like in
+        // "Remove Shape".
+        if (App::ui->uiPrefs->SendAnnotations->value())
+        {
+            const auto& shapes = annotation->shapes;
+            const auto it = std::find(shapes.begin(), shapes.end(), current);
+            if (it != shapes.end())
+            {
+                Message shape = shapeToMessage(current);
+                Message value = {
+                    {"index", static_cast<int>(it - shapes.begin())},
+                    {"shape", shape}};
+                Message message;
+                message["command"] = "Modify Shape";
+                message["value"] = value;
+                tcp->pushMessage(message);
+            }
+        }
+#endif
     }
 
     void TimelinePlayer::timerEvent()

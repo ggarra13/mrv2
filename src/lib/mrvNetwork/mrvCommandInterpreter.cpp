@@ -769,6 +769,65 @@ namespace mrv
                         ui->uiTimeline->redraw();
                     }
                 }
+                else if (c == "Modify Shape")
+                {
+                    // A shape was moved or rescaled.  Replace it and record
+                    // the change in the undo queue like the sender did.
+                    bool receive = uiPrefs->ReceiveAnnotations->value();
+                    if (!receive || !player)
+                    {
+                        tcp->unlock();
+                        return;
+                    }
+                    auto annotation = player->getAnnotation();
+                    if (!annotation)
+                    {
+                        tcp->unlock();
+                        return;
+                    }
+
+                    const int index = message["value"]["index"];
+                    if (index >= 0 && index < annotation->shapes.size())
+                    {
+                        auto before = annotation->shapes[index];
+                        auto shape = messageToShape(message["value"]["shape"]);
+                        annotation->shapes[index] = shape;
+                        // Not player->commitShapeEdit(): that would send the
+                        // message back to the sender.
+                        annotation->commitModify(shape, before);
+                        view->updateUndoRedoButtons();
+                        view->redrawWindows();
+                        ui->uiTimeline->redraw();
+                    }
+                }
+                else if (c == "Delete Shape")
+                {
+                    // Undoable deletion (Delete key on a selected shape).
+                    bool receive = uiPrefs->ReceiveAnnotations->value();
+                    if (!receive || !player)
+                    {
+                        tcp->unlock();
+                        return;
+                    }
+                    auto annotation = player->getAnnotation();
+                    if (!annotation)
+                    {
+                        tcp->unlock();
+                        return;
+                    }
+
+                    const int index = message["value"];
+                    if (index >= 0 && index < annotation->shapes.size())
+                    {
+                        auto shape = annotation->shapes[index];
+                        if (player->removeShape(annotation, shape))
+                        {
+                            view->redrawWindows();
+                            ui->uiTimeline->redraw();
+                            view->updateUndoRedoButtons();
+                        }
+                    }
+                }
                 else if (c == "Laser Fade")
                 {
                     bool receive = uiPrefs->ReceiveAnnotations->value();

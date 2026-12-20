@@ -2335,9 +2335,26 @@ namespace mrv
             if (rawkey == FL_Delete && p.selectedShape && p.player)
             {
                 auto annotation = p.player->getAnnotation();
+
+                // Index of the shape, needed by the remote machines.  It has
+                // to be found before the shape is removed.
+                int index = -1;
+                if (annotation)
+                {
+                    const auto& shapes = annotation->shapes;
+                    const auto it = std::find(
+                        shapes.begin(), shapes.end(), p.selectedShape);
+                    if (it != shapes.end())
+                        index = static_cast<int>(it - shapes.begin());
+                }
+
                 if (annotation &&
                     p.player->removeShape(annotation, p.selectedShape))
                 {
+#ifdef MRV2_NETWORK
+                    if (index >= 0 && p.ui->uiPrefs->SendAnnotations->value())
+                        tcp->pushMessage("Delete Shape", index);
+#endif
                     if (currentLink == p.selectedShape)
                         currentLink.reset();
                     p.selectedShape.reset();
