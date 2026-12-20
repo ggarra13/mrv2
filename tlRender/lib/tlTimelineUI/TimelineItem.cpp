@@ -744,6 +744,17 @@ namespace tl
                                             Private::MouseItemData>(
                                             item, j, i));
                                     moveToFront(item);
+                                    if (_options.editAssociatedClips)
+                                    {
+                                        for (const auto& associated :
+                                                 p.getAssociated(item, i, true))
+                                        {
+                                            p.mouse.items.push_back(
+                                                std::make_shared<Private::MouseItemData>(
+                                                    associated.item, associated.index, associated.track));
+                                            moveToFront(associated.item);
+                                        }
+                                    }
                                     break;
                                 }
                             }
@@ -1068,25 +1079,23 @@ namespace tl
 
         std::vector<TimelineItem::Private::Associated>
         TimelineItem::Private::getAssociated(
-            const std::shared_ptr<IItem>& item, int trackIndex) const
+            const std::shared_ptr<IItem>& item, int trackIndex,
+            bool transitions) const
         {
             std::vector<Associated> out;
             const int tracksSize = static_cast<int>(tracks.size());
             if (!item || trackIndex < 0 || trackIndex >= tracksSize)
                 return out;
 
-            // Look for items on tracks of the opposite type.
             const TrackType otherType =
-                TrackType::Video == tracks[trackIndex].type ?
-                    TrackType::Audio :
-                    TrackType::Video;
+                TrackType::Video == tracks[trackIndex].type ? TrackType::Audio
+                : TrackType::Video;
 
             const OTIO_NS::TimeRange& timeRange = item->getTimeRange();
             const double start = timeRange.start_time().to_seconds();
             const double end = timeRange.end_time_exclusive().to_seconds();
             const double rate = timeRange.start_time().rate();
 
-            // Scored candidates (lower is better).
             struct Candidate
             {
                 Associated associated;
@@ -1094,50 +1103,51 @@ namespace tl
             };
             std::vector<Candidate> candidates;
 
+            // Works for both the clips and the transitions vectors.
+            auto scan = [&](const auto& items, int t)
+                {
+                    for (int i = 0; i < static_cast<int>(items.size()); ++i)
+                    {
+                        const auto& other = items[i];
+                        if (!other || std::dynamic_pointer_cast<GapItem>(other))
+                            continue;
+
+                        const OTIO_NS::TimeRange& otherRange = other->getTimeRange();
+
+                        double minRate = rate;
+                        const double otherRate = otherRange.start_time().rate();
+                        if (otherRate > 0.0 && (minRate <= 0.0 || otherRate < minRate))
+                            minRate = otherRate;
+                        const double tolerance = 0.5 / (minRate > 0.0 ? minRate : 24.0);
+
+                        const double ds =
+                            std::abs(otherRange.start_time().to_seconds() - start);
+                        const double de = std::abs(
+                            otherRange.end_time_exclusive().to_seconds() - end);
+                        if (ds <= tolerance && de <= tolerance)
+                        {
+                            Candidate c;
+                            c.associated = {other, i, t};
+                            c.score = ds + de + 1e-9 * std::abs(t - trackIndex);
+                            candidates.push_back(c);
+                        }
+                    }
+                };
+
             for (int t = 0; t < tracksSize; ++t)
             {
                 if (t == trackIndex || tracks[t].type != otherType)
                     continue;
-
-                const auto& items = tracks[t].items;
-                for (int i = 0; i < static_cast<int>(items.size()); ++i)
-                {
-                    const auto& other = items[i];
-                    if (!other || std::dynamic_pointer_cast<GapItem>(other))
-                        continue;
-
-                    const OTIO_NS::TimeRange& otherRange =
-                        other->getTimeRange();
-
-                    // Tolerance is half a frame at the slowest of the two
-                    // rates (so a 48kHz audio range does not make it
-                    // vanishingly small).
-                    double minRate = rate;
-                    const double otherRate = otherRange.start_time().rate();
-                    if (otherRate > 0.0 && (minRate <= 0.0 || otherRate < minRate))
-                        minRate = otherRate;
-                    const double tolerance =
-                        0.5 / (minRate > 0.0 ? minRate : 24.0);
-
-                    const double ds = std::abs(
-                        otherRange.start_time().to_seconds() - start);
-                    const double de = std::abs(
-                        otherRange.end_time_exclusive().to_seconds() - end);
-                    if (ds <= tolerance && de <= tolerance)
-                    {
-                        Candidate c;
-                        c.associated = {other, i, t};
-                        // Closest match first; ties go to the nearest track.
-                        c.score = ds + de + 1e-9 * std::abs(t - trackIndex);
-                        candidates.push_back(c);
-                    }
-                }
+                if (transitions)
+                    scan(tracks[t].transitions, t);
+                else
+                    scan(tracks[t].items, t);
             }
 
             std::stable_sort(
                 candidates.begin(), candidates.end(),
                 [](const Candidate& a, const Candidate& b)
-                { return a.score < b.score; });
+                    { return a.score < b.score; });
 
             out.reserve(candidates.size());
             for (const auto& c : candidates)

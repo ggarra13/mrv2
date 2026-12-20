@@ -4453,7 +4453,7 @@ namespace mrv
         switch(Fl::callback_reason())
         {
         case FL_REASON_GOT_FOCUS:
-            ui->uiStatusBar->message(_("Toggle Editing video and audio clips with same In and Out Points."));
+            ui->uiStatusBar->message(_("Toggle Editing clips or transitions in several tracks when they match start/end."));
             return;
         case FL_REASON_LOST_FOCUS:
             ui->uiStatusBar->message("");

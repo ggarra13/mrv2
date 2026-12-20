@@ -617,7 +617,7 @@ namespace mrv
         HotkeyEntry(_("Toggle Edit Mode"), &kToggleEditMode),
         HotkeyEntry(_("Toggle Timeline Editable"), &kToggleTimelineEditable),
         HotkeyEntry(
-            _("Toggle Edit Associated Clips"), &kToggleEditAssociatedClips),
+            _("Toggle Edit Associated"), &kToggleEditAssociatedClips),
         HotkeyEntry(_("Timeline Frame View"), &kToggleTimelineFrameView),
         HotkeyEntry(
             _("Toggle Timeline Scroll To Current Frame"),

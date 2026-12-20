@@ -1726,7 +1726,7 @@ namespace mrv
             }
 
             idx = menu->add(
-                _("Edit/Associated Clips"),
+                _("Edit/Associated"),
                 kToggleEditAssociatedClips.hotkey(),
                 (Fl_Callback*)toggle_timeline_edit_associated_clips_cb, ui,
                 mode);

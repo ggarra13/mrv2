@@ -145,7 +145,8 @@ namespace tl
             };
 
             std::vector<Associated> getAssociated(
-                const std::shared_ptr<IItem>& item, int trackIndex) const;
+                const std::shared_ptr<IItem>& item, int trackIndex,
+                bool transitions = false) const;
 
             std::vector<MouseItemDropTarget>
             getDropTargets(int index, int track);

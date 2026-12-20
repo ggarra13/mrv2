@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: mrv2 v1.7.8\n"
 "Report-Msgid-Bugs-To: ggarra13@gmail.com\n"
-"POT-Creation-Date: 2026-12-18 04:33-0300\n"
+"POT-Creation-Date: 2026-12-20 14:19-0300\n"
 "PO-Revision-Date: 2026-09-29 22:48+0900\n"
 "Last-Translator: coolvitto\n"
 "Language-Team: \n"
@@ -4007,8 +4007,10 @@ msgstr "タイムラインビューポートにサムネイルを表示しませ
 msgid "Toggle Editing in Timeline Viewport."
 msgstr "タイムラインビューポートでの編集を切り替えます。"
 
-msgid "Toggle Editing video and audio clips with same In and Out Points."
-msgstr "同じイン点とアウト点を持つビデオクリップとオーディオクリップの編集を切り替えます。"
+msgid ""
+"Toggle Editing clips or transitions in several tracks when they match "
+"start/end."
+msgstr "開始点と終了点が一致する場合に、複数のトラックにまたがるクリップまたはトランジションの編集を切り替えます。"
 
 msgid "Frame Timeline View."
 msgstr "タイムラインビューをフレームに合わせます。"
@@ -4977,7 +4979,7 @@ msgstr "画像/比較/AとB を切り替え"
 msgid "Image/Compare/%s"
 msgstr "画像/比較/%s"
 
-msgid "Edit/Associated Clips"
+msgid "Edit/Associated"
 msgstr "編集/関連クリップ"
 
 msgid "Edit/Frame/Cut"
@@ -8939,8 +8941,8 @@ msgstr "編集モードを切り替え"
 msgid "Toggle Timeline Editable"
 msgstr "タイムライン編集可能を切り替え"
 
-msgid "Toggle Edit Associated Clips"
-msgstr "関連クリップ編集を切り替え"
+msgid "Toggle Edit Associated"
+msgstr "関連編集の切り替え"
 
 msgid "Timeline Frame View"
 msgstr "タイムラインフレーム表示"
@@ -9094,6 +9096,9 @@ msgstr "host_statistics64 に失敗しました"
 
 msgid "task info failed"
 msgstr "タスク情報の取得に失敗しました"
+
+#~ msgid "Toggle Editing video and audio clips with same In and Out Points."
+#~ msgstr "同じイン点とアウト点を持つビデオクリップとオーディオクリップの編集を切り替えます。"
 
 #~ msgid "Complexity"
 #~ msgstr "複雑さ"

@@ -26,84 +26,79 @@ namespace tl
             {
                 _mouse.pos.y = _mouse.pressPos.y;
                 const int offset = _mouse.pos.x - _mouse.pressPos.x;
-                math::Box2i move;
+
+                struct Pending
+                {
+                    std::shared_ptr<Private::MouseItemData> item;
+                    math::Box2i move;
+                    int duration = 0;
+                };
+                std::vector<Pending> pending;
+                bool valid = true;
 
                 for (const auto& item : p.mouse.items)
                 {
                     const math::Box2i& g = item->geometry;
-                    auto transitionItem = static_cast<TransitionItem*>(item->p.get());
                     OTIO_NS::TimeRange timeRange = item->p->getTimeRange();
 
-                    // Get transition items (ie. the clips associated to the
-                    // transition) time ranges.
                     const int transitionTrack = item->track;
                     std::vector<otime::TimeRange> itemRanges;
                     _getTransitionTimeRanges(itemRanges, transitionTrack,
                                              timeRange);
 
+                    math::Size2i size = g.getSize();
+                    math::Box2i move;
                     if (p.mouse.side == Private::MouseClick::Left)
                     {
-                        math::Size2i size = g.getSize();
                         size.w -= offset;
-
-                        move = math::Box2i(
-                            g.min + _mouse.pos - _mouse.pressPos,
-                            size );
+                        move = math::Box2i(g.min + _mouse.pos -
+                                           _mouse.pressPos, size);
                     }
                     else
                     {
-                        math::Size2i size = g.getSize();
                         size.w += offset;
                         move = math::Box2i(g.min, size);
                     }
 
-                    const OTIO_NS::RationalTime& startTime = posToTime(move.x());
-                    const OTIO_NS::RationalTime& duration  = posToTime(move.x() + move.w()) - startTime;
+                    const OTIO_NS::RationalTime startTime = posToTime(move.x());
+                    const OTIO_NS::RationalTime duration =
+                        posToTime(move.x() + move.w()) - startTime;
 
-                    timeRange = OTIO_NS::TimeRange(startTime - _timeRange.start_time(), duration);
-                    const OTIO_NS::RationalTime in_offset = itemRanges[1].start_time() -
-                                                          timeRange.start_time();
-                    const OTIO_NS::RationalTime out_offset = timeRange.end_time_exclusive() -
-                                                           itemRanges[1].start_time();
+                    timeRange = OTIO_NS::TimeRange(
+                        startTime - _timeRange.start_time(), duration);
+                    const OTIO_NS::RationalTime in_offset =
+                        itemRanges[1].start_time() - timeRange.start_time();
+                    const OTIO_NS::RationalTime out_offset =
+                        timeRange.end_time_exclusive() -
+                        itemRanges[1].start_time();
 
-                    if (in_offset.value() <= 1.F ||
-                        out_offset.value() <= 1.F)
-                        continue;
-
-                    // Clamp on clips.
-                    if (duration.value() <= 2.F)
+                    if (in_offset.value() <= 1.F || out_offset.value() <= 1.F ||
+                        duration.value() <= 2.F ||
+                        timeRange.start_time() <= itemRanges[0].start_time() ||
+                        timeRange.start_time() >= itemRanges[0].end_time_exclusive() ||
+                        timeRange.end_time_exclusive() >=
+                        itemRanges[1].end_time_inclusive() ||
+                        timeRange.end_time_exclusive() <=
+                        itemRanges[0].end_time_inclusive() ||
+                        _transitionIntersects(item->p, transitionTrack,
+                                              timeRange))
                     {
-                        continue;
+                        valid = false;
+                        break;
                     }
 
-                    if (timeRange.start_time() <= itemRanges[0].start_time())
-                    {
-                        continue;
-                    }
+                    pending.push_back({item, move, int(duration.value())});
+                }
 
-                    if (timeRange.start_time() >= itemRanges[0].end_time_exclusive())
+                if (valid)
+                {
+                    for (const auto& pe : pending)
                     {
-                        continue;
+                        auto transitionItem =
+                            static_cast<TransitionItem*>(pe.item->p.get());
+                        transitionItem->setDurationLabel(std::to_string(pe.duration));
+                        pe.item->p->setGeometry(pe.move);
                     }
-
-                    if (timeRange.end_time_exclusive() >= itemRanges[1].end_time_inclusive())
-                    {
-                        continue;
-                    }
-
-                    if (timeRange.end_time_exclusive() <= itemRanges[0].end_time_inclusive())
-                    {
-                        continue;
-                    }
-
-                    // Clamp on other transitions.
-                    if (_transitionIntersects(item->p, transitionTrack, timeRange))
-                    {
-                        continue;
-                    }
-
-                    transitionItem->setDurationLabel(std::to_string(int(duration.value())));
-                    item->p->setGeometry(move);
                 }
                 break;
             }
