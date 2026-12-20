@@ -22,13 +22,15 @@ ChangeLog
 
 - Edit: Slip now displays how many frames and audio samples the slip is.
 
+- Edit: Trim and Roll display their duration as they are stretched.
+
 
 Fixes
 -----
 
 - Network: Signaling server for WebRTC had been turned off for the past week.  It works fine again.
 
-- Network: Fixed resetOutPoint in command.
+- Network: Fixed resetOutPoint in WebRTC.
 
 - UI/Cursor: OpenGL backend now properly changes the cursor from an insert icon to an arrow when the cursor is positioned over the X in the text entry widget.  Regression in v1.8.9.
 

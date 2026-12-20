@@ -1522,6 +1522,9 @@ namespace mrv
                 }
                 else if (c == "Edit/Time/Slice") // OK
                 {
+                    OTIO_NS::RationalTime time = message["value"];
+                    auto player = ui->uiView->getTimelinePlayer();
+                    player->seek(time);
                     edit_time_slice_clip_cb(nullptr, ui);
                 }
                 else if (c == "Edit/Time/Remove") // OK
@@ -1601,6 +1604,18 @@ namespace mrv
                     ui->uiTimeline->setTimelinePlayer(nullptr);
                     ui->uiTimeline->setTimelinePlayer(player);
                     ui->uiView->redrawWindows();
+                }
+                else if (c == "EditMove")
+                {
+                    bool receive = uiPrefs->ReceiveTimeline->value();
+                    if (!receive)
+                    {
+                        tcp->unlock();
+                        return;
+                    }
+                    const std::vector<timeline::MoveData> moves =
+                        message["value"];
+                    edit_move_clip_annotations(moves, ui);
                 }
                 else if (c == "Protocol Version")
                 {

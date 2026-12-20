@@ -6,6 +6,8 @@
 
 #include <tlCore/Time.h>
 
+#include <nlohmann/json.hpp>
+
 #include <opentimelineio/clip.h>
 #include <opentimelineio/timeline.h>
 
@@ -48,7 +50,12 @@ namespace tl
             Trim,
             RollLeft,
             RollRight,
+
+            Count,
+            First = UndoOnly
         };
+        TLRENDER_ENUM(MoveType);
+        TLRENDER_ENUM_SERIALIZE(MoveType);
 
         //! Move items data.
         struct MoveData
@@ -66,7 +73,13 @@ namespace tl
             // Transition move variables.
             OTIO_NS::RationalTime in_offset = time::invalidTime;
             OTIO_NS::RationalTime out_offset = time::invalidTime;
+
+            bool operator==(const MoveData&) const = default;
         };
+
+        void to_json(nlohmann::json&, const MoveData&);
+
+        void from_json(const nlohmann::json&, MoveData&);
 
         //! Move items in the timeline.
         OTIO_NS::SerializableObject::Retainer<OTIO_NS::Timeline> move(

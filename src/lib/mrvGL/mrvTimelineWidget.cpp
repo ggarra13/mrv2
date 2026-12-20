@@ -981,16 +981,6 @@ namespace mrv
         int TimelineWidget::mousePressEvent(int button, bool on, int modifiers)
         {
             TLRENDER_P();
-            bool send = App::ui->uiPrefs->SendTimeline->value();
-            if (send)
-            {
-                Message message;
-                message["command"] = "Timeline Mouse Press";
-                message["button"] = button;
-                message["on"] = on;
-                message["modifiers"] = modifiers;
-                tcp->pushMessage(message);
-            }
             if (p.draggingClip)
             {
                 makePathsAbsolute(p.player, p.ui);
@@ -1086,18 +1076,6 @@ namespace mrv
                 panel::redrawThumbnails();
                 p.draggingClip = false;
             }
-            bool send = App::ui->uiPrefs->SendTimeline->value();
-            if (send)
-            {
-                Message message;
-                message["command"] = "Timeline Mouse Release";
-                message["X"] = static_cast<float>(X) / pixel_w();
-                message["Y"] = static_cast<float>(Y) / pixel_h();
-                message["button"] = button;
-                message["on"] = on;
-                message["modifiers"] = modifiers;
-                tcp->pushMessage(message);
-            }
             return 1;
         }
 
@@ -1121,15 +1099,6 @@ namespace mrv
         void TimelineWidget::mouseMoveEvent(const int X, const int Y)
         {
             TLRENDER_P();
-            bool send = App::ui->uiPrefs->SendTimeline->value();
-            if (send)
-            {
-                Message message;
-                message["command"] = "Timeline Mouse Move";
-                message["X"] = static_cast<float>(X) / pixel_w();
-                message["Y"] = static_cast<float>(Y) / pixel_h();
-                tcp->pushMessage(message);
-            }
             const auto now = std::chrono::steady_clock::now();
             const auto diff = std::chrono::duration<float>(now - p.mouseWheelTimer);
             const float delta = Fl::event_dy() / 8.F / 15.F;

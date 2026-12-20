@@ -250,6 +250,11 @@ namespace tl
             "Slice", "Slip", "Slide", "Trim");
         TLRENDER_ENUM_SERIALIZE_IMPL(EditMode);
 
+        TLRENDER_ENUM_IMPL(
+            MoveType, "UndoOnly", "Clip", "Transition",
+            "Trim", "RollLeft", "RollRight");
+        TLRENDER_ENUM_SERIALIZE_IMPL(MoveType);
+
         OTIO_NS::SerializableObject::Retainer<OTIO_NS::Timeline>
         copy(const OTIO_NS::SerializableObject::Retainer<OTIO_NS::Timeline>& timeline)
         {
@@ -447,6 +452,33 @@ namespace tl
                 r.toTrack->insert_child(toIndex, r.item);
             }
             return out;
+        }
+        void to_json(nlohmann::json& json, const MoveData& value)
+        {
+            json = nlohmann::json{
+                {"type", value.type},
+                {"fromTrack", value.fromTrack},
+                {"fromIndex", value.fromIndex},
+                {"fromOtioIndex", value.fromOtioIndex},
+                {"toTrack", value.toTrack},
+                {"toIndex", value.toIndex},
+                {"toOtioIndex", value.toOtioIndex},
+                {"in_offset", value.in_offset},
+                {"out_offset", value.out_offset},
+            };
+        }
+
+        void from_json(const nlohmann::json& json, MoveData& value)
+        {
+            json.at("type").get_to(value.type);
+            json.at("fromTrack").get_to(value.fromTrack);
+            json.at("fromIndex").get_to(value.fromIndex);
+            json.at("fromOtioIndex").get_to(value.fromOtioIndex);
+            json.at("toTrack").get_to(value.toTrack);
+            json.at("toIndex").get_to(value.toIndex);
+            json.at("toOtioIndex").get_to(value.toOtioIndex);
+            json.at("in_offset").get_to(value.in_offset);
+            json.at("out_offset").get_to(value.out_offset);
         }
     } // namespace timeline
 } // namespace tl

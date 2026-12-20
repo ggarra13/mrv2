@@ -2944,6 +2944,13 @@ namespace mrv
         ui->uiView->setTimelinePlayer(player);
         ui->uiTimeline->setTimelinePlayer(player);
 
+#ifdef MRV2_NETWORK
+        Message json;
+        json["command"] = "EditMove";
+        json["value"] = allMoves;
+        tcp->pushMessage(json);
+#endif
+
         // If an undo only operation, return immediately.
         if (moves.size() == 1 &&
             moves[0].type == tl::timeline::MoveType::UndoOnly)
