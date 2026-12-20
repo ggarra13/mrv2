@@ -2164,7 +2164,8 @@ namespace mrv
             std::max(1.0, right_range.duration().value() / 2.0), right_rate);
 
         auto transition =
-            new Transition("", "SMPTE_Dissolve", in_offset, out_offset);
+            new Transition("Dissolve",
+                           "SMPTE_Dissolve", in_offset, out_offset);
         track->insert_child(left_index + 1, transition);
     }
 
