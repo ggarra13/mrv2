@@ -12,6 +12,36 @@ namespace tl
 {
     namespace timelineui
     {
+        namespace
+        {
+            //! Clamp a transition start (relative time) so it keeps at least one
+            //! frame over each neighboring clip and stays inside both.
+            //! "oneFrame" must be the same for every track (the timeline
+            //! frame, NOT the item's own rate: audio items run at the sample
+            //! rate, where "one frame" would be one sample and the clamped
+            //! audio transition would no longer line up with the video one).
+            //! Returns false if no valid position exists.
+            bool clampTransitionStart(
+                const OTIO_NS::TimeRange& left, const OTIO_NS::TimeRange& right,
+                const OTIO_NS::RationalTime& duration,
+                const OTIO_NS::RationalTime& oneFrame,
+                OTIO_NS::RationalTime& start)
+            {
+                const OTIO_NS::RationalTime cut = right.start_time();
+                const OTIO_NS::RationalTime minStart =
+                    std::max(left.start_time(), cut + oneFrame - duration);
+                // Last frame of the left clip (end_time_inclusive() would be
+                // rate dependent).
+                const OTIO_NS::RationalTime maxStart = std::min(
+                    left.end_time_exclusive() - oneFrame,
+                    right.end_time_exclusive() - duration);
+                if (maxStart < minStart)
+                    return false;
+                start = std::min(std::max(start, minStart), maxStart);
+                return true;
+            }
+        }
+
         void TimelineItem::_mouseReleaseEventMove(ui::MouseClickEvent& event)
         {
             TLRENDER_P();
@@ -166,36 +196,49 @@ namespace tl
                 std::vector<timeline::MoveData> moveData;
                 for (const auto& item : p.mouse.items)
                 {
+                    const math::Box2i& g = item->geometry;
                     const std::shared_ptr<IItem> transition = item->p;
                     const int transitionIndex = item->index;
-                    int x = transition->getGeometry().x();
-                    const OTIO_NS::RationalTime startTime = posToTime(x) - _timeRange.start_time();
+                    const int transitionTrack = item->track;
+
+                    math::Box2i move(
+                        g.min + _mouse.pos - _mouse.pressPos, g.getSize());
+
+                    // Still the original range: setTimeRange has not been called yet.
                     OTIO_NS::TimeRange timeRange = transition->getTimeRange();
-                    const OTIO_NS::RationalTime& duration = timeRange.duration();
+                    const OTIO_NS::RationalTime duration = timeRange.duration();
+                    const double frameRate = _data->speed;
+                    const OTIO_NS::RationalTime oneFrame(1.0, frameRate);
+
+                    std::vector<otime::TimeRange> itemRanges;
+                    _getTransitionTimeRanges(itemRanges, transitionTrack, timeRange);
+                    const OTIO_NS::TimeRange& left  = itemRanges[0];
+                    const OTIO_NS::TimeRange& right = itemRanges[1];
+
+                    // The pixel position was truncated, so clamp again.
+                    OTIO_NS::RationalTime startTime = roundToFrame(
+                        posToTime(transition->getGeometry().x()) -
+                        _timeRange.start_time(),
+                        frameRate);
+                    if (!clampTransitionStart(
+                            left, right, duration, oneFrame, startTime))
+                        continue;
+
                     timeRange = OTIO_NS::TimeRange(startTime, duration);
                     const math::Size2i& sizeHint = transition->getSizeHint();
                     transition->setTimeRange(timeRange);
                     const int y = item->geometry.y();
-                    item->p->setGeometry(
-                        math::Box2i(
-                            _geometry.min.x + timeRange.start_time()
-                                                      .rescaled_to(1.0)
-                                                      .value() *
-                                                  _scale,
-                            y, sizeHint.w, sizeHint.h));
-
-                    // Clamp on transition items.
-                    std::vector<IBasicItem*> transitionItems;
-                    const int transitionTrack = item->track;
-                    _getTransitionItems(transitionItems, transitionTrack, timeRange);
-                    const OTIO_NS::TimeRange& itemRange = transitionItems[1]->getTimeRange();
+                    transition->setGeometry(math::Box2i(
+                                                _geometry.min.x +
+                                                timeRange.start_time().rescaled_to(1.0).value() * _scale,
+                                                y, sizeHint.w, sizeHint.h));
 
                     const int transitionOtioIndex =
                         p.tracks[transitionTrack].otioTransitionIndexes[transitionIndex];
-                    const OTIO_NS::RationalTime in_offset = itemRange.start_time() -
-                                                          timeRange.start_time();
-                    const OTIO_NS::RationalTime out_offset = timeRange.end_time_exclusive() -
-                                                           itemRange.start_time();
+                    const OTIO_NS::RationalTime in_offset =
+                        right.start_time() - timeRange.start_time();
+                    const OTIO_NS::RationalTime out_offset =
+                        timeRange.end_time_exclusive() - right.start_time();
                     moveData.push_back(
                         {
                             timeline::MoveType::Transition,
@@ -235,50 +278,50 @@ namespace tl
                 if (!p.mouse.items.empty())
                 {
                     _mouse.pos.y = _mouse.pressPos.y;
-                    const int offset = _mouse.pos.x - _mouse.pressPos.x;
-                    math::Box2i move;
 
                     for (const auto& item : p.mouse.items)
                     {
                         const math::Box2i& g = item->geometry;
-                        auto transitionItem = dynamic_cast<TransitionItem*>(item->p.get());
-                        OTIO_NS::TimeRange timeRange = transitionItem->getTimeRange();
+                        auto transitionItem =
+                            dynamic_cast<TransitionItem*>(item->p.get());
+                        if (!transitionItem)
+                            continue;
 
-                        // Get item time ranges for transitions.
+                        math::Box2i move(
+                            g.min + _mouse.pos - _mouse.pressPos, g.getSize());
+
+                        OTIO_NS::TimeRange timeRange = transitionItem->getTimeRange();
+                        const OTIO_NS::RationalTime duration = timeRange.duration();
+                        const double rate = _data->speed;
+                        const OTIO_NS::RationalTime oneFrame(1.0, rate);
+
                         const int transitionTrack = item->track;
                         std::vector<otime::TimeRange> itemRanges;
-                        _getTransitionTimeRanges(itemRanges, transitionTrack,
-                                                 timeRange);
+                        _getTransitionTimeRanges(itemRanges, transitionTrack, timeRange);
 
-                        move = math::Box2i(
-                            g.min + _mouse.pos - _mouse.pressPos,
-                            g.getSize() );
+                        const OTIO_NS::TimeRange& left  = itemRanges[0];
+                        const OTIO_NS::TimeRange& right = itemRanges[1];
+                        const OTIO_NS::RationalTime cut = right.start_time();
 
-                        const OTIO_NS::RationalTime& startTime = posToTime(move.x());
-                        const OTIO_NS::RationalTime& duration  = timeRange.duration();
-
+                        // Valid range for the transition start (relative times):
+                        //  - at least one frame over the right clip
+                        //  - at least one frame over the left clip
+                        //  - inside both clips
+                        OTIO_NS::RationalTime startTime = roundToFrame(
+                            posToTime(move.x()) - _timeRange.start_time(), rate);
+                        if (!clampTransitionStart(
+                                left, right, duration, oneFrame, startTime))
+                            continue;
                         timeRange = OTIO_NS::TimeRange(startTime, duration);
 
-                        // Clamp on clips.
-                        if (timeRange.start_time() - _timeRange.start_time() >=
-                            itemRanges[0].end_time_exclusive())
-                        {
-                            continue;
-                        }
-
-                        if (timeRange.end_time_inclusive() - _timeRange.start_time() <
-                            itemRanges[1].start_time())
-                        {
-                            continue;
-                        }
-
-                        // Clamp on other transitions.
+                        // Clamp on other transitions (relative time, like the stored ones).
                         if (_transitionIntersects(item->p, transitionTrack, timeRange))
-                        {
                             continue;
-                        }
 
-                        item->p->setGeometry(move);
+                        const int x = _geometry.min.x +
+                                      startTime.rescaled_to(1.0).value() * _scale;
+                        item->p->setGeometry(
+                            math::Box2i(x, move.y(), g.w(), g.h()));
                     }
                 }
                 break;
