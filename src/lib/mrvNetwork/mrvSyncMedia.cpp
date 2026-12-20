@@ -121,6 +121,9 @@ namespace mrv
             return;
         }
 
+        if (file::isTemporaryEDL(filePath))
+            return;
+
         auto& manager = webrtcClient->manager();
 
         auto client = manager.getClient(peerId);

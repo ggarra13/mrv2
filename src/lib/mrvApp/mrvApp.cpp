@@ -1290,11 +1290,6 @@ namespace mrv
 #endif
         removeListener();
 
-        delete ui;
-        ui = nullptr;
-
-        delete p.contextObject;
-        p.contextObject = nullptr;
 
 #ifdef MRV2_NETWORK
         if (tcp)
@@ -1307,6 +1302,12 @@ namespace mrv
 
         Poco::Net::uninitializeNetwork();
 #endif
+
+        delete ui;
+        ui = nullptr;
+
+        delete p.contextObject;
+        p.contextObject = nullptr;
     }
 
     App::~App()

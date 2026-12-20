@@ -412,10 +412,11 @@ namespace mrv
                     return;
                 }
                 int value = message["value"];
-                {
-                    ui->uiColorChannel->value(value);
-                    ui->uiColorChannel->do_callback();
-                }
+                player->setVideoLayer(value);
+                // {
+                //     ui->uiColorChannel->value(value);
+                //     ui->uiColorChannel->do_callback();
+                // }
             }
             else if (c == "Redraw Panel Thumbnails")
             {
