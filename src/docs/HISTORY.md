@@ -4,9 +4,15 @@ v1.9.1
 ChangeLog
 ---------
 
-- Edit: Transitions on video and audio tracks can be now be edited together when Edit/Associated is on, besides clips (was Edit/Associated Clips before).
+- Edit: Transitions on video and audio tracks can be now be edited together when **Edit/Associated** is on, besides clips (was **Edit/Associated Clips** before).
 
 - Edit: Transitions are named "Dissolve" and are of type SMPTE_Dissolve by default.
+
+
+Fixes
+-----
+
+- Edit: Transitions can now be deleted again.
 
 
 v1.9.0
