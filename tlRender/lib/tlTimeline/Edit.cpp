@@ -251,7 +251,7 @@ namespace tl
         TLRENDER_ENUM_SERIALIZE_IMPL(EditMode);
 
         TLRENDER_ENUM_IMPL(
-            MoveType, "UndoOnly", "Clip", "Transition",
+            MoveType, "Clip", "Transition",
             "Trim", "RollLeft", "RollRight");
         TLRENDER_ENUM_SERIALIZE_IMPL(MoveType);
 

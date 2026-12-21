@@ -14,6 +14,8 @@ Fixes
 
 - Edit: Transitions can now be deleted again.
 
+- Core: The core is now thread safe against changing the timeline.  Could crash otherwise.
+
 
 v1.9.0
 ======

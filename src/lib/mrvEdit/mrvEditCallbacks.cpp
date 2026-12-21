@@ -2952,13 +2952,6 @@ namespace mrv
         tcp->pushMessage(json);
 #endif
 
-        // If an undo only operation, return immediately.
-        if (moves.size() == 1 &&
-            moves[0].type == tl::timeline::MoveType::UndoOnly)
-        {
-            return;
-        }
-
         if (isTrimMove(moves[0].type))
         {
             applyTrimMoves(moves, timeline);

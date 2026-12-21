@@ -663,11 +663,6 @@ namespace tl
                     doSelection = true;
             }
 
-            if (p.editMode == timeline::EditMode::Slip)
-            {
-                saveUndo = true;
-            }
-
             if (doSelection)
             {
                 takeKeyFocus();
@@ -791,11 +786,6 @@ namespace tl
                         p.mouse.side = Private::MouseClick::Right;
                     }
                 }
-            }
-
-            if (saveUndo)
-            {
-                 _storeUndo();
             }
         }
 
@@ -1211,19 +1201,6 @@ namespace tl
                 }
             }
             return out;
-        }
-
-        void TimelineItem::_storeUndo()
-        {
-            TLRENDER_P();
-
-            std::vector<timeline::MoveData> moveData;
-            moveData.push_back(
-                {
-                    timeline::MoveType::UndoOnly
-                });
-            if (p.moveCallback)
-                p.moveCallback(moveData);
         }
 
         bool TimelineItem::_clampRangeToNeighborTransitions(const OTIO_NS::Item* item,

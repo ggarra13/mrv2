@@ -44,7 +44,6 @@ namespace tl
 
         enum class MoveType
         {
-            UndoOnly,
             Clip,
             Transition,
             Trim,
@@ -52,7 +51,7 @@ namespace tl
             RollRight,
 
             Count,
-            First = UndoOnly
+            First = Clip
         };
         TLRENDER_ENUM(MoveType);
         TLRENDER_ENUM_SERIALIZE(MoveType);
