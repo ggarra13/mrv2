@@ -278,9 +278,9 @@ namespace tl
                                     clipTimeRange.duration().rescaled_to(
                                         inSampleRate));
                                 const auto inOffset =
-                                    layer.inTransition->in_offset().value();
+                                    layer.inTransition->in.rescaled_to(inSampleRate).value();
                                 const auto outOffset =
-                                    layer.inTransition->out_offset().value();
+                                    layer.inTransition->out.rescaled_to(inSampleRate).value();
                                 const auto fadeInBegin =
                                     range.start_time().value() - inOffset;
                                 const auto fadeInEnd =
@@ -315,9 +315,9 @@ namespace tl
                                         inSampleRate));
 
                                 const auto inOffset =
-                                    layer.outTransition->in_offset().value();
+                                    layer.outTransition->in.rescaled_to(inSampleRate).value();
                                 const auto outOffset =
-                                    layer.outTransition->out_offset().value();
+                                    layer.outTransition->out.rescaled_to(inSampleRate).value();
                                 const auto fadeOutBegin =
                                     range.end_time_inclusive().value() -
                                     inOffset;

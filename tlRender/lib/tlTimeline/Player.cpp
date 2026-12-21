@@ -246,6 +246,16 @@ namespace tl
                     {
                         const auto t0 = std::chrono::steady_clock::now();
 
+                        // Stay out of the way of setTimeline().
+                        if (p.timelineChanging)
+                        {
+                            std::this_thread::sleep_for(
+                                std::chrono::milliseconds(1));
+                            continue;
+                        }
+                        std::unique_lock<std::mutex> iteration(
+                            p.iterationMutex);
+
                         // Get mutex protected values.
                         std::vector<std::shared_ptr<Timeline> > compare;
                         bool clearRequests = false;
@@ -347,6 +357,7 @@ namespace tl
                         }
 
                         // Sleep for a bit.
+                        iteration.unlock();
                         time::sleep(p.playerOptions.sleepTimeout, t0, t1);
                     }
 
@@ -1079,7 +1090,18 @@ namespace tl
         {
             TLRENDER_P();
 
+            // Wait for the player thread to finish its current pass, and keep
+            // it out until everything below describes the new timeline.
+            p.timelineChanging = true;
+            std::unique_lock<std::mutex> iteration(p.iterationMutex);
+            p.timelineChanging = false;
+
+            // Drop the requests and cached frames of the old timeline, so
+            // that none of them are picked up after the swap.
+            p.clearRequests();
+
             p.timeline->setTimeline(value);
+            p.clearCache();
 
             const io::Info newIOInfo = p.timeline->getIOInfo();
             const OTIO_NS::TimeRange newTimeRange = p.timeline->getTimeRange();
@@ -1141,6 +1163,9 @@ namespace tl
             // Flush the callback's resampler, buffer and silence, and its
             // position in the old timeline.
             p.resetAudioTime();
+
+            // Observers run arbitrary code, so let go of the lock first.
+            iteration.unlock();
             p.inOutRange->setIfChanged(p.timeRange->get());
         }
 

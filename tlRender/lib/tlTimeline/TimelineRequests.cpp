@@ -533,7 +533,7 @@ namespace tl
             }
         }
 
-                void Timeline::_requests()
+        void Timeline::_requests()
         {
             TLRENDER_P();
 
@@ -865,7 +865,11 @@ namespace tl
                                             if (audioData.timeRange.intersects(transitionRange))
                                             {
                                                 audioData.clipTimeRange = clipTimeRange;
-                                                audioData.outTransition = otioTransition;
+                                                audioData.outTransition =
+                                                    TransitionOffsets {
+                                                    otioTransition->in_offset(),
+                                                    otioTransition->out_offset()
+                                                };
                                             }
                                         }
 
@@ -890,7 +894,10 @@ namespace tl
                                                 audioData.clipTimeRange =
                                                     clipTimeRange;
                                                 audioData.inTransition =
-                                                    otioTransition;
+                                                    TransitionOffsets {
+                                                    otioTransition->in_offset(),
+                                                    otioTransition->out_offset()
+                                                };
                                             }
                                         }
                                         request->layerData.push_back(

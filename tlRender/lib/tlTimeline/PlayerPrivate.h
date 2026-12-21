@@ -143,6 +143,14 @@ namespace tl
             };
             Mutex mutex;
 
+            // Held by the player thread for each pass of its loop (not while
+            // it sleeps), and by Player::setTimeline() while the timeline is
+            // replaced. Lock it before mutex or audioMutex, never after.
+            std::mutex iterationMutex;
+            // Set while setTimeline() wants iterationMutex, so that a busy
+            // player thread cannot keep taking it first.
+            std::atomic<bool> timelineChanging{false};
+
             struct AudioMutex
             {
                 double speed = 0.0;

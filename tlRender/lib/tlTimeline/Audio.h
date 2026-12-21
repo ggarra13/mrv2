@@ -12,14 +12,21 @@ namespace tl
 {
     namespace timeline
     {
+        struct TransitionOffsets
+        {
+            OTIO_NS::RationalTime in;
+            OTIO_NS::RationalTime out;
+        };
+
         //! Audio layer.
         struct AudioLayer
         {
             std::shared_ptr<audio::Audio> audio;
 
             OTIO_NS::TimeRange clipTimeRange;
-            OTIO_NS::Transition* inTransition = nullptr;
-            OTIO_NS::Transition* outTransition = nullptr;
+
+            std::optional<TransitionOffsets> inTransition;
+            std::optional<TransitionOffsets> outTransition;
 
             bool operator==(const AudioLayer&) const;
             bool operator!=(const AudioLayer&) const;

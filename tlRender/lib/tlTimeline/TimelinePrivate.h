@@ -295,8 +295,8 @@ namespace tl
                 OTIO_NS::TimeRange timeRange;
                 OTIO_NS::TimeRange clipTimeRange;
                 std::future<io::AudioData> audio;
-                OTIO_NS::Transition* inTransition = nullptr;
-                OTIO_NS::Transition* outTransition = nullptr;
+                std::optional<TransitionOffsets> inTransition;
+                std::optional<TransitionOffsets> outTransition;
             };
             struct PendingAudioRequest
             {
