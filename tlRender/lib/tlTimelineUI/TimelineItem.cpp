@@ -436,7 +436,8 @@ namespace tl
                         [item](const std::shared_ptr<Private::MouseItemData>&
                                    value) { return item == value->p; });
                     if (i != p.mouse.items.end() &&
-                        p.editMode != timeline::EditMode::Select)
+                        p.editMode != timeline::EditMode::Select &&
+                        p.mouse.mode != Private::MouseMode::kNone)
                     {
                         continue;
                     }
@@ -467,7 +468,8 @@ namespace tl
                             [item](const std::shared_ptr<Private::MouseItemData>&
                                    value) { return item == value->p; });
                         if (i != p.mouse.items.end() &&
-                            p.editMode != timeline::EditMode::Select)
+                            p.editMode != timeline::EditMode::Select &&
+                            p.mouse.mode != Private::MouseMode::kNone)
                         {
                             continue;
                         }
@@ -599,6 +601,9 @@ namespace tl
         {
             IWidget::mouseMoveEvent(event);
             TLRENDER_P();
+            if (p.mouse.mode == Private::MouseMode::kNone &&
+                !p.mouse.items.empty())
+                return;
             switch(p.editMode)
             {
             case timeline::EditMode::kNone:
@@ -660,7 +665,10 @@ namespace tl
             {
                 if (_options.inputEnabled && 0 == event.button &&
                     0 == event.modifiers)
+                {
                     doSelection = true;
+                    p.mouse.items.clear();
+                }
             }
 
             if (doSelection)
@@ -798,6 +806,8 @@ namespace tl
             {
             case timeline::EditMode::kNone:
             case timeline::EditMode::Select:
+                // Keep the selection, but the click is over.
+                p.mouse.mode = Private::MouseMode::kNone;
                 return;
             case timeline::EditMode::Fill:
                 _mouseReleaseEventFill(event);
@@ -928,6 +938,7 @@ namespace tl
             TLRENDER_P();
             IWidget::_releaseMouse();
             p.mouse.items.clear();
+            p.mouse.mode = Private::MouseMode::kNone;
         }
 
         bool TimelineItem::_isTrackVisible(int index) const
@@ -1017,7 +1028,8 @@ namespace tl
                 timeline::MoveData move;
                 move.fromTrack = move.toTrack = item->track;
                 Private::Track track = p.tracks[item->track];
-                move.fromIndex = move.toIndex = track.otioIndexes[item->index];
+                move.fromOtioIndex = move.toOtioIndex = track.otioIndexes[item->index];
+                move.fromIndex = move.toIndex = move.fromOtioIndex;
                 out.push_back(move);
             }
             return out;
@@ -1036,12 +1048,85 @@ namespace tl
                 timeline::MoveData move;
                 move.fromTrack = move.toTrack = item->track;
                 Private::Track track = p.tracks[item->track];
-                move.fromIndex = move.toIndex = track.otioTransitionIndexes[item->index];
+                move.fromOtioIndex = move.toOtioIndex = track.otioTransitionIndexes[item->index];
+                move.fromIndex = move.toIndex = move.fromOtioIndex;
                 out.push_back(move);
             }
             return out;
         }
 
+
+        void TimelineItem::setSelectedItems(
+            const std::vector<timeline::MoveData>& value)
+        {
+            _setSelected(value, false);
+        }
+
+        void TimelineItem::setSelectedTransitions(
+            const std::vector<timeline::MoveData>& value)
+        {
+            _setSelected(value, true);
+        }
+
+        void TimelineItem::_setSelected(
+            const std::vector<timeline::MoveData>& value, bool transitions)
+        {
+            TLRENDER_P();
+
+            // Don't change the selection in the middle of a drag.
+            if (p.editMode != timeline::EditMode::Select &&
+                (p.mouse.mode == Private::MouseMode::Item ||
+                 p.mouse.mode == Private::MouseMode::Transition))
+                return;
+
+            // Deselect the current items of this kind.
+            std::erase_if(
+                p.mouse.items,
+                [transitions](const auto& selected)
+                {
+                    const bool isTransition =
+                        dynamic_cast<TransitionItem*>(selected->p.get());
+                    return isTransition == transitions;
+                });
+
+            for (const auto& move : value)
+            {
+                const int t = move.fromTrack;
+                if (t < 0 || t >= static_cast<int>(p.tracks.size()) ||
+                    !_isTrackVisible(t))
+                    continue;
+
+                auto select = [&p, &move, t](
+                    const auto& items, const auto& otioIndexes)
+                {
+                    const auto i = std::find(
+                        otioIndexes.begin(), otioIndexes.end(),
+                        move.fromIndex);
+                    if (i == otioIndexes.end())
+                        return;
+                    const int index = static_cast<int>(
+                        std::distance(otioIndexes.begin(), i));
+                    const auto& item = items[index];
+                    for (const auto& selected : p.mouse.items)
+                    {
+                        if (selected->p == item)
+                            return;
+                    }
+                    p.mouse.items.push_back(
+                        std::make_shared<Private::MouseItemData>(
+                            item, index, t));
+                };
+
+                const auto& track = p.tracks[t];
+                if (transitions)
+                    select(track.transitions, track.otioTransitionIndexes);
+                else
+                    select(track.items, track.otioIndexes);
+            }
+
+            _updates |= ui::Update::Size;
+            _updates |= ui::Update::Draw;
+        }
 
         TimelineItem::Private::MouseItemData::MouseItemData() {}
 

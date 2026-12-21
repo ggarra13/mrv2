@@ -212,6 +212,16 @@ namespace tl
             std::vector<timeline::MoveData> getSelectedItems() const;
             std::vector<timeline::MoveData> getSelectedTransitions() const;
 
+            //! Select the clips and gaps described by the move data, as
+            //! returned by getSelectedItems(). Only fromTrack and fromIndex
+            //! are used. This replaces the selected clips and gaps and keeps
+            //! the selected transitions. Entries that match nothing, or are
+            //! on a hidden track, are ignored.
+            void setSelectedItems(const std::vector<timeline::MoveData>&);
+
+            //! Like setSelectedItems(), for transitions.
+            void
+            setSelectedTransitions(const std::vector<timeline::MoveData>&);
 
         protected:
             void _timeUnitsUpdate() override;
@@ -228,6 +238,8 @@ namespace tl
 
         private:
             bool _isTrackVisible(int) const;
+            void _setSelected(
+                const std::vector<timeline::MoveData>&, bool transitions);
 
             void _mouseMoveEventFill(ui::MouseMoveEvent&);
             void _mouseMoveEventMove(ui::MouseMoveEvent&);

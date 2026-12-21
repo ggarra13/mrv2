@@ -12,6 +12,8 @@ ChangeLog
 Fixes
 -----
 
+- Edit: Track indices could get messed up when tracks were hidden.
+
 - Edit: Transitions can now be deleted again.
 
 - Edit: Disabling tracks would crash the viewer.
