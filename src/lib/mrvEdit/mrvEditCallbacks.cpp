@@ -3280,8 +3280,6 @@ namespace mrv
             return false;
         }
 
-        std::vector<int> audioTracks;
-
         unsigned index = 0;
         for (auto composition : getTracks(timeline))
         {
@@ -3291,9 +3289,6 @@ namespace mrv
                 if (trackIndex == index)
                     enabled = !enabled;
                 track->set_enabled(enabled);
-
-                if (track->kind() == Track::Kind::audio)
-                    audioTracks.push_back(enabled);
             }
             ++index;
         }
@@ -3302,8 +3297,6 @@ namespace mrv
 
         updateTimeline(timeline, ui);
         toOtioFile(timeline, ui);
-
-        player->player()->setChannelMute(audioTracks);
 
         refresh_file_cache_cb(nullptr, ui);
 

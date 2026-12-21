@@ -22,26 +22,6 @@ namespace tl
 {
     namespace timeline
     {
-        const std::vector<int>& Player::getChannelMute() const
-        {
-            return _p->channelMute->get();
-        }
-
-        std::shared_ptr<observer::IList<int> >
-        Player::observeChannelMute() const
-        {
-            return _p->channelMute;
-        }
-
-        void Player::setChannelMute(const std::vector<int>& value)
-        {
-            TLRENDER_P();
-            if (p.channelMute->setIfChanged(value))
-            {
-                std::unique_lock<std::mutex> lock(p.audioMutex.mutex);
-                p.audioMutex.channelMute = value;
-            }
-        }
 
         void Player::Private::resetAudioTime()
         {
@@ -89,7 +69,6 @@ namespace tl
             double speedMultiplier = 1.0F;
             float volume = 1.F;
             bool mute = false;
-            std::vector<int> channelMute;
             std::chrono::steady_clock::time_point muteTimeout;
             bool reset = false;
             io::Info ioInfo;
@@ -105,7 +84,6 @@ namespace tl
                     0.0;
                 volume = p->audioMutex.volume;
                 mute = p->audioMutex.mute;
-                channelMute = p->audioMutex.channelMute;
                 muteTimeout = p->audioMutex.muteTimeout;
                 reset = p->audioMutex.reset;
                 ioInfo = p->audioMutex.ioInfo;
@@ -343,12 +321,6 @@ namespace tl
                                         volumeMultiplier = 0.F;
                                     }
                                 }
-                            }
-
-                            if (audioIndex < channelMute.size() &&
-                                !channelMute[audioIndex])
-                            {
-                                volumeMultiplier = 0.F;
                             }
 
                             if (backwards)
