@@ -30,6 +30,10 @@ namespace tl
                     auto clip = static_cast<IBasicItem*>(item->p.get());
                     OTIO_NS::TimeRange trimmedRange = clip->getTrimmedRange();
                     const OTIO_NS::Item* otioItem = clip->getOtioItem();
+                    const auto* otioClip =
+                        dynamic_cast<const OTIO_NS::Clip*>(otioItem);
+                    if (!otioClip)
+                        continue;
 
                     // Move the start and duration to clip time from timeline time.
                     OTIO_NS::RationalTime startTime = posToTime(event.prev.x);
@@ -41,7 +45,7 @@ namespace tl
 
                     // Clamp on available range if present.
                     OTIO_NS::ErrorStatus status;
-                    const auto& availableRange = otioItem->available_range(&status);
+                    const auto& availableRange = otioClip->available_range(&status);
                     if (!OTIO_NS::is_error(status))
                     {
                         if (startTime < availableRange.start_time())

@@ -2995,7 +2995,8 @@ namespace mrv
                     LOG_ERROR("Invalid otio transition index");
                     continue;
                 }
-                if (move.in_offset.value() < 1.0 || move.out_offset.value() < 1.0)
+                if (move.in_offset.value() < 1.0 ||
+                    move.out_offset.value() < 1.0)
                 {
                     LOG_DEBUG(
                         "ORIG in_offset=" << transition->in_offset()

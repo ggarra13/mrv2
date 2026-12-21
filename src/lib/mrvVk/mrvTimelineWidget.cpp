@@ -1792,7 +1792,9 @@ namespace mrv
                 p.ui->uiEdit->do_callback();
                 return 1;
             }
-            if (key == FL_Delete && p.editMode == timeline::EditMode::Select)
+            if ((key == FL_Delete ||
+                 key == FL_BackSpace) &&
+                p.editMode == timeline::EditMode::Select)
             {
                 edit_selected_remove_cb(nullptr, p.ui);
                 return 1;

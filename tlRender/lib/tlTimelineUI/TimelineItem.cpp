@@ -1046,7 +1046,7 @@ namespace tl
                 timeline::MoveData move;
                 move.fromTrack = move.toTrack = item->track;
                 Private::Track track = p.tracks[item->track];
-                move.fromIndex = move.toIndex = track.otioIndexes[item->index];
+                move.fromIndex = move.toIndex = track.otioTransitionIndexes[item->index];
                 out.push_back(move);
             }
             return out;
