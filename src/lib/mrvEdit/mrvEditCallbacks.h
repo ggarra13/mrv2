@@ -26,8 +26,7 @@ namespace mrv
 
     //@{
     //! Store timeline in undo queue.
-
-    void edit_store_undo(TimelinePlayer*&, ViewerUI* ui);
+    void edit_store_undo(TimelinePlayer*, ViewerUI* ui);
     void edit_clear_redo(ViewerUI* ui);
     //@}
 
@@ -36,6 +35,10 @@ namespace mrv
 
     //! Return whether edit has redo.
     bool edit_has_redo();
+
+    //! Changes selections on the timeline.  Only used in network connections.
+    void edit_timeline_select(const std::vector<tl::timeline::MoveData>& moves,
+                              ViewerUI* ui);
 
     //! Handle move of clip (used in shifting clips around in tlRender).
     //! Handles also trims and rolls.
@@ -170,8 +173,4 @@ namespace mrv
     const std::vector<file::Path> getOtioTimelinePaths(
         const OTIO_NS::SerializableObject::Retainer<OTIO_NS::Timeline>& otioTimeline,
         const std::string& directory);
-
-    const std::vector<file::Path> getOtioTimelinePaths(
-        const OTIO_NS::SerializableObject::Retainer<OTIO_NS::Timeline>&
-        otioTimeline);
 } // namespace mrv

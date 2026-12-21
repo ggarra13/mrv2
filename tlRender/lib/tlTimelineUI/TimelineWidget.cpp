@@ -1131,5 +1131,26 @@ namespace tl
                 out = p.timelineItems.front()->getSelectedTransitions();
             return out;
         }
+
+        void TimelineWidget::setSelectedItems(
+            const std::vector<timeline::MoveData>& value)
+        {
+            TLRENDER_P();
+
+            if (p.timelineItems.empty())
+                return;
+            p.timelineItems.front()->setSelectedItems(value);
+        }
+
+        void TimelineWidget::setSelectedTransitions(
+            const std::vector<timeline::MoveData>& value)
+        {
+            TLRENDER_P();
+
+            if (p.timelineItems.empty())
+                return;
+            p.timelineItems.front()->setSelectedTransitions(value);
+        }
+
     } // namespace timelineui
 } // namespace tl

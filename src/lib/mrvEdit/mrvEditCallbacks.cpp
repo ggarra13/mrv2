@@ -353,7 +353,7 @@ namespace mrv
         //!
         //! \return true if a track was added.
         bool ensureAudioTrack(
-            OTIO_NS::Timeline* timeline, ViewerUI* ui, TimelinePlayer* player,
+            OTIO_NS::Timeline* timeline,
             std::vector<Composition*>& compositions);
 
         //
@@ -387,6 +387,21 @@ namespace mrv
             return out;
         }
 
+        //! Return a private copy of the player's OTIO timeline.
+        //!
+        //! Never modify what player->getTimeline() returns: the timeline's
+        //! request thread reads it without a lock. Modify a copy and pass it
+        //! to setTimeline() or updateTimeline(), which stop that thread
+        //! before swapping it in.
+        OTIO_NS::SerializableObject::Retainer<OTIO_NS::Timeline>
+        editableTimeline(TimelinePlayer* player)
+        {
+            const auto& live = player->getTimeline();
+            if (!live)
+                return nullptr;
+            return duplicateTimeline(live);
+        }
+
         AnnotationList deepCopyAnnotations(const AnnotationList& originalAnnotations)
         {
             std::vector<draw::Annotation> flatAnnotations;
@@ -409,8 +424,6 @@ namespace mrv
 
             auto time = player->currentTime();
 
-            const auto startTimeOpt = timeline->global_start_time();
-
             // The global start time (an .otio timecode start time) is reset
             // below, so the timeline will start at 0.
             auto annotations = deepCopyAnnotations(player->getAllAnnotations());
@@ -419,8 +432,8 @@ namespace mrv
             auto voannotations = player->getAllVoiceAnnotations();
 #endif
 
-            // Update the view player's timeline
-            timeline->set_global_start_time(startTimeOpt);
+            // Update the view player's timeline.  Nothing is written to
+            // timeline here, as it may be the live one.
             player->setTimeline(timeline);
             const double rate = time.rate();
             player->setSpeed(rate);
@@ -1116,14 +1129,20 @@ namespace mrv
 
     void makePathsAbsolute(TimelinePlayer* player, ViewerUI* ui)
     {
-        auto timeline = player->getTimeline();
+        // Bundled (.otioz) paths are handled by edit_store_undo().
+        if (isOTIOZ())
+            return;
+        auto timeline = editableTimeline(player);
         if (!timeline)
             return;
         makePathsAbsolute(timeline, ui);
+        // Only swap the copy in if a path actually changed.
+        if (timeline->to_json_string() !=
+            player->getTimeline()->to_json_string())
+            player->setTimeline(timeline);
     }
 
-    // \@note: Player is a reference, as it can mutate after toOtioFile.
-    void edit_store_undo(TimelinePlayer*& player, ViewerUI* ui)
+    void edit_store_undo(TimelinePlayer* player, ViewerUI* ui)
     {
         player->stop();
 
@@ -1250,7 +1269,7 @@ namespace mrv
             if (!player)
                 return;
 
-            auto timeline = player->getTimeline();
+            auto timeline = editableTimeline(player);
             if (!timeline)
                 return;
 
@@ -1302,7 +1321,7 @@ namespace mrv
 
         edit_store_undo(player, ui);
 
-        auto timeline = player->getTimeline();
+        auto timeline = editableTimeline(player);
         if (!timeline)
             return;
 
@@ -1374,7 +1393,7 @@ namespace mrv
 
         edit_store_undo(player, ui);
 
-        auto timeline = player->getTimeline();
+        auto timeline = editableTimeline(player);
         if (!timeline)
             return;
 
@@ -1448,7 +1467,7 @@ namespace mrv
 
         edit_store_undo(player, ui);
 
-        auto timeline = player->getTimeline();
+        auto timeline = editableTimeline(player);
         if (!timeline)
             return;
 
@@ -1509,11 +1528,11 @@ namespace mrv
         const size_t undoSize = undoBuffer.size();
         edit_store_undo(player, ui);
 
-        const auto tracks = getTracks(player);
-
-        auto timeline = player->getTimeline();
+        auto timeline = editableTimeline(player);
         if (!timeline)
             return;
+
+        const auto tracks = getTracks(timeline);
 
         OTIO_NS::ErrorStatus errorStatus;
         const auto selected = getSelectedItems(timeline, itemIndices);
@@ -1552,6 +1571,11 @@ namespace mrv
         edit_clear_redo(ui);
 
 #ifdef MRV2_NETWORK
+        Message message;
+        message["command"] = "Timeline/Set Selected Items";
+        message["value"] = itemIndices;
+        tcp->pushMessage(message);
+
         tcp->pushMessage("Edit/Time/Slice", time);
 #endif
 
@@ -1572,11 +1596,11 @@ namespace mrv
 
         edit_store_undo(player, ui);
 
-        const auto tracks = getTracks(player);
-
-        auto timeline = player->getTimeline();
+        auto timeline = editableTimeline(player);
         if (!timeline)
             return;
+
+        const auto tracks = getTracks(timeline);
 
         // Adjust time by almost half a frame to avoid rounding issues
         // in the audio tracks.
@@ -1611,7 +1635,7 @@ namespace mrv
     namespace
     {
         bool ensureAudioTrack(
-            OTIO_NS::Timeline* timeline, ViewerUI* ui, TimelinePlayer* player,
+            OTIO_NS::Timeline* timeline,
             std::vector<Composition*>& compositions)
         {
             if (hasTrackOfKind(compositions, Track::Kind::audio))
@@ -1622,8 +1646,7 @@ namespace mrv
                 timeline->tracks(),
                 new Track("Audio", std::nullopt, Track::Kind::audio));
 
-            updateTimeline(timeline, ui);
-            compositions = getTracks(player);
+            compositions = getTracks(timeline);
             return true;
         }
 
@@ -1648,7 +1671,7 @@ namespace mrv
 
             edit_store_undo(player, ui);
 
-            auto timeline = player->getTimeline();
+            auto timeline = editableTimeline(player);
             if (!timeline)
                 return;
 
@@ -1665,7 +1688,7 @@ namespace mrv
             // track.
             bool modified = false;
             if (kind == Track::Kind::audio)
-                modified = ensureAudioTrack(timeline, ui, player, compositions);
+                modified = ensureAudioTrack(timeline, compositions);
 
             OTIO_NS::ErrorStatus errorStatus;
             for (auto track : filterTracks(compositions, kind))
@@ -1721,7 +1744,7 @@ namespace mrv
 
             edit_store_undo(player, ui);
 
-            auto timeline = player->getTimeline();
+            auto timeline = editableTimeline(player);
             if (!timeline)
                 return;
 
@@ -1772,7 +1795,7 @@ namespace mrv
 
         edit_store_undo(player, ui);
 
-        auto timeline = player->getTimeline();
+        auto timeline = editableTimeline(player);
         if (!timeline)
             return;
 
@@ -1785,7 +1808,7 @@ namespace mrv
         const auto range = clip->trimmed_range_in_parent().value();
 
         // Check if no audio tracks.  If that's the case, add one audio track
-        bool modified = ensureAudioTrack(timeline, ui, player, compositions);
+        bool modified = ensureAudioTrack(timeline, compositions);
         const bool refreshMedia = modified;
 
         tl::file::Path audioPath(audioFile);
@@ -1925,11 +1948,11 @@ namespace mrv
         const size_t undoSize = undoBuffer.size();
         edit_store_undo(player, ui);
 
-        auto compositions = getTracks(player);
-
-        auto timeline = player->getTimeline();
+        auto timeline = editableTimeline(player);
         if (!timeline)
             return;
+
+        auto compositions = getTracks(timeline);
 
         // Gather the selected items and transitions.
         std::set<const OTIO_NS::Composable*> selected;
@@ -1979,6 +2002,15 @@ namespace mrv
         panel::redrawThumbnails();
 
 #ifdef MRV2_NETWORK
+        Message message;
+        message["command"] = "Timeline/Set Selected Items";
+        message["value"] = itemIndices;
+        tcp->pushMessage(message);
+
+        message["command"] = "Timeline/Set Selected Transitions";
+        message["value"] = transitionIndices;
+        tcp->pushMessage(message);
+
         tcp->pushMessage("Edit/Selected/Remove", time);
 #endif
     }
@@ -1995,7 +2027,9 @@ namespace mrv
 
         edit_store_undo(player, ui);
 
-        auto timeline = player->getTimeline();
+        auto timeline = editableTimeline(player);
+        if (!timeline)
+            return;
 
         // Append a new video track
         appendChild(
@@ -2026,7 +2060,9 @@ namespace mrv
 
         edit_store_undo(player, ui);
 
-        auto timeline = player->getTimeline();
+        auto timeline = editableTimeline(player);
+        if (!timeline)
+            return;
 
         auto stack = timeline->tracks();
         stack->insert_child(0,
@@ -2058,7 +2094,9 @@ namespace mrv
 
         edit_store_undo(player, ui);
 
-        auto timeline = player->getTimeline();
+        auto timeline = editableTimeline(player);
+        if (!timeline)
+            return;
 
         // Append a new video track
         auto stack = timeline->tracks();
@@ -2089,7 +2127,9 @@ namespace mrv
 
         edit_store_undo(player, ui);
 
-        auto timeline = player->getTimeline();
+        auto timeline = editableTimeline(player);
+        if (!timeline)
+            return;
 
         // Append a new audio track
         appendChild(
@@ -2193,10 +2233,11 @@ namespace mrv
             return;
         }
 
+
         const size_t undoSize = undoBuffer.size();
         edit_store_undo(player, ui);
 
-        auto timeline = player->getTimeline();
+        auto timeline = editableTimeline(player);
         if (!timeline)
             return;
 
@@ -2263,6 +2304,11 @@ namespace mrv
         toOtioFile(timeline, ui);
 
 #ifdef MRV2_NETWORK
+        Message message;
+        message["command"] = "Timeline/Set Selected Items";
+        message["value"] = itemIndices;
+        tcp->pushMessage(message);
+
         tcp->pushMessage("Edit/Selected/Add Transition", time);
 #endif
 
@@ -2780,7 +2826,8 @@ namespace mrv
         if (!player)
             return;
 
-        auto destTimeline = player->getTimeline();
+        OTIO_NS::SerializableObject::Retainer<OTIO_NS::Timeline> destTimeline =
+            player->getTimeline();
         if (!destTimeline)
             return;
 
@@ -2822,6 +2869,10 @@ namespace mrv
         try
         {
             edit_store_undo(player, ui);
+
+            destTimeline = editableTimeline(player);
+            if (!destTimeline)
+                throw std::runtime_error("Could not copy the timeline.");
 
             const auto timelineDuration = destTimeline->duration();
 
@@ -2925,6 +2976,19 @@ namespace mrv
         return out;
     }
 
+    void edit_timeline_select(const std::vector<tl::timeline::MoveData>& moves,
+                              ViewerUI* ui)
+    {
+        if (moves[0].type == tl::timeline::MoveType::Clip)
+        {
+            ui->uiTimeline->setSelectedItems(moves);
+        }
+        else
+        {
+            ui->uiTimeline->setSelectedTransitions(moves);
+        }
+    }
+
     void edit_move_clip_annotations(
         const std::vector<tl::timeline::MoveData>& allMoves, ViewerUI* ui)
     {
@@ -2938,7 +3002,7 @@ namespace mrv
 
         edit_store_undo(player, ui);
 
-        auto timeline = player->getTimeline();
+        auto timeline = editableTimeline(player);
         if (!timeline)
             return;
 
@@ -2968,7 +3032,7 @@ namespace mrv
             auto innerTimeline = innerPlayer->getTimeline();
             auto otioTimeline =
                 timeline::move(innerTimeline->getTimeline().value, moves);
-            innerPlayer->getTimeline()->setTimeline(otioTimeline);
+            player->setTimeline(otioTimeline);
         }
 
         const auto tracks = timeline->tracks()->children();
@@ -3132,51 +3196,10 @@ namespace mrv
             }
         }
 
-        // Finally, remove transitions from both from and to clips.
-        //
-        // All the transitions are collected before removing any of them, as
-        // removing a transition changes the otio indexes of the rest of the
-        // children (and several moved items can live on the same track).
-        OTIO_NS::ErrorStatus errorStatus;
-        std::vector<Transition*> transitionsToRemove;
-        auto collectTransitions = [&](int trackIndex, int otioIndex)
-        {
-            auto track = trackAt(tracks, trackIndex);
-            auto item = dynamic_cast<Item*>(childAt(track, otioIndex));
-            if (!item)
-                return;
-
-            const auto neighbors = track->neighbors_of(item, &errorStatus);
-            for (auto neighbor : {neighbors.first.value, neighbors.second.value})
-            {
-                auto transition = dynamic_cast<Transition*>(neighbor);
-                if (transition &&
-                    std::find(
-                        transitionsToRemove.begin(), transitionsToRemove.end(),
-                        transition) == transitionsToRemove.end())
-                {
-                    transitionsToRemove.push_back(transition);
-                }
-            }
-        };
-
-        for (const auto& move : moves)
-        {
-            if (move.type == tl::timeline::MoveType::Transition)
-                continue;
-            collectTransitions(move.fromTrack, move.fromOtioIndex);
-            collectTransitions(move.toTrack, move.toOtioIndex);
-        }
-
-        for (auto transition : transitionsToRemove)
-        {
-            if (auto parent = transition->parent())
-            {
-                const int index = parent->index_of_child(transition);
-                if (index >= 0)
-                    parent->remove_child(index);
-            }
-        }
+        // Transition offsets were changed on the copy, so swap it in. Clip
+        // moves already swapped in the result of timeline::move() above.
+        if (moves[0].type == tl::timeline::MoveType::Transition)
+            player->setTimeline(timeline);
 
         // Refresh edit mode in case there are no transition tracks.
         set_edit_mode_cb(editMode, ui);
@@ -3188,7 +3211,7 @@ namespace mrv
         if (!player)
             return false;
 
-        auto timeline = player->getTimeline();
+        auto timeline = editableTimeline(player);
         if (!timeline)
         {
             LOG_ERROR("No timeline in player");
@@ -3220,6 +3243,11 @@ namespace mrv
         }
 
         makePathsAbsolute(timeline, ui);
+
+        // setTimeline() would drop an .otioz bundle's reader; in that case
+        // toOtioFile() reloads the media from the new file instead.
+        if (!isOTIOZ())
+            player->setTimeline(timeline);
 
         toOtioFile(timeline, ui);
 
@@ -3273,7 +3301,7 @@ namespace mrv
 
         edit_store_undo(player, ui);
 
-        auto timeline = player->getTimeline();
+        auto timeline = editableTimeline(player);
         if (!timeline)
         {
             LOG_ERROR("No timeline in player");

@@ -235,6 +235,8 @@ namespace tl
             std::vector<timeline::MoveData> getSelectedItems() const;
             std::vector<timeline::MoveData> getSelectedTransitions() const;
 
+            void setSelectedItems(const std::vector<timeline::MoveData>&);
+            void setSelectedTransitions(const std::vector<timeline::MoveData>&);
 
         protected:
             void _releaseMouse() override;

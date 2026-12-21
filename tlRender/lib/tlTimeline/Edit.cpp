@@ -10,6 +10,8 @@
 #include <tlCore/String.h>
 #include <tlCore/StringFormat.h>
 
+#include <opentimelineio/transition.h>
+
 #include <algorithm>
 
 namespace tl
@@ -415,8 +417,9 @@ namespace tl
             }
 
             // Pass 2: resolve the anchor each item is inserted in front of:
-            // the first child at or after the destination index that is not
-            // itself being moved.
+            // the first item at or after the destination index that is not
+            // itself being moved.  Transitions are skipped, as they can be
+            // removed below.
             for (auto& r : resolved)
             {
                 const auto& children = r.toTrack->children();
@@ -425,12 +428,37 @@ namespace tl
                 {
                     if (std::find(
                             moving.begin(), moving.end(), children[i].value) ==
-                        moving.end())
+                            moving.end() &&
+                        !dynamic_cast<OTIO_NS::Transition*>(children[i].value))
                     {
                         r.anchor = children[i].value;
                         break;
                     }
                 }
+            }
+
+            // Remove the child at an index if it is a transition.
+            auto removeTransition = [](OTIO_NS::Track* track, int index) -> bool
+            {
+                if (index < 0 ||
+                    index >= static_cast<int>(track->children().size()) ||
+                    !dynamic_cast<OTIO_NS::Transition*>(
+                        track->children()[index].value))
+                    return false;
+                track->remove_child(index);
+                return true;
+            };
+
+            // Moved items do not keep their transitions, so remove the ones
+            // on both sides of each of them.  This is done before any item
+            // moves, while their neighbors are still the original ones.
+            for (auto& r : resolved)
+            {
+                int index = r.fromTrack->index_of_child(r.item.value);
+                if (index < 0)
+                    continue;
+                removeTransition(r.fromTrack, index + 1);
+                removeTransition(r.fromTrack, index - 1);
             }
 
             // Pass 3: apply the moves.  Items moved to the same anchor keep
@@ -449,6 +477,10 @@ namespace tl
                     if (anchorIndex >= 0)
                         toIndex = anchorIndex;
                 }
+                // A transition at the insertion point would end up attached
+                // to the moved item.
+                if (removeTransition(r.toTrack, toIndex - 1))
+                    --toIndex;
                 r.toTrack->insert_child(toIndex, r.item);
             }
             return out;

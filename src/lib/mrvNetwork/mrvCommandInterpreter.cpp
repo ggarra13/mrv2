@@ -828,6 +828,32 @@ namespace mrv
                         }
                     }
                 }
+                else if (c == "Timeline/Set Selected Items")
+                {
+                    bool receive = uiPrefs->ReceiveTimeline->value();
+                    if (!receive || !player)
+                    {
+                        tcp->unlock();
+                        return;
+                    }
+
+                    std::vector<tl::timeline::MoveData> value =
+                        message["value"];
+                    ui->uiTimeline->setSelectedItems(value);
+                }
+                else if (c == "Timeline/Set Selected Transitions")
+                {
+                    bool receive = uiPrefs->ReceiveTimeline->value();
+                    if (!receive || !player)
+                    {
+                        tcp->unlock();
+                        return;
+                    }
+
+                    std::vector<tl::timeline::MoveData> value =
+                        message["value"];
+                    ui->uiTimeline->setSelectedTransitions(value);
+                }
                 else if (c == "Laser Fade")
                 {
                     bool receive = uiPrefs->ReceiveAnnotations->value();

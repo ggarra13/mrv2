@@ -318,6 +318,20 @@ namespace mrv
             return _p->timelineWidget->getSelectedTransitions();
         }
 
+        void
+        TimelineWidget::setSelectedItems(
+            const std::vector<timeline::MoveData>& value)
+        {
+            return _p->timelineWidget->setSelectedItems(value);
+        }
+
+        void
+        TimelineWidget::setSelectedTransitions(
+            const std::vector<timeline::MoveData>& value)
+        {
+            return _p->timelineWidget->setSelectedTransitions(value);
+        }
+
         bool TimelineWidget::isEditable() const
         {
             return _p->timelineWidget->isEditable();

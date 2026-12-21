@@ -8,9 +8,13 @@ ChangeLog
 
 - Edit: Transitions are named "Dissolve" and are of type SMPTE_Dissolve by default.
 
+- Edit: All edit operations are now atomic and are sent to a WebRTC connection.
+
 
 Fixes
 -----
+
+- Edit: Moving clips with transitions attached now removes the transitions before the moves.
 
 - Edit: Track indices could get messed up when tracks were hidden.
 
