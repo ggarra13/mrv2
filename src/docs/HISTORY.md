@@ -8,7 +8,7 @@ ChangeLog
 
 - Edit: Transitions are named "Dissolve" and are of type SMPTE_Dissolve by default.
 
-- Edit: All edit operations are now atomic and are sent to a WebRTC connection.
+- Edit: All edit operations are now atomic and can be safely sent through a WebRTC connection.
 
 
 Fixes
@@ -23,6 +23,11 @@ Fixes
 - Edit: Disabling tracks would crash the viewer.
 
 - Core: The core is now thread safe against changing the timeline.  Could crash otherwise.
+
+Libraries
+---------
+
+libdatachannel 0.25.0
 
 
 v1.9.0
