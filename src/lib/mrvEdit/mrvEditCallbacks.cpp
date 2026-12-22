@@ -3317,8 +3317,8 @@ namespace mrv
                 if (trackIndex == index)
                     enabled = !enabled;
                 track->set_enabled(enabled);
+                ++index;
             }
-            ++index;
         }
 
         makePathsAbsolute(timeline, ui);

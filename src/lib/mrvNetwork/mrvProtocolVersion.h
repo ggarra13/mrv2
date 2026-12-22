@@ -6,5 +6,5 @@
 
 namespace mrv
 {
-    const int kProtocolVersion = 10;
+    const int kProtocolVersion = 11;
 }

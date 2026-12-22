@@ -408,11 +408,8 @@ namespace tl
                             in_offset, out_offset
                         });
                 }
-                if (p.moveCallback)
+                if (!moveData.empty() && p.moveCallback)
                     p.moveCallback(moveData);
-                auto otioTimeline = timeline::move(
-                    p.player->getTimeline()->getTimeline().value, moveData);
-                p.player->setTimeline(otioTimeline);
             }
             }
         }
