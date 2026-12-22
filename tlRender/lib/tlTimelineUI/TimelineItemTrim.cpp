@@ -179,7 +179,8 @@ namespace tl
                         p.tracks[trackIndex].otioIndexes[itemIndex];
 
                     const auto& child =
-                        otioTimeline->tracks()->children()[trackIndex];
+                        otioTimeline->tracks()->children()[
+                            p.tracks[trackIndex].otioTrackIndex];
                     auto otioTrack =
                         OTIO_NS::dynamic_retainer_cast<OTIO_NS::Track>(child);
                     if (!otioTrack)
@@ -209,7 +210,8 @@ namespace tl
 
                     timeline::MoveData data;
                     data.type = timeline::MoveType::Trim;
-                    data.fromTrack = data.toTrack = trackIndex;
+                    data.fromTrack = data.toTrack =
+                        p.tracks[trackIndex].otioTrackIndex;
                     data.fromIndex = data.toIndex = itemIndex;
                     data.fromOtioIndex = data.toOtioIndex = otioItemIndex;
                     // Trim reuses the transition offsets:

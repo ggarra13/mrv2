@@ -239,11 +239,13 @@ namespace tl
                         right.start_time() - timeRange.start_time();
                     const OTIO_NS::RationalTime out_offset =
                         timeRange.end_time_exclusive() - right.start_time();
+                    const int otioTrack =
+                        p.tracks[transitionTrack].otioTrackIndex;
                     moveData.push_back(
                         {
                             timeline::MoveType::Transition,
-                            transitionTrack, transitionIndex, transitionOtioIndex,
-                            transitionTrack, transitionIndex, transitionOtioIndex,
+                            otioTrack, transitionIndex, transitionOtioIndex,
+                            otioTrack, transitionIndex, transitionOtioIndex,
                             in_offset, out_offset
                         });
                 }

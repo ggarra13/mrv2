@@ -752,6 +752,8 @@ namespace tl
                                         for (const auto& associated :
                                                  p.getAssociated(item, i, true))
                                         {
+                                            if (!_isTrackVisible(associated.track))
+                                                continue;
                                             p.mouse.items.push_back(
                                                 std::make_shared<Private::MouseItemData>(
                                                     associated.item, associated.index, associated.track));
@@ -858,25 +860,6 @@ namespace tl
         {
             _p->moveCallback = value;
         }
-
-        /*void TimelineItem::keyPressEvent(ui::KeyEvent& event)
-        {
-            TLRENDER_P();
-            if (isEnabled() &&
-                _options.inputEnabled &&
-                0 == event.modifiers)
-            {
-                switch (event.key)
-                {
-                default: break;
-                }
-            }
-        }
-
-        void TimelineItem::keyReleaseEvent(ui::KeyEvent& event)
-        {
-            event.accept = true;
-        }*/
 
         void TimelineItem::_addOneFrameGap(const OTIO_NS::RationalTime& videoTime,
                                            OTIO_NS::TimeRange& timeRange)
@@ -1026,8 +1009,8 @@ namespace tl
                     !dynamic_cast<GapItem*>(item->p.get()))
                     continue;
                 timeline::MoveData move;
-                move.fromTrack = move.toTrack = item->track;
-                Private::Track track = p.tracks[item->track];
+                const Private::Track& track = p.tracks[item->track];
+                move.fromTrack = move.toTrack = track.otioTrackIndex;
                 move.fromOtioIndex = move.toOtioIndex = track.otioIndexes[item->index];
                 move.fromIndex = move.toIndex = move.fromOtioIndex;
                 out.push_back(move);
@@ -1043,11 +1026,12 @@ namespace tl
             std::vector<timeline::MoveData> out;
             for (const auto& item : p.mouse.items)
             {
-                if (!dynamic_cast<TransitionItem*>(item->p.get()))
+                if (!dynamic_cast<TransitionItem*>(item->p.get()) ||
+                    !_isTrackVisible(item->track))
                     continue;
                 timeline::MoveData move;
-                move.fromTrack = move.toTrack = item->track;
-                Private::Track track = p.tracks[item->track];
+                const Private::Track& track = p.tracks[item->track];
+                move.fromTrack = move.toTrack = track.otioTrackIndex;
                 move.fromOtioIndex = move.toOtioIndex = track.otioTransitionIndexes[item->index];
                 move.fromIndex = move.toIndex = move.fromOtioIndex;
                 out.push_back(move);
@@ -1091,9 +1075,17 @@ namespace tl
 
             for (const auto& move : value)
             {
-                const int t = move.fromTrack;
-                if (t < 0 || t >= static_cast<int>(p.tracks.size()) ||
-                    !_isTrackVisible(t))
+                // MoveData holds OTIO track indices. Disabled tracks
+                // are not in p.tracks, so they are never found.
+                const auto found = std::find_if(
+                    p.tracks.begin(), p.tracks.end(),
+                    [&move](const Private::Track& track)
+                    { return track.otioTrackIndex == move.fromTrack; });
+                if (found == p.tracks.end())
+                    continue;
+                const int t = static_cast<int>(
+                    std::distance(p.tracks.begin(), found));
+                if (!_isTrackVisible(t))
                     continue;
 
                 auto select = [&p, &move, t](

@@ -267,7 +267,8 @@ namespace tl
                     data.type = (p.mouse.side == Private::MouseClick::Left)
                                     ? timeline::MoveType::RollLeft
                                     : timeline::MoveType::RollRight;
-                    data.fromTrack = data.toTrack = trackIndex;
+                    data.fromTrack = data.toTrack =
+                        p.tracks[trackIndex].otioTrackIndex;
                     data.fromIndex = data.toIndex = itemIndex;
                     data.fromOtioIndex = data.toOtioIndex = otioItemIndex;
                     data.in_offset = startOffset;
@@ -397,11 +398,13 @@ namespace tl
 
                     const int transitionOtioIndex =
                         p.tracks[transitionTrack].otioTransitionIndexes[transitionIndex];
+                    const int otioTrack =
+                        p.tracks[transitionTrack].otioTrackIndex;
                     moveData.push_back(
                         {
                             timeline::MoveType::Transition,
-                            transitionTrack, transitionIndex, transitionOtioIndex,
-                            transitionTrack, transitionIndex, transitionOtioIndex,
+                            otioTrack, transitionIndex, transitionOtioIndex,
+                            otioTrack, transitionIndex, transitionOtioIndex,
                             in_offset, out_offset
                         });
                 }

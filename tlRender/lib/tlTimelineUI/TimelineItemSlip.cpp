@@ -123,7 +123,8 @@ namespace tl
                     timeline::MoveData data;
                     data.type = timeline::MoveType::Trim; // slip = trim with
                                                           // no duration change
-                    data.fromTrack = data.toTrack = trackIndex;
+                    data.fromTrack = data.toTrack =
+                        p.tracks[trackIndex].otioTrackIndex;
                     data.fromIndex = data.toIndex = itemIndex;
                     data.fromOtioIndex = data.toOtioIndex =
                         p.tracks[trackIndex].otioIndexes[itemIndex];
