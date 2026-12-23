@@ -1771,11 +1771,28 @@ namespace tl
                     io::addOtioTags(tags, _fileName, time);
 
                     // Clone to safely hold this frame's buffer data.
-                    AVFrame* cloned = av_frame_clone(frame);
+                    AVFrame* cloned = nullptr;
+                    if (hardware)
+                    {
+                        cloned = av_frame_clone(frame);
+                    }
+                    else if ((cloned = av_frame_alloc()))
+                    {
+                        cloned->format = frame->format;
+                        cloned->width = frame->width;
+                        cloned->height = frame->height;
+                        if (av_frame_get_buffer(cloned, 0) < 0 ||
+                            av_frame_copy(cloned, frame) < 0 ||
+                            av_frame_copy_props(cloned, frame) < 0)
+                        {
+                            av_frame_free(&cloned);
+                        }
+                    }
                     if (!cloned)
                         return AVERROR(ENOMEM);
 
-                    // Initialize a safe AVFrame shared_ptr to hold to the AVFrame data.
+                    // Initialize a safe AVFrame shared_ptr to hold to the
+                    // AVFrame data.
                     std::shared_ptr<AVFrame> safeFrame(cloned, [](AVFrame* f)
                         {
                             av_frame_free(&f);
