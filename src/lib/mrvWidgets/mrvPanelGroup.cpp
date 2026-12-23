@@ -93,7 +93,7 @@ namespace mrv
     void PanelGroup::set_Fl_Group(const std::string label)
     {
         Fl_Group::current(0);
-        if (desktop::Wayland() && label != _("Python"))
+        if (desktop::Wayland())
         {
             Fl_Group::current(dock->top_window());
         }
