@@ -270,3 +270,4 @@ jobs:
             packages/Linux-vulkan-aarch64/Release/vmrv2-*.deb
             packages/Linux-vulkan-aarch64/Release/vmrv2-*.tar.gz
           if-no-files-found: warn
+          retention-days: 1

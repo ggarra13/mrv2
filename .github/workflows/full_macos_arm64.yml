@@ -245,6 +245,7 @@ jobs:
           path: |
             packages/BUILD-Darwin-arm64/Release/mrv2-*.dmg
           if-no-files-found: warn
+          retention-days: 1
       
       # ── 12. Cleanup — delete the ephemeral keychain ───────────────────────
       # This step runs even if earlier steps fail so the certificate is

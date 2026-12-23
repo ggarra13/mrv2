@@ -182,3 +182,4 @@ jobs:
             packages/BUILD-Linux-aarch64/Release/mrv2-*.rpm
             packages/BUILD-Linux-aarch64/Release/mrv2-*.tar.gz
           if-no-files-found: warn
+          retention-days: 1

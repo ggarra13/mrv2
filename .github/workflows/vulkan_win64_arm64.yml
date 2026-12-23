@@ -374,3 +374,4 @@ jobs:
             packages/Windows-vulkan-aarch64/Release/vmrv2-*.exe
             packages/Windows-vulkan-aarch64/Release/vmrv2-*.zip
           if-no-files-found: warn
+          retention-days: 1
