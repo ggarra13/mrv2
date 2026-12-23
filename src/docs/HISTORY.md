@@ -1,3 +1,13 @@
+v1.9.2
+======
+
+ChangeLog
+---------
+
+- Core: Change the number of videoReadCacheMax in Timeline to 3, to avoid problems with long .otio movies, like Piccu, going into swap.
+
+
+
 v1.9.1
 ======
 

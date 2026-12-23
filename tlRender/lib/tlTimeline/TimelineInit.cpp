@@ -941,7 +941,7 @@ namespace tl
                 {}
             }
             p.options = options;
-            p.videoReadCache.setMax(p.options.readCacheMax);
+            p.videoReadCache.setMax(std::min<size_t>(p.options.readCacheMax, 3));
             p.audioReadCache.setMax(p.options.readCacheMax);
             p.seqCache.setMax(p.options.seqCacheMax);
             if (p.options.threaded)

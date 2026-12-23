@@ -1511,7 +1511,7 @@ namespace tl
             const double rate = _timeRange.duration().rate();
             const double delta =
                 (target.rescaled_to(rate) - current.rescaled_to(rate)).value();
-            
+
             // Floor at 2 frames so we never seek for a single-frame hop.
             // Cap at the configured seconds so long GOPs still prefer a seek
             // when the jump is large.
@@ -1699,7 +1699,7 @@ namespace tl
 
                 const bool wanted = time >= targetTime || backwards ||
                                     (_avFrame->duration == 0 && _useAudioOnly);
-                
+
                 AVFrame* frame = _avFrame;
                 // A frame that will be discarded is never downloaded, and
                 // none of the hardware bookkeeping below applies to it.

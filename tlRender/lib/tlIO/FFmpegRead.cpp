@@ -383,7 +383,8 @@ namespace tl
             TLRENDER_P();
             const std::string cacheKey =
                 io::getVideoCacheKey(_path, data.time, _options, options);
-            p.cache->addVideo(cacheKey, data);
+            if (p.cache && data.image)
+                p.cache->addVideo(cacheKey, data);
         }
 
         void VideoRead::setPlayhead(const std::optional<io::Playhead>& value)
@@ -691,7 +692,7 @@ namespace tl
                             seconds;
                     }
 
-                    if (p.cache)
+                    if (p.cache && data.image)
                     {
                         if (cacheKey.empty())
                             cacheKey = io::getVideoCacheKey(
