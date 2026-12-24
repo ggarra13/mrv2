@@ -4,8 +4,15 @@ v1.9.2
 ChangeLog
 ---------
 
-- Core: Fixed a memory leak when playing movies which could show in long .otio files.
 
+Fixes
+-----
+
+- macOS: Fixed viewport disappearing once the main viewport had been made fullscreen or presentation mode.
+
+- Wayland/Vulkan: Fixed a rubber banding effect on the resize bar separator between the panels and the viewport when the main window was fullscreen.
+
+- Core: Fixed a memory leak when playing movies which could show in long .otio files.
 
 
 v1.9.1
