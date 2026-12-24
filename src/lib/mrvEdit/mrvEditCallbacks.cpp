@@ -459,7 +459,11 @@ namespace mrv
 
             ui->uiTimeline->setScrollToCurrentFrame(false);
 
-            if (!keepPosition)
+
+            auto model = App::app->filesModel();
+            auto item = model->observeA()->get();
+
+            if (!keepPosition || !file::isTemporaryEDL(item->path))
             {
                 ui->uiTimeline->setTimelinePlayer(nullptr);
                 ui->uiTimeline->setTimelinePlayer(player);
@@ -3212,6 +3216,8 @@ namespace mrv
         // moves already swapped in the result of timeline::move() above.
         if (moves[0].type == tl::timeline::MoveType::Transition)
             player->setTimeline(timeline);
+
+        toOtioFile(player->getTimeline(), ui);   // writes/updates EDL0x****.otio
 
         // Refresh edit mode in case there are no transition tracks.
         set_edit_mode_cb(editMode, ui);

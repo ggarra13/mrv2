@@ -12,6 +12,8 @@ ChangeLog
 Fixes
 -----
 
+- Windows: The Native File requester could hang when changing the files filter across monitors of different DPIs as its length would go out of the screen. 
+
 - macOS: Fixed viewport disappearing once the main viewport had been made fullscreen or presentation mode.
 
 - Wayland/Vulkan: Fixed a rubber banding effect on the resize bar separator between the panels and the viewport when the main window was fullscreen.

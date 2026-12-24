@@ -427,6 +427,14 @@ namespace mrv
             _("Images (*.{") + getImageReadPattern(context) + "})\t";
         const std::string kSESSIONS_PATTERN =
             _("Sessions (*.") + kSessionPattern + "})\t";
+        const std::string kAllFilesPattern = ".*}";
+#ifdef _WIN32
+        const std::string kALL_PATTERN =
+            _("All (*.{") + kAllFilesPattern "})\t" +
+            kIMAGE_PATTERN + kAUDIO_PATTERN + _("Movies (*.{") +
+            getMovieReadPattern(context) + "})\t" + kREEL_PATTERN +
+            kSESSIONS_PATTERN;
+#else
         const std::string kALL_PATTERN =
             _("All (*.{") + getImageReadPattern(context) + "," +
             getMovieReadPattern(context) + "," + kReelPattern + "," +
@@ -434,7 +442,7 @@ namespace mrv
             kIMAGE_PATTERN + kAUDIO_PATTERN + _("Movies (*.{") +
             getMovieReadPattern(context) + "})\t" + kREEL_PATTERN +
             kSESSIONS_PATTERN;
-
+#endif
         std::string pattern = kIMAGE_PATTERN + kAUDIO_PATTERN;
         std::string title = _("Choose Image(s)");
         if (compact_images)
