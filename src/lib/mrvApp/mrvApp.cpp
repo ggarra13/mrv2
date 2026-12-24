@@ -115,7 +115,6 @@ extern "C" {
 #include <FL/Fl.H>
 
 #ifdef __linux__
-#    include <malloc.h>
 #    undef None // macro defined in X11 config files
 #    undef Status
 #endif
@@ -591,12 +590,6 @@ namespace mrv
         {
             mrv::trace::logLevel = -1;
         }
-#endif
-
-        // Make malloc return every allocation over 1MB go straight to the
-        // system when freed.
-#ifdef __linux__
-        mallopt(M_MMAP_THRESHOLD, 1024 * 1024);
 #endif
 
         // Initialize FLTK.
