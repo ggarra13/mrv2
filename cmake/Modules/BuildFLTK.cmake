@@ -6,7 +6,7 @@ include( ExternalProject )
 
 
 set(FLTK_GIT_REPOSITORY "git@github.com:ggarra13/fltk.git")
-set(FLTK_GIT_TAG v2.7.2)  # was 2.7.0, with tablet not working
+set(FLTK_GIT_TAG v2.7.1)  # was 2.7.0, with tablet not working
 
 if (TLRENDER_WGPU)
     set(FLTK_GIT_TAG webgpu_merge)
