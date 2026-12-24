@@ -89,7 +89,7 @@ namespace
 
 namespace
 {
-#ifdef __APPLE___
+#ifdef __APPLE__
     // Apple macOS now creates animations which can make the viewport fail.
     const double kFullScreenTimeout = 1.0;
 #else
