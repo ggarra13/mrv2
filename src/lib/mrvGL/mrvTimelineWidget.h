@@ -4,15 +4,18 @@
 
 #pragma once
 
-#include <vector>
-
-#include <opentimelineio/clip.h>
-
-#include <tlTimeline/Edit.h>
+#include "mrvGL/mrvGLWindow.h"
 
 #include <tlTimelineUI/IItem.h>
 
-#include "mrvGL/mrvGLWindow.h"
+#include <tlTimeline/Edit.h>
+
+#include <tlCore/Vector.h>
+
+#include <opentimelineio/clip.h>
+
+#include <vector>
+
 
 namespace tl
 {
@@ -54,6 +57,25 @@ namespace mrv
             //! Get timelineUI's timelineWidget display options
             timelineui::DisplayOptions getDisplayOptions() const;
 
+            //! \name View
+            ///@{
+
+            //! Set the view zoom.
+            void setViewZoom(double);
+
+            //! Set the view zoom.
+            void setViewZoom(double, const math::Vector2i& focus);
+
+            //! Get the view zoom, in pixels per second.
+            double getViewZoom() const;
+
+            //! Get the view position (scroll position), in pixels.
+            math::Vector2i getViewPos() const;
+
+            //! Set the view position (scroll position), in pixels. This turns
+            //! off automatic framing.
+            void setViewPos(const math::Vector2i&);
+
             //! Set the timeline player.
             void setTimelinePlayer(TimelinePlayer*);
 
@@ -62,6 +84,11 @@ namespace mrv
 
             //! Set whether the to frame the view.
             void setFrameView(bool);
+
+            //! Frame the view.
+            void frameView();
+
+            ///@}
 
             //! Set whether the scroll bars are visible.
             void setScrollBarsVisible(bool);
@@ -86,9 +113,6 @@ namespace mrv
 
             //! Set the Display options.
             void setDisplayOptions(const timelineui::DisplayOptions&);
-
-            //! Frame the view.
-            void frameView();
 
             //! @{ Standard FLTK functions
             void resize(int X, int Y, int W, int H) FL_OVERRIDE;

@@ -4,15 +4,18 @@
 
 #pragma once
 
-#include <vector>
 
-#include <opentimelineio/clip.h>
-
-#include <tlTimeline/Edit.h>
+#include "mrvVk/mrvVkWindow.h"
 
 #include <tlTimelineUI/IItem.h>
 
-#include "mrvVk/mrvVkWindow.h"
+#include <tlTimeline/Edit.h>
+
+#include <tlCore/Vector.h>
+
+#include <opentimelineio/clip.h>
+
+#include <vector>
 
 namespace tl
 {
@@ -57,14 +60,41 @@ namespace mrv
             //! Set the timeline player.
             void setTimelinePlayer(TimelinePlayer*);
 
+            //! \name View
+            ///@{
+
+            //! Set the view zoom.
+            void setViewZoom(double);
+
+            //! Set the view zoom.
+            void setViewZoom(double, const tl::math::Vector2i& focus);
+
+            //! Get the view zoom, in pixels per second.
+            double getViewZoom() const;
+
+            //! Get the view position (scroll position), in pixels.
+            math::Vector2i getViewPos() const;
+
+            //! Set the view position (scroll position), in pixels. This turns
+            //! off automatic framing.
+            void setViewPos(const math::Vector2i&);
+
             //! Get whether the view is framed automatically.
             bool hasFrameView() const;
 
             //! Set whether the to frame the view.
             void setFrameView(bool);
 
+            //! Frame the view.
+            void frameView();
+
+            ///@}
+
             //! Set whether the scroll bars are visible.
             void setScrollBarsVisible(bool);
+
+            //! Whether timeline scrolls to current frame.
+            bool hasScrollToCurrentFrame() const;
 
             //! Set whether to automatically scroll to the current frame.
             void setScrollToCurrentFrame(bool);
@@ -86,9 +116,6 @@ namespace mrv
 
             //! Set the Display options.
             void setDisplayOptions(const timelineui::DisplayOptions&);
-
-            //! Frame the view.
-            void frameView();
 
             //! @{ Standard FLTK functions
             void resize(int X, int Y, int W, int H) FL_OVERRIDE;

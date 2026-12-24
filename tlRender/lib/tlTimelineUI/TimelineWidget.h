@@ -107,6 +107,16 @@ namespace tl
             void setViewZoom(double, const tl::math::Vector2i& focus);
 
             //! Frame the view.
+            double getViewZoom() const;
+
+            //! Get the view position (scroll position), in pixels.
+            math::Vector2i getViewPos() const;
+
+            //! Set the view position (scroll position), in pixels. This turns
+            //! off automatic framing.
+            void setViewPos(const math::Vector2i&);
+
+            //! Frame the view.
             void frameView();
 
             //! Get whether the view is framed automatically.

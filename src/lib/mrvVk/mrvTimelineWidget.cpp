@@ -306,6 +306,42 @@ namespace mrv
             Fl::remove_timeout(timerEvent_cb, this);
         }
 
+        void TimelineWidget::setViewZoom(double value)
+        {
+            _p->timelineWidget->setViewZoom(value);
+        }
+
+        void TimelineWidget::setViewZoom(double value,
+                                         const tl::math::Vector2i& focus)
+        {
+            _p->timelineWidget->setViewZoom(value, focus);
+        }
+
+        double TimelineWidget::getViewZoom() const
+        {
+            return _p->timelineWidget->getViewZoom();
+        }
+
+        math::Vector2i TimelineWidget::getViewPos() const
+        {
+            return _p->timelineWidget->getViewPos();
+        }
+
+        void TimelineWidget::setViewPos(const math::Vector2i& value)
+        {
+            return _p->timelineWidget->setViewPos(value);
+        }
+
+        bool TimelineWidget::hasFrameView() const
+        {
+            return _p->timelineWidget->hasFrameView();
+        }
+
+        void TimelineWidget::setFrameView(bool value)
+        {
+            _p->timelineWidget->setFrameView(value);
+        }
+
         std::vector<timeline::MoveData>
         TimelineWidget::getSelectedItems() const
         {
@@ -379,6 +415,11 @@ namespace mrv
         void TimelineWidget::setScrollBarsVisible(bool value)
         {
             _p->timelineWidget->setScrollBarsVisible(value);
+        }
+
+        bool TimelineWidget::hasScrollToCurrentFrame() const
+        {
+            return _p->timelineWidget->hasScrollToCurrentFrame();
         }
 
         void TimelineWidget::setScrollToCurrentFrame(bool value)
@@ -695,16 +736,6 @@ namespace mrv
             }
         }
 
-        bool TimelineWidget::hasFrameView() const
-        {
-            return _p->timelineWidget->hasFrameView();
-        }
-
-        void TimelineWidget::setFrameView(bool value)
-        {
-            _p->timelineWidget->setFrameView(value);
-        }
-
         void TimelineWidget::setScrollKeyModifier(ui::KeyModifier value)
         {
             _p->timelineWidget->setScrollKeyModifier(value);
@@ -873,9 +904,6 @@ namespace mrv
             _sizeHintEvent();
             _setGeometry();
             _clipEvent();
-
-            if (p.draggingClip)
-                toOtioFile(p.player, p.ui);
 
             repositionThumbnail();
         }
@@ -1437,7 +1465,6 @@ namespace mrv
             mousePressEvent(button, on, modifiers);
             if (p.draggingClip)
             {
-                toOtioFile(p.player, p.ui);
                 p.ui->uiView->redrawWindows();
                 panel::redrawThumbnails();
                 p.draggingClip = false;
@@ -1774,6 +1801,7 @@ namespace mrv
                 return out;
             }
         } // namespace
+
 
         void TimelineWidget::frameView()
         {

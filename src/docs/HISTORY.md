@@ -4,6 +4,10 @@ v1.9.2
 ChangeLog
 ---------
 
+- Edit: When doing edits, the timeline viewport now remembers its position and zoom factor.
+
+- Edit: Editing is now faster with less time waiting for thumbnails to update.
+
 
 Fixes
 -----

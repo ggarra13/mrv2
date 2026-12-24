@@ -327,6 +327,11 @@ namespace mrv
             _p->timelineWidget->setScrollBarsVisible(value);
         }
 
+        bool TimelineWidget::hasScrollToCurrentFrame() const
+        {
+            return _p->timelineWidget->hasScrollToCurrentFrame();
+        }
+
         void TimelineWidget::setScrollToCurrentFrame(bool value)
         {
             _p->timelineWidget->setScrollToCurrentFrame(value);
@@ -688,6 +693,63 @@ namespace mrv
         TimelineWidget::setDisplayOptions(const TIMELINEUI::DisplayOptions& value)
         {
             _p->timelineWidget->setDisplayOptions(value);
+        }
+
+        void TimelineWidget::setViewZoom(double value)
+        {
+            _p->timelineWidget->setViewZoom(value);
+        }
+
+        void TimelineWidget::setViewZoom(double value,
+                                         const math::Vector2i& focus)
+        {
+            _p->timelineWidget->setViewZoom(value, focus);
+        }
+
+        double TimelineWidget::getViewZoom() const
+        {
+            return _p->timelineWidget->getViewZoom();
+        }
+
+        math::Vector2i TimelineWidget::getViewPos() const
+        {
+            return _p->timelineWidget->getViewPos();
+        }
+
+        void TimelineWidget::setViewPos(const math::Vector2i& value) const
+        {
+            return _p->timelineWidget->setViewPos(value);
+        }
+
+        bool TimelineWidget::hasFrameView() const
+        {
+            return _p->timelineWidget->hasFrameView();
+        }
+
+        void TimelineWidget::setFrameView(bool value)
+        {
+            _p->timelineWidget->setFrameView(value);
+        }
+
+        void TimelineWidget::frameView()
+        {
+            TLRENDER_P();
+            unsigned key = _changeKey(kFitScreen.hotkey());
+            if (p.player)
+            {
+                auto innerPlayer = p.player->player();
+                p.timeRange = innerPlayer->getTimeRange();
+            }
+            p.timelineWindow->key(fromFLTKKey(key), true, 0);
+#ifndef __EMSCRIPTEN__
+            bool send = App::ui->uiPrefs->SendTimeline->value();
+            if (send)
+            {
+                Message message;
+                message["command"] = "Timeline Fit";
+                tcp->pushMessage(message);
+            }
+#endif
         }
 
         void TimelineWidget::resize(int X, int Y, int W, int H)
@@ -1508,26 +1570,6 @@ namespace mrv
             }
         } // namespace
 
-        void TimelineWidget::frameView()
-        {
-            TLRENDER_P();
-            unsigned key = _changeKey(kFitScreen.hotkey());
-            if (p.player)
-            {
-                auto innerPlayer = p.player->player();
-                p.timeRange = innerPlayer->getTimeRange();
-            }
-            p.timelineWindow->key(fromFLTKKey(key), true, 0);
-#ifndef __EMSCRIPTEN__
-            bool send = App::ui->uiPrefs->SendTimeline->value();
-            if (send)
-            {
-                Message message;
-                message["command"] = "Timeline Fit";
-                tcp->pushMessage(message);
-            }
-#endif
-        }
 
         int TimelineWidget::keyPressEvent(unsigned key, const int modifiers)
         {

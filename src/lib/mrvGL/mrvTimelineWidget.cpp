@@ -350,6 +350,11 @@ namespace mrv
             _p->timelineWidget->setScrollBarsVisible(value);
         }
 
+        bool TimelineWidget::hasScrollToCurrentFrame() const
+        {
+            return _p->timelineWidget->hasScrollToCurrentFrame();
+        }
+
         void TimelineWidget::setScrollToCurrentFrame(bool value)
         {
             _p->timelineWidget->setScrollToCurrentFrame(value);
@@ -706,6 +711,42 @@ namespace mrv
         TimelineWidget::setDisplayOptions(const timelineui::DisplayOptions& value)
         {
             _p->timelineWidget->setDisplayOptions(value);
+        }
+
+        void TimelineWidget::setViewZoom(double value)
+        {
+            _p->timelineWidget->setViewZoom(value);
+        }
+
+        void TimelineWidget::setViewZoom(double value,
+                                         const math::Vector2i& focus)
+        {
+            _p->timelineWidget->setViewZoom(value, focus);
+        }
+
+        double TimelineWidget::getViewZoom() const
+        {
+            return _p->timelineWidget->getViewZoom();
+        }
+
+        math::Vector2i TimelineWidget::getViewPos() const
+        {
+            return _p->timelineWidget->getViewPos();
+        }
+
+        void TimelineWidget::setViewPos(const math::Vector2i& value)
+        {
+            return _p->timelineWidget->setViewPos(value);
+        }
+
+        bool TimelineWidget::hasFrameView() const
+        {
+            return _p->timelineWidget->hasFrameView();
+        }
+
+        void TimelineWidget::setFrameView(bool value)
+        {
+            _p->timelineWidget->setFrameView(value);
         }
 
         void TimelineWidget::_initializeGLResources()
@@ -1418,6 +1459,7 @@ namespace mrv
                 return out;
             }
         } // namespace
+
 
         void TimelineWidget::frameView()
         {

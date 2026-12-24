@@ -424,6 +424,27 @@ namespace tl
             _setViewZoom(zoom, p.scale, focus, p.scrollWidget->getScrollPos());
         }
 
+        double TimelineWidget::getViewZoom() const
+        {
+            return _p->scale;
+        }
+
+        math::Vector2i TimelineWidget::getViewPos() const
+        {
+            return _p->scrollWidget->getScrollPos();
+        }
+
+        void TimelineWidget::setViewPos(const math::Vector2i& value)
+        {
+            TLRENDER_P();
+            // Turn off framing first, so a resize does not undo the position.
+            setFrameView(false);
+            // Not clamped here: after a zoom change the scroll area still has
+            // the old content size until the next layout.
+            p.scrollWidget->setScrollPos(value, false);
+            _rulerUpdate();
+        }
+
         void TimelineWidget::frameView()
         {
             TLRENDER_P();

@@ -416,7 +416,8 @@ namespace mrv
             return annotations;
         }
 
-        void updateTimeline(OTIO_NS::Timeline* timeline, ViewerUI* ui)
+        void updateTimeline(OTIO_NS::Timeline* timeline, ViewerUI* ui,
+                            bool keepPosition = false)
         {
             auto player = ui->uiView->getTimelinePlayer();
             if (!player || !timeline)
@@ -431,6 +432,7 @@ namespace mrv
 #if !defined(__EMSCRIPTEN__) && defined(TLRENDER_FFMPEG)
             auto voannotations = player->getAllVoiceAnnotations();
 #endif
+
 
             // Update the view player's timeline.  Nothing is written to
             // timeline here, as it may be the live one.
@@ -447,10 +449,23 @@ namespace mrv
 #if !defined(__EMSCRIPTEN__) && defined(TLRENDER_FFMPEG)
             player->setAllAnnotations(voannotations);
 #endif
+            //
+            // Handle timeline
+            //
+            const bool framed = ui->uiTimeline->hasFrameView();
+            const bool autoScroll = ui->uiTimeline->hasScrollToCurrentFrame();
+            const double zoom = ui->uiTimeline->getViewZoom();
+            const math::Vector2i pos = ui->uiTimeline->getViewPos();
 
-            ui->uiTimeline->setTimelinePlayer(nullptr);
-            ui->uiTimeline->setTimelinePlayer(player);
-            ui->uiTimeline->frameView();
+            ui->uiTimeline->setScrollToCurrentFrame(false);
+
+            if (!keepPosition)
+            {
+                ui->uiTimeline->setTimelinePlayer(nullptr);
+                ui->uiTimeline->setTimelinePlayer(player);
+                ui->uiTimeline->frameView();
+            }
+
             ui->uiTimeline->redraw();
 
             // Set the start and end frame
@@ -465,6 +480,8 @@ namespace mrv
             c->uiStartFrame->setTime(startTime);
             c->uiEndFrame->setTime(endTime);
             player->seek(time);
+
+            ui->uiTimeline->setScrollToCurrentFrame(autoScroll);
         }
 
         //! Return whether a timeline has all empty tracks.
@@ -1120,13 +1137,6 @@ namespace mrv
         return file::Path(file);
     }
 
-    void toOtioFile(TimelinePlayer* player, ViewerUI* ui)
-    {
-        auto timeline = player->getTimeline();
-        updateTimeline(timeline, ui);
-        toOtioFile(timeline, ui);
-    }
-
     void makePathsAbsolute(TimelinePlayer* player, ViewerUI* ui)
     {
         // Bundled (.otioz) paths are handled by edit_store_undo().
@@ -1371,7 +1381,7 @@ namespace mrv
         player->setAllAnnotations(annotations);
         edit_clear_redo(ui);
 
-        updateTimeline(timeline, ui);
+        updateTimeline(timeline, ui, true);
         toOtioFile(timeline, ui);
 
 #ifdef MRV2_NETWORK
@@ -1444,7 +1454,7 @@ namespace mrv
 
         edit_clear_redo(ui);
 
-        updateTimeline(timeline, ui);
+        updateTimeline(timeline, ui, true);
         toOtioFile(timeline, ui);
 
         panel::redrawThumbnails();
@@ -1501,7 +1511,7 @@ namespace mrv
 
         edit_clear_redo(ui);
 
-        updateTimeline(timeline, ui);
+        updateTimeline(timeline, ui, true);
         toOtioFile(timeline, ui);
 
         panel::redrawThumbnails();
@@ -1579,7 +1589,7 @@ namespace mrv
         tcp->pushMessage("Edit/Time/Slice", time);
 #endif
 
-        updateTimeline(timeline, ui);
+        updateTimeline(timeline, ui, true);
         toOtioFile(timeline, ui);
     }
 
@@ -1610,7 +1620,7 @@ namespace mrv
         for (auto track : tracks)
             OTIO_NS::algo::remove(track, trackTime, false);
 
-        updateTimeline(timeline, ui);
+        updateTimeline(timeline, ui, true);
 
         player = ui->uiView->getTimelinePlayer();
 
@@ -1716,7 +1726,7 @@ namespace mrv
                 insertOrAppendChild(track, index, new Gap(gapRange));
             }
 
-            updateTimeline(timeline, ui);
+            updateTimeline(timeline, ui, true);
             toOtioFile(timeline, ui);
 
             if (modified)
@@ -1766,7 +1776,7 @@ namespace mrv
                 track->remove_child(index);
             }
 
-            updateTimeline(timeline, ui);
+            updateTimeline(timeline, ui, true);
             toOtioFile(timeline, ui);
 
             if (modified)
@@ -1855,7 +1865,7 @@ namespace mrv
             break;
         }
 
-        updateTimeline(timeline, ui);
+        updateTimeline(timeline, ui, true);
         toOtioFile(timeline, ui);
 
         if (modified)
@@ -1994,7 +2004,7 @@ namespace mrv
             return;
         }
 
-        updateTimeline(timeline, ui);
+        updateTimeline(timeline, ui, true);
         toOtioFile(timeline, ui);
 
         edit_clear_redo(ui);
@@ -2036,7 +2046,7 @@ namespace mrv
             timeline->tracks(),
             new Track("Video", std::nullopt, Track::Kind::video));
 
-        updateTimeline(timeline, ui);
+        updateTimeline(timeline, ui, false);
         toOtioFile(timeline, ui);
 
         ui->uiTimeline->frameView();
@@ -2070,7 +2080,7 @@ namespace mrv
                                       Track::Kind::audio));
 
 
-        updateTimeline(timeline, ui);
+        updateTimeline(timeline, ui, false);
         toOtioFile(timeline, ui);
 
         edit_clear_redo(ui);
@@ -2103,7 +2113,7 @@ namespace mrv
         stack->insert_child(0, new Track("Video", std::nullopt,
                                          Track::Kind::video));
 
-        updateTimeline(timeline, ui);
+        updateTimeline(timeline, ui, false);
         toOtioFile(timeline, ui);
 
         ui->uiTimeline->frameView();
@@ -2136,7 +2146,7 @@ namespace mrv
             timeline->tracks(),
             new Track("Audio", std::nullopt, Track::Kind::audio));
 
-        updateTimeline(timeline, ui);
+        updateTimeline(timeline, ui, false);
         toOtioFile(timeline, ui);
 
         edit_clear_redo(ui);
@@ -2300,7 +2310,7 @@ namespace mrv
         }
 
         const auto time = getTime(player);
-        updateTimeline(timeline, ui);
+        updateTimeline(timeline, ui, false);
         toOtioFile(timeline, ui);
 
 #ifdef MRV2_NETWORK
@@ -2330,7 +2340,7 @@ namespace mrv
                 otioTimeline);
 
             player->setAllAnnotations(buffer.annotations);
-            updateTimeline(timeline, ui);
+            updateTimeline(timeline, ui, true);
 
             toOtioFile(timeline, ui);
 
@@ -2907,7 +2917,7 @@ namespace mrv
             if (player)
                 player->setAllAnnotations(annotations);
 
-            updateTimeline(destTimeline, ui);
+            updateTimeline(destTimeline, ui, false);
             toOtioFile(destTimeline, ui);
         }
         catch (const std::exception& e)
@@ -2920,10 +2930,12 @@ namespace mrv
 #endif
         refresh_media_cb(nullptr, ui);
 
+        // This is needed as frame rate might have changed with the
+        // addition of a new clip at a different frame rate.
         player = ui->uiView->getTimelinePlayer();
         if (!player)
             return;
-        updateTimeline(player->getTimeline(), ui);
+        updateTimeline(player->getTimeline(), ui, false);
     }
 
     //! Move the annotations of a clip that changed tracks.  Annotations are
@@ -3020,7 +3032,7 @@ namespace mrv
         {
             applyTrimMoves(moves, timeline);
 
-            updateTimeline(timeline, ui);
+            updateTimeline(timeline, ui, true);
             toOtioFile(timeline, ui);   // writes/updates EDL0x****.otio
             return;
         }
@@ -3323,7 +3335,7 @@ namespace mrv
 
         makePathsAbsolute(timeline, ui);
 
-        updateTimeline(timeline, ui);
+        updateTimeline(timeline, ui, false);
         toOtioFile(timeline, ui);
 
         refresh_file_cache_cb(nullptr, ui);

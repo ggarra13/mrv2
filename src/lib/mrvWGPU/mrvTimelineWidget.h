@@ -57,14 +57,41 @@ namespace mrv
             //! Set the timeline player.
             void setTimelinePlayer(TimelinePlayer*);
 
+            //! \name View
+            ///@{
+
+            //! Set the view zoom.
+            void setViewZoom(double);
+
+            //! Set the view zoom.
+            void setViewZoom(double, const tl::math::Vector2i& focus);
+
+            //! Get the view zoom, in pixels per second.
+            double getViewZoom() const;
+
+            //! Get the view position (scroll position), in pixels.
+            math::Vector2i getViewPos() const;
+
+            //! Set the view position (scroll position), in pixels. This turns
+            //! off automatic framing.
+            void setViewPos(const math::Vector2i&);
+
             //! Get whether the view is framed automatically.
             bool hasFrameView() const;
 
             //! Set whether the to frame the view.
             void setFrameView(bool);
 
+            //! Frame the view.
+            void frameView();
+
+            ///@}
+
             //! Set whether the scroll bars are visible.
             void setScrollBarsVisible(bool);
+
+            //! Get whether
+            bool hasScrollToCurrentFrame() const;
 
             //! Set whether to automatically scroll to the current frame.
             void setScrollToCurrentFrame(bool);
