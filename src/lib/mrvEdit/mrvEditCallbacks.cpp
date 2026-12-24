@@ -459,7 +459,11 @@ namespace mrv
 
             ui->uiTimeline->setScrollToCurrentFrame(false);
 
-            if (!keepPosition)
+
+            auto model = App::app->filesModel();
+            auto item = model->observeA()->get();
+
+            if (!keepPosition || !file::isTemporaryEDL(item->path))
             {
                 ui->uiTimeline->setTimelinePlayer(nullptr);
                 ui->uiTimeline->setTimelinePlayer(player);
