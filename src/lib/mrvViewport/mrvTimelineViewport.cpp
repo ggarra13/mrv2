@@ -89,7 +89,12 @@ namespace
 
 namespace
 {
+#ifdef __APPLE___
+    // Apple macOS now creates animations which can make the viewport fail.
+    const double kFullScreenTimeout = 1.0;
+#else
     const double kFullScreenTimeout = 0.01;
+#endif
 
     inline uint32_t byteSwap32(uint32_t x)
     {
@@ -2722,7 +2727,7 @@ namespace mrv
                 }
                 if (!p.presentation)
                     _setFullScreen(false);
-#ifdef __APPLE__
+#if 0 //def __APPLE__
                 restore_ui_state(p.ui);
 #else
                 Fl::add_timeout(
