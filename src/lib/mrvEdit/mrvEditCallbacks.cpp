@@ -3217,6 +3217,8 @@ namespace mrv
         if (moves[0].type == tl::timeline::MoveType::Transition)
             player->setTimeline(timeline);
 
+        toOtioFile(player->getTimeline(), ui);   // writes/updates EDL0x****.otio
+
         // Refresh edit mode in case there are no transition tracks.
         set_edit_mode_cb(editMode, ui);
     }
