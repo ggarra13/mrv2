@@ -74,6 +74,17 @@ namespace tl
         namespace
         {
 
+            AVBufferRef* getFrameBuffer(size_t size)
+            {
+                static std::mutex mutex;
+                static std::map<size_t, AVBufferPool*> pools;
+                std::lock_guard<std::mutex> lock(mutex);
+                auto& pool = pools[size];
+                if (!pool)
+                    pool = av_buffer_pool_init(size, nullptr);
+                return pool ? av_buffer_pool_get(pool) : nullptr;
+            }
+
             void setPrimariesFromAVColorPrimaries(int ffmpegPrimaries,
                                                   image::HDRData& hdrData)
             {
@@ -1771,25 +1782,29 @@ namespace tl
                     io::addOtioTags(tags, _fileName, time);
 
                     // Clone to safely hold this frame's buffer data.
-                    AVFrame* cloned = nullptr;
-                    if (hardware)
-                    {
-                        cloned = av_frame_clone(frame);
-                    }
-                    else if ((cloned = av_frame_alloc()))
-                    {
-                        cloned->format = frame->format;
-                        cloned->width = frame->width;
-                        cloned->height = frame->height;
-                        if (av_frame_get_buffer(cloned, 0) < 0 ||
-                            av_frame_copy(cloned, frame) < 0 ||
-                            av_frame_copy_props(cloned, frame) < 0)
-                        {
-                            av_frame_free(&cloned);
-                        }
-                    }
+                    AVFrame* cloned = av_frame_alloc();
                     if (!cloned)
                         return AVERROR(ENOMEM);
+                    cloned->format = frame->format;
+                    cloned->width = frame->width;
+                    cloned->height = frame->height;
+                    const auto format = static_cast<AVPixelFormat>(frame->format);
+                    const int size = av_image_get_buffer_size(
+                        format, frame->width, frame->height, 64);
+                    if (size < 0 ||
+                        !(cloned->buf[0] = getFrameBuffer(size + AV_INPUT_BUFFER_PADDING_SIZE)) ||
+                        av_image_fill_arrays(
+                            cloned->data,
+                            cloned->linesize,
+                            cloned->buf[0]->data,
+                            format, frame->width,
+                            frame->height, 64) < 0 ||
+                        av_frame_copy(cloned, frame) < 0 ||
+                        av_frame_copy_props(cloned, frame) < 0)
+                    {
+                        av_frame_free(&cloned);
+                        return AVERROR(ENOMEM);
+                    }
 
                     // Initialize a safe AVFrame shared_ptr to hold to the
                     // AVFrame data.
