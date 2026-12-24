@@ -716,40 +716,9 @@ namespace mrv
             return _p->timelineWidget->getViewPos();
         }
 
-        void TimelineWidget::setViewPos(const math::Vector2i& value) const
+        void TimelineWidget::setViewPos(const math::Vector2i& value)
         {
             return _p->timelineWidget->setViewPos(value);
-        }
-
-        bool TimelineWidget::hasFrameView() const
-        {
-            return _p->timelineWidget->hasFrameView();
-        }
-
-        void TimelineWidget::setFrameView(bool value)
-        {
-            _p->timelineWidget->setFrameView(value);
-        }
-
-        void TimelineWidget::frameView()
-        {
-            TLRENDER_P();
-            unsigned key = _changeKey(kFitScreen.hotkey());
-            if (p.player)
-            {
-                auto innerPlayer = p.player->player();
-                p.timeRange = innerPlayer->getTimeRange();
-            }
-            p.timelineWindow->key(fromFLTKKey(key), true, 0);
-#ifndef __EMSCRIPTEN__
-            bool send = App::ui->uiPrefs->SendTimeline->value();
-            if (send)
-            {
-                Message message;
-                message["command"] = "Timeline Fit";
-                tcp->pushMessage(message);
-            }
-#endif
         }
 
         void TimelineWidget::resize(int X, int Y, int W, int H)
@@ -1570,6 +1539,27 @@ namespace mrv
             }
         } // namespace
 
+
+        void TimelineWidget::frameView()
+        {
+            TLRENDER_P();
+            unsigned key = _changeKey(kFitScreen.hotkey());
+            if (p.player)
+            {
+                auto innerPlayer = p.player->player();
+                p.timeRange = innerPlayer->getTimeRange();
+            }
+            p.timelineWindow->key(fromFLTKKey(key), true, 0);
+#ifndef __EMSCRIPTEN__
+            bool send = App::ui->uiPrefs->SendTimeline->value();
+            if (send)
+            {
+                Message message;
+                message["command"] = "Timeline Fit";
+                tcp->pushMessage(message);
+            }
+#endif
+        }
 
         int TimelineWidget::keyPressEvent(unsigned key, const int modifiers)
         {

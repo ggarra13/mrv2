@@ -114,9 +114,6 @@ namespace mrv
             //! Set the Display options.
             void setDisplayOptions(const timelineui::DisplayOptions&);
 
-            //! Frame the view.
-            void frameView();
-
             //! @{ Standard FLTK functions
             void resize(int X, int Y, int W, int H) FL_OVERRIDE;
             void draw() FL_OVERRIDE;
