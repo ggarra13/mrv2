@@ -427,10 +427,10 @@ namespace mrv
             _("Images (*.{") + getImageReadPattern(context) + "})\t";
         const std::string kSESSIONS_PATTERN =
             _("Sessions (*.") + kSessionPattern + "})\t";
-        const std::string kAllFilesPattern = ".*}";
+        const std::string kAllFilesPattern = ".*";
 #ifdef _WIN32
         const std::string kALL_PATTERN =
-            _("All (*.{") + kAllFilesPattern "})\t" +
+            _("All (*.{") + kAllFilesPattern + "})\t" +
             kIMAGE_PATTERN + kAUDIO_PATTERN + _("Movies (*.{") +
             getMovieReadPattern(context) + "})\t" + kREEL_PATTERN +
             kSESSIONS_PATTERN;
