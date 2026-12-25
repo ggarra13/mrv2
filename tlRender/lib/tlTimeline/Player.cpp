@@ -384,19 +384,47 @@ namespace tl
         Player::~Player()
         {
             TLRENDER_P();
+            auto t = std::chrono::steady_clock::now();
+            auto mark = [&t](const char* s)
+                {
+                    const auto now = std::chrono::steady_clock::now();
+                    std::cerr << s << ": "
+                              << std::chrono::duration<double>(now - t).count()
+                              << " s\n";
+                    t = now;
+                };
+
             p.thread.running = false;
             if (p.thread.thread.joinable())
             {
                 p.thread.thread.join();
             }
+            mark("thread join");
 #if defined(TLRENDER_AUDIO)
-            // Uninitializing the device stops it and waits for the data
-            // callback to finish. Do this before releasing the context.
             p.thread.audioStarted = false;
             p.thread.maDevice.reset();
             p.thread.maContext.reset();
+            mark("audio shutdown");
 #endif // TLRENDER_AUDIO
+            p.thread.videoCache.clear();
+            mark("video cache free");
         }
+//         Player::~Player()
+//         {
+//             TLRENDER_P();
+//             p.thread.running = false;
+//             if (p.thread.thread.joinable())
+//             {
+//                 p.thread.thread.join();
+//             }
+// #if defined(TLRENDER_AUDIO)
+//             // Uninitializing the device stops it and waits for the data
+//             // callback to finish. Do this before releasing the context.
+//             p.thread.audioStarted = false;
+//             p.thread.maDevice.reset();
+//             p.thread.maContext.reset();
+// #endif // TLRENDER_AUDIO
+//         }
 
         std::shared_ptr<Player> Player::create(
             const std::shared_ptr<Timeline>& timeline,

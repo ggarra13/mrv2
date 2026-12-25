@@ -14,6 +14,8 @@
 #include <atomic>
 #include <cstring>
 #include <iostream>
+#include <mutex>
+#include <unordered_map>
 
 namespace tl
 {
@@ -445,6 +447,56 @@ namespace tl
             return objectCount;
         }
 
+        namespace
+        {
+            constexpr size_t poolMinSize = 1024 * 1024;
+            constexpr uint64_t poolMaxBytes = 4ULL << 30; // match your cache size
+
+            struct Pool
+            {
+                std::mutex mutex;
+                std::unordered_multimap<size_t, uint8_t*> buffers;
+                uint64_t bytes = 0;
+            };
+
+            Pool& pool()
+            {
+                static Pool* p = new Pool; // never destroyed, on purpose
+                return *p;
+            }
+
+            uint8_t* allocate(size_t size)
+            {
+                {
+                    std::unique_lock<std::mutex> lock(pool().mutex);
+                    auto i = pool().buffers.find(size);
+                    if (i != pool().buffers.end())
+                    {
+                        uint8_t* out = i->second;
+                        pool().buffers.erase(i);
+                        pool().bytes -= size;
+                        return out;
+                    }
+                }
+                return new uint8_t[size];
+            }
+
+            void release(uint8_t* data, size_t size)
+            {
+                if (data && size >= poolMinSize)
+                {
+                    std::unique_lock<std::mutex> lock(pool().mutex);
+                    if (pool().bytes + size <= poolMaxBytes)
+                    {
+                        pool().buffers.emplace(size, data);
+                        pool().bytes += size;
+                        return;
+                    }
+                }
+                delete [] data;
+            }
+        }
+
         void Image::_init(const Info& info, const bool ownsData)
         {
             _info = info;
@@ -458,7 +510,8 @@ namespace tl
             {
                 //! Allocate a bit of extra space since FFmpeg sws_scale()
                 //! seems to be reading past the end?
-                _data = new uint8_t[_dataByteCount + 16];
+                // _data = new uint8_t[_dataByteCount + 16];
+                _data = allocate(_dataByteCount + 16);
             }
         }
 
@@ -469,7 +522,9 @@ namespace tl
         Image::~Image()
         {
             if (_owns)
-                delete [] _data;
+            {
+                release(_data, _dataByteCount + 16);
+            }
 
             totalByteCount -= _dataByteCount;
             --objectCount;
