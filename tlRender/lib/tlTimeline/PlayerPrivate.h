@@ -47,11 +47,11 @@ namespace tl
             void clearCache();
             size_t getVideoCacheMax() const;
             size_t getAudioCacheMax() const;
-            void cacheUpdate();
+            bool cacheUpdate();
             void invalidateVideoCache(const std::vector<OTIO_NS::TimeRange>&);
 
-            void finishedVideoRequests();
-            void finishedAudioRequests();
+            bool finishedVideoRequests();
+            bool finishedAudioRequests();
 
             void resetAudioTime();
 

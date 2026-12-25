@@ -382,8 +382,10 @@ namespace tl
             }
         }
 
-        void Player::Private::finishedVideoRequests()
+        bool Player::Private::finishedVideoRequests()
         {
+            bool out = false;
+
             // Check for finished video.
             auto videoRequestsIt = thread.videoRequests.begin();
             while (videoRequestsIt != thread.videoRequests.end())
@@ -416,17 +418,21 @@ namespace tl
                     }
                     videoRequestsIt =
                         thread.videoRequests.erase(videoRequestsIt);
+                    out = true;
                 }
                 else
                 {
                     ++videoRequestsIt;
                 }
             }
+            return out;
         }
 
 
-        void Player::Private::finishedAudioRequests()
+        bool Player::Private::finishedAudioRequests()
         {
+            bool out = false;
+
             // Check for finished audio.
             auto audioRequestsIt = thread.audioRequests.begin();
             while (audioRequestsIt != thread.audioRequests.end())
@@ -457,16 +463,20 @@ namespace tl
                     }
                     audioRequestsIt =
                         thread.audioRequests.erase(audioRequestsIt);
+                    out = true;
                 }
                 else
                 {
                     ++audioRequestsIt;
                 }
             }
+            return out;
         }
 
-        void Player::Private::cacheUpdate()
+        bool Player::Private::cacheUpdate()
         {
+            bool out = false;
+
             const OTIO_NS::TimeRange& timeRange = timeline->getTimeRange();
             const double rate = timeRange.duration().rate();
             const bool forward =
@@ -630,15 +640,15 @@ namespace tl
                 std::for_each(seconds.rbegin(), seconds.rend(), requestAudio);
             }
 
-            finishedVideoRequests();
-            finishedAudioRequests();
+            out |= finishedVideoRequests();
+            out |= finishedAudioRequests();
 
             // Report what is cached, twice a second.
             const auto now = std::chrono::steady_clock::now();
             const std::chrono::duration<float> diff = now - thread.cacheTimer;
             if (diff.count() <= .5F)
             {
-                return;
+                return out;
             }
             thread.cacheTimer = now;
 
@@ -677,6 +687,8 @@ namespace tl
             mutex.cacheInfo.audioPercentage = audioPercentage;
             mutex.cacheInfo.videoFrames = cachedVideo;
             mutex.cacheInfo.audioFrames = cachedAudio;
+
+            return out;
         }
 
         void
