@@ -670,16 +670,6 @@ namespace mrv
             }
         }
 
-        bool TimelineWidget::hasFrameView() const
-        {
-            return _p->timelineWidget->hasFrameView();
-        }
-
-        void TimelineWidget::setFrameView(bool value)
-        {
-            _p->timelineWidget->setFrameView(value);
-        }
-
         void TimelineWidget::setScrollKeyModifier(ui::KeyModifier value)
         {
             _p->timelineWidget->setScrollKeyModifier(value);

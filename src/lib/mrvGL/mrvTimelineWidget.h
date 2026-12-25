@@ -93,6 +93,9 @@ namespace mrv
             //! Set whether the scroll bars are visible.
             void setScrollBarsVisible(bool);
 
+            //! Whether timeline scrolls to current frame.
+            bool hasScrollToCurrentFrame() const;
+
             //! Set whether to automatically scroll to the current frame.
             void setScrollToCurrentFrame(bool);
 
