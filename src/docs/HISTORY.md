@@ -8,6 +8,10 @@ ChangeLog
 
 - Edit: Editing is now faster with less time waiting for thumbnails to update.
 
+- UI/Core: First frame is loaded quickly to show something on the screen, while other frames in the cache load later.
+
+- UI/Core: Switching from one 4K OpenEXR sequence to another is now faster.
+
 
 Fixes
 -----
