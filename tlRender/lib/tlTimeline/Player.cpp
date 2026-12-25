@@ -304,25 +304,6 @@ namespace tl
                             p.invalidateVideoCache(framesFound);
                         }
 
-                        // Serve queued requests and reads nearest the
-                        // playhead first.
-                        const bool reverse = CacheDirection::Reverse ==
-                                             p.thread.cacheDirection;
-                        const bool playing =
-                            p.thread.playback != Playback::Stop;
-                        p.timeline->setRequestPriority(
-                            p.thread.currentTime, reverse, playing);
-                        for (const auto& i : p.thread.compare)
-                        {
-                            i->setRequestPriority(
-                                timeline::getCompareTime(
-                                    p.thread.currentTime,
-                                    p.timeline->getTimeRange(),
-                                    i->getTimeRange(),
-                                    p.thread.compareTime),
-                                reverse, playing);
-                        }
-
                         // Update the cache.
                         p.cacheUpdate();
 

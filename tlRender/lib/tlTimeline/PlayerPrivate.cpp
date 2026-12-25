@@ -512,6 +512,83 @@ namespace tl
                         start, end));
             }
 
+            // Reverse is left as loopCache() returns it: movie files depend
+            // on that request order.
+            if (CacheDirection::Forward == thread.cacheDirection)
+            {
+                // Order the ranges as the frames will be needed: the current
+                // frame, then ahead of it (wrapping at the in/out points), and
+                // only then behind it, in order of time.
+                const double rate = timeRange.duration().rate();
+                const OTIO_NS::RationalTime inc(1.0, rate);
+                const double length =
+                    thread.inOutRange.duration().rescaled_to(rate).value();
+                const double current =
+                    thread.currentTime.rescaled_to(rate).value();
+                std::vector<std::pair<double, OTIO_NS::RationalTime> > times;
+                for (const auto& range : videoRanges)
+                {
+                    for (auto time = range.start_time();
+                         time <= range.end_time_inclusive();
+                         time += inc)
+                    {
+                        double d = time.rescaled_to(rate).value() - current;
+                        if (d < 0.0 && length > 0.0)
+                        {
+                            d += length;
+                        }
+                        // Past the read ahead, so it is a read behind frame.
+                        if (d < 0.0 || d > readAheadRescaled.value())
+                        {
+                            d = 1.0e12 + d;
+                        }
+                        times.push_back(std::make_pair(d, time));
+                    }
+                }
+                std::stable_sort(
+                    times.begin(), times.end(),
+                    [](const auto& a, const auto& b)
+                    { return a.first < b.first; });
+
+                // Join consecutive frames back into ranges, after the current
+                // frame, which stays first.
+                std::vector<OTIO_NS::TimeRange> ordered = { videoRanges[0] };
+                double first = 0.0;
+                double last = 0.0;
+                bool open = false;
+                const auto close = [&]
+                {
+                    ordered.push_back(
+                        OTIO_NS::TimeRange::range_from_start_end_time_inclusive(
+                            OTIO_NS::RationalTime(first, rate),
+                            OTIO_NS::RationalTime(last, rate)));
+                };
+                for (const auto& i : times)
+                {
+                    const double t = i.second.rescaled_to(rate).value();
+                    if (open && t == last)
+                    {
+                        continue;
+                    }
+                    if (open && t == last + 1.0)
+                    {
+                        last = t;
+                        continue;
+                    }
+                    if (open)
+                    {
+                        close();
+                    }
+                    first = last = t;
+                    open = true;
+                }
+                if (open)
+                {
+                    close();
+                }
+                videoRanges = ordered;
+            }
+
             // for (const auto& i : videoRanges)
             // {
             //    std::cout << "\tvideo ranges: " << i << std::endl;
@@ -616,51 +693,31 @@ namespace tl
                 }
             }
 
-            // Get uncached video.
+            // Get uncached video. videoRanges is already in request order.
             if (!thread.ioInfo.video.empty())
             {
-                // Request in the order the frames will be needed: the current
-                // frame, then ahead of it in the cache direction (wrapping at
-                // the in/out points), and only then behind it, nearest first.
-                const double rate = timeRange.duration().rate();
-                const OTIO_NS::RationalTime inc(1.0, rate);
-                const double length =
-                    thread.inOutRange.duration().rescaled_to(rate).value();
-                const double current =
-                    thread.currentTime.rescaled_to(rate).value();
-                const bool reverse =
-                    CacheDirection::Reverse == thread.cacheDirection;
-                std::vector<std::pair<double, OTIO_NS::RationalTime> > times;
-                for (const auto& range : videoRanges)
+                const OTIO_NS::RationalTime inc(
+                    1.0, timeRange.duration().rate());
+                // With nothing cached (a new timeline, or a jump elsewhere),
+                // ask only for the current frame, which is videoRanges[0], so
+                // that it is not decoded alongside others. The rest follow
+                // once it is in the cache.
+                const size_t count = thread.videoCache.empty() ?
+                                     1 :
+                                     videoRanges.size();
+                for (size_t r = 0; r < count; ++r)
                 {
-                    for (auto time = range.start_time();
-                         time <= range.end_time_inclusive();
-                         time += inc)
+                    const auto& range = videoRanges[r];
+                    if (CacheDirection::Reverse == thread.cacheDirection)
                     {
-                        double d = time.rescaled_to(rate).value() - current;
-                        if (reverse)
-                        {
-                            d = -d;
-                        }
-                        if (d < 0.0 && length > 0.0)
-                        {
-                            d += length;
-                        }
-                        // Past the read ahead, so it is a read behind frame.
-                        if (d < 0.0 || d > readAheadRescaled.value())
-                        {
-                            d = 1.0e12 + (length - d);
-                        }
-                        times.push_back(std::make_pair(d, time));
+                        reverseRequests(
+                            range.end_time_inclusive(), range.start_time(), inc);
                     }
-                }
-                std::stable_sort(
-                    times.begin(), times.end(),
-                    [](const auto& a, const auto& b)
-                    { return a.first < b.first; });
-                for (const auto& i : times)
-                {
-                    forwardRequests(i.second, i.second, inc);
+                    else
+                    {
+                        forwardRequests(
+                            range.start_time(), range.end_time_inclusive(), inc);
+                    }
                 }
             }
 
