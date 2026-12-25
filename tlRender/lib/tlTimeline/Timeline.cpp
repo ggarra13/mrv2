@@ -238,8 +238,11 @@ namespace tl
             {
                 std::unique_lock<std::mutex> lock(p.mutex.mutex);
                 p.mutex.stopped = false;
-                p.mutex.otioTimeline = p.otioTimeline;
+                p.mutex.otioTimeline = nullptr;
+                p.mutex.otioTimelineChanged = true;
             }
+            // The request thread is stopped, so this is safe to set here.
+            p.thread.otioTimeline = p.otioTimeline;
             _startThreads();
         }
 

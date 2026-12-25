@@ -18,6 +18,108 @@ namespace tl
             {
                 return (sample - in) / (out - in);
             }
+
+            using Ranges = std::vector<OTIO_NS::TimeRange>;
+
+            OTIO_NS::TimeRange inclusive(
+                const OTIO_NS::RationalTime& start,
+                const OTIO_NS::RationalTime& end)
+            {
+                return OTIO_NS::TimeRange::range_from_start_end_time_inclusive(
+                    start, end);
+            }
+
+            bool contains(const Ranges& ranges, const OTIO_NS::RationalTime& time)
+            {
+                return std::any_of(
+                    ranges.begin(), ranges.end(),
+                    [&time](const OTIO_NS::TimeRange& range)
+                    { return range.contains(time); });
+            }
+
+            //! Order ranges for forward caching: from the current time to the
+            //! end, then whatever is before the current time, in time order.
+            Ranges forwardOrder(
+                const Ranges& ranges, const OTIO_NS::RationalTime& current)
+            {
+                const OTIO_NS::RationalTime one(1.0, current.rate());
+
+                // Split the range that straddles the current time.
+                Ranges split;
+                for (const auto& range : ranges)
+                {
+                    if (range.start_time() < current &&
+                        range.end_time_inclusive() >= current)
+                    {
+                        split.push_back(
+                            inclusive(range.start_time(), current - one));
+                        split.push_back(
+                            inclusive(current, range.end_time_inclusive()));
+                    }
+                    else
+                    {
+                        split.push_back(range);
+                    }
+                }
+
+                std::stable_sort(
+                    split.begin(), split.end(),
+                    [&current](
+                        const OTIO_NS::TimeRange& a, const OTIO_NS::TimeRange& b)
+                    {
+                        const bool aBefore = a.start_time() < current;
+                        const bool bBefore = b.start_time() < current;
+                        return aBefore != bBefore ?
+                            bBefore :
+                            a.start_time() < b.start_time();
+                    });
+
+                // Join ranges that touch or overlap.
+                Ranges out;
+                for (const auto& range : split)
+                {
+                    if (!out.empty() &&
+                        range.start_time() >= out.back().start_time() &&
+                        range.start_time() <= out.back().end_time_exclusive())
+                    {
+                        out.back() = inclusive(
+                            out.back().start_time(),
+                            std::max(
+                                out.back().end_time_inclusive(),
+                                range.end_time_inclusive()));
+                    }
+                    else
+                    {
+                        out.push_back(range);
+                    }
+                }
+                return out;
+            }
+
+            //! Draw ranges into a line of characters, for logging.
+            std::string drawRanges(
+                const Ranges& ranges, const OTIO_NS::TimeRange& timeRange,
+                char c)
+            {
+                std::string out(80, '.');
+                const auto index = [&](const OTIO_NS::RationalTime& time)
+                {
+                    const double n = (time - timeRange.start_time()).value() /
+                                     timeRange.duration().value();
+                    return static_cast<size_t>(
+                        math::clamp(n, 0.0, 1.0) * (out.size() - 1));
+                };
+                for (const auto& range : ranges)
+                {
+                    for (size_t i = index(range.start_time());
+                         i <= index(range.end_time_inclusive());
+                         ++i)
+                    {
+                        out[i] = c;
+                    }
+                }
+                return out;
+            }
         } // namespace
 
         void Player::Private::updateTimeRange()
@@ -196,8 +298,7 @@ namespace tl
             }
         }
 
-        void Player::Private::invalidateVideoCache(
-            const std::vector<OTIO_NS::TimeRange>& ranges)
+        void Player::Private::invalidateVideoCache(const Ranges& ranges)
         {
             const OTIO_NS::RationalTime inc(
                 1.0, timeline->getTimeRange().duration().rate());
@@ -207,69 +308,29 @@ namespace tl
                      time < range.end_time_exclusive();
                      time += inc)
                 {
+                    // Only read again what was standing in for a missing
+                    // frame: the composed times can be off by a frame at the
+                    // edges of a range.
                     const auto i = thread.videoCache.find(time);
                     if (i == thread.videoCache.end())
                     {
                         continue;
                     }
-                    // Only re-request what was actually standing in for a
-                    // missing frame. Anything else here is already correct, and
-                    // the composed-time math above can be off by a frame at the
-                    // edges, so this is the real guard against re-reading
-                    // something that was already fine.
-                    bool wasMissing = false;
+                    bool missing = false;
                     for (const auto& frame : i->second)
                     {
                         for (const auto& layer : frame.layers)
                         {
-                            if (layer.missing)
-                            {
-                                wasMissing = true;
-                                break;
-                            }
+                            missing |= static_cast<bool>(layer.missing);
                         }
-                        if (wasMissing) break;
                     }
-                    if (!wasMissing)
+                    if (missing)
                     {
-                        continue;
-                    }
-                    thread.videoCache.erase(i);
-                    forwardRequests(time, time, inc, true);
-                }
-            }
-        }
-
-        size_t Player::Private::getVideoCacheMax() const
-        {
-            // This function returns the approximate number of video frames
-            // that can fit in the cache. Note that this doesn't take into
-            // account clips with different sizes or multiple tracks.
-            size_t byteCount = 0;
-            const io::Info& videoInfo = timeline->getIOInfo();
-            if (thread.videoLayer >= 0 &&
-                thread.videoLayer < static_cast<int>(videoInfo.video.size()))
-            {
-                byteCount += videoInfo.video[thread.videoLayer].getByteCount();
-
-                // Add byte counts from timelines that are being compared.
-                for (size_t i = 0; i < thread.compare.size(); ++i)
-                {
-                    const int compareLayer = i < thread.compareVideoLayers.size() ?
-                                             thread.compareVideoLayers[i] :
-                                             thread.videoLayer;
-                    const io::Info& compareInfo = thread.compare[i]->getIOInfo();
-                    if (compareLayer >= 0 &&
-                        compareLayer < static_cast<int>(compareInfo.video.size()))
-                    {
-                        byteCount += compareInfo.video[compareLayer].getByteCount();
+                        thread.videoCache.erase(i);
+                        forwardRequests(time, time, inc, true);
                     }
                 }
             }
-
-            return byteCount > 0 ?
-                ((thread.cacheOptions.videoGB * memory::gigabyte) / byteCount) :
-                0;
         }
 
         size_t Player::Private::getAudioCacheMax() const
@@ -286,44 +347,6 @@ namespace tl
                 0;
         }
 
-        void Player::Private::reverseRequests(
-            const OTIO_NS::RationalTime& start, const OTIO_NS::RationalTime& end,
-            const OTIO_NS::RationalTime& inc)
-        {
-            const OTIO_NS::TimeRange& timeRange = timeline->getTimeRange();
-            for (auto time = start; time >= end; time -= inc)
-            {
-                const auto i = thread.videoCache.find(time);
-                if (i == thread.videoCache.end())
-                {
-                    const auto j = thread.videoRequests.find(time);
-                    if (j == thread.videoRequests.end())
-                    {
-                        auto& request = thread.videoRequests[time];
-                        request.clear();
-                        io::Options ioOptions2 = thread.ioOptions;
-                        ioOptions2["Layer"] =
-                            string::Format("{0}").arg(thread.videoLayer);
-                        request.push_back(timeline->getVideo(time, ioOptions2));
-                        for (size_t i = 0; i < thread.compare.size(); ++i)
-                        {
-                            const OTIO_NS::RationalTime time2 =
-                                timeline::getCompareTime(
-                                    time, timeRange,
-                                    thread.compare[i]->getTimeRange(),
-                                    thread.compareTime);
-                            ioOptions2["Layer"] = string::Format("{0}").arg(
-                                i < thread.compareVideoLayers.size()
-                                    ? thread.compareVideoLayers[i]
-                                    : thread.videoLayer);
-                            request.push_back(
-                                thread.compare[i]->getVideo(time2, ioOptions2));
-                        }
-                    }
-                }
-            }
-        }
-
         void Player::Private::forwardRequests(
             const OTIO_NS::RationalTime& start, const OTIO_NS::RationalTime& end,
             const OTIO_NS::RationalTime& inc, const bool clearFrame)
@@ -331,35 +354,30 @@ namespace tl
             const OTIO_NS::TimeRange& timeRange = timeline->getTimeRange();
             for (OTIO_NS::RationalTime time = start; time <= end; time += inc)
             {
-                const auto i = thread.videoCache.find(time);
-                if (i == thread.videoCache.end())
+                if (thread.videoCache.find(time) != thread.videoCache.end() ||
+                    thread.videoRequests.find(time) != thread.videoRequests.end())
                 {
-                    const auto j = thread.videoRequests.find(time);
-                    if (j == thread.videoRequests.end())
-                    {
-                        auto& request = thread.videoRequests[time];
-                        request.clear();
-                        io::Options ioOptions2 = thread.ioOptions;
-                        ioOptions2["Layer"] =
-                            string::Format("{0}").arg(thread.videoLayer);
-                        if (clearFrame)
-                            ioOptions2["ClearFrame"] = "1";
-                        request.push_back(timeline->getVideo(time, ioOptions2));
-                        for (size_t i = 0; i < thread.compare.size(); ++i)
-                        {
-                            const OTIO_NS::RationalTime time2 =
-                                timeline::getCompareTime(
-                                    time, timeRange,
-                                    thread.compare[i]->getTimeRange(),
-                                    thread.compareTime);
-                            ioOptions2["Layer"] = string::Format("{0}").arg(
-                                i < thread.compareVideoLayers.size()
-                                    ? thread.compareVideoLayers[i]
-                                    : thread.videoLayer);
-                            request.push_back(
-                                thread.compare[i]->getVideo(time2, ioOptions2));
-                        }
-                    }
+                    continue;
+                }
+                auto& request = thread.videoRequests[time];
+                io::Options options = thread.ioOptions;
+                options["Layer"] = string::Format("{0}").arg(thread.videoLayer);
+                if (clearFrame)
+                {
+                    options["ClearFrame"] = "1";
+                }
+                request.push_back(timeline->getVideo(time, options));
+                for (size_t i = 0; i < thread.compare.size(); ++i)
+                {
+                    options["Layer"] = string::Format("{0}").arg(
+                        i < thread.compareVideoLayers.size() ?
+                        thread.compareVideoLayers[i] :
+                        thread.videoLayer);
+                    request.push_back(thread.compare[i]->getVideo(
+                        timeline::getCompareTime(
+                            time, timeRange, thread.compare[i]->getTimeRange(),
+                            thread.compareTime),
+                        options));
                 }
             }
         }
@@ -449,362 +467,216 @@ namespace tl
 
         void Player::Private::cacheUpdate()
         {
-            // Get the video ranges to be cached.
             const OTIO_NS::TimeRange& timeRange = timeline->getTimeRange();
-            const OTIO_NS::RationalTime readAheadDivided(
-                thread.cacheOptions.readAhead.value() /
-                    static_cast<double>(1 + thread.compare.size()),
-                thread.cacheOptions.readAhead.rate());
-            const OTIO_NS::RationalTime readAheadRescaled =
-                readAheadDivided.rescaled_to(timeRange.duration().rate())
-                    .floor();
-            const OTIO_NS::RationalTime readBehindDivided(
-                thread.cacheOptions.readBehind.value() /
-                    static_cast<double>(1 + thread.compare.size()),
-                thread.cacheOptions.readBehind.rate());
-            const OTIO_NS::RationalTime readBehindRescaled =
-                readBehindDivided.rescaled_to(timeRange.duration().rate())
-                    .floor();
-            OTIO_NS::TimeRange videoRange = time::invalidTimeRange;
-            switch (thread.cacheDirection)
+            const double rate = timeRange.duration().rate();
+            const bool forward =
+                CacheDirection::Forward == thread.cacheDirection;
+            const OTIO_NS::RationalTime& current = thread.currentTime;
+
+            // The read ahead and behind are shared with compared timelines.
+            const double share = 1.0 + thread.compare.size();
+            const auto perTimeline = [share, rate](
+                const OTIO_NS::RationalTime& value)
             {
-            case CacheDirection::Forward:
-                videoRange =
-                    OTIO_NS::TimeRange::range_from_start_end_time_inclusive(
-                        thread.currentTime - readBehindRescaled,
-                        thread.currentTime + readAheadRescaled);
-                break;
-            case CacheDirection::Reverse:
-                videoRange =
-                    OTIO_NS::TimeRange::range_from_start_end_time_inclusive(
-                        thread.currentTime - readAheadRescaled,
-                        thread.currentTime + readBehindRescaled);
-                break;
-            default:
-                break;
+                return OTIO_NS::RationalTime(value.value() / share, value.rate())
+                    .rescaled_to(rate);
+            };
+            const OTIO_NS::RationalTime ahead =
+                perTimeline(thread.cacheOptions.readAhead);
+            const OTIO_NS::RationalTime behind =
+                perTimeline(thread.cacheOptions.readBehind);
+            const OTIO_NS::RationalTime before =
+                (forward ? behind : ahead).floor();
+            const OTIO_NS::RationalTime after =
+                (forward ? ahead : behind).floor();
+
+            // Video ranges, in request order, with the current frame first.
+            Ranges videoRanges = timeline::loopCache(
+                inclusive(current - before, current + after),
+                thread.inOutRange, thread.cacheDirection);
+
+            // Unless playing forwards, also keep the end of a loop ready.
+            if (thread.playback != Playback::Forward &&
+                loop->get() == Loop::Loop && !videoRanges.empty() &&
+                videoRanges[0].start_time() == thread.inOutRange.start_time())
+            {
+                const auto end = thread.inOutRange.end_time_inclusive();
+                videoRanges.push_back(inclusive(
+                    std::max(
+                        end - behind.floor(), thread.inOutRange.start_time()),
+                    end));
             }
-            // std::cout << "------------- " << thread.currentTime << " "
-            //           << thread.cacheDirection << std::endl;
-            // std::cout << "in out range: " << thread.inOutRange << std::endl;
-            // std::cout << "video range: " << videoRange << std::endl;
-            auto videoRanges = timeline::loopCache(
-                videoRange, thread.inOutRange, thread.cacheDirection);
+
+            // Reverse is left as loopCache() returns it: movie files depend
+            // on that request order.
+            if (forward)
+            {
+                videoRanges = forwardOrder(videoRanges, current);
+            }
             videoRanges.insert(
                 videoRanges.begin(),
                 OTIO_NS::TimeRange(
-                    thread.currentTime,
-                    OTIO_NS::RationalTime(1.0, thread.currentTime.rate())));
-
-            //! If we are at the start either playing backwards or stopping,
-            //! we need to loop the cache read behind to the end (for looping).
-            //! We remember which range this is, so that it can be read
-            //! backwards below without mistaking other ranges that merely
-            //! happen to touch the end of the clip for it.
-            int loopEndIndex = -1;
-            if (mutex.playback != Playback::Forward &&
-                loop->get() == Loop::Loop && videoRanges.size() > 1 &&
-                videoRanges[1].start_time() == thread.inOutRange.start_time())
-            {
-                const OTIO_NS::RationalTime end =
-                    thread.inOutRange.end_time_inclusive();
-                // Never reach before the start of the in/out range (short
-                // clips, or a read behind larger than the clip).
-                const OTIO_NS::RationalTime start = std::max(
-                    end - readBehindRescaled, thread.inOutRange.start_time());
-                videoRanges.push_back(
-                    OTIO_NS::TimeRange::range_from_start_end_time_inclusive(
-                        start, end));
-                loopEndIndex = static_cast<int>(videoRanges.size()) - 1;
-            }
+                    current, OTIO_NS::RationalTime(1.0, current.rate())));
 
             // for (const auto& i : videoRanges)
             // {
             //    std::cout << "\tvideo ranges: " << i << std::endl;
             // }
 
-            // Get the audio ranges to be cached.
-            const OTIO_NS::RationalTime audioOffsetTime =
-                OTIO_NS::RationalTime(thread.audioOffset, 1.0)
-                    .rescaled_to(timeRange.duration().rate());
-            // std::cout << "audio offset: " << audioOffsetTime << std::endl;
-            const OTIO_NS::RationalTime audioOffsetAhead =
-                OTIO_NS::RationalTime(
-                    audioOffsetTime.value() < 0.0
-                        ? -audioOffsetTime
-                        : OTIO_NS::RationalTime(0.0, timeRange.duration().rate()))
-                    .round();
-            const OTIO_NS::RationalTime audioOffsetBehind =
-                OTIO_NS::RationalTime(
-                    audioOffsetTime.value() > 0.0
-                        ? audioOffsetTime
-                        : OTIO_NS::RationalTime(0.0, timeRange.duration().rate()))
-                    .round();
-            // std::cout << "audio offset ahead: " << audioOffsetAhead <<
-            // std::endl; std::cout << "audio offset behind: " <<
-            // audioOffsetBehind << std::endl;
-            OTIO_NS::TimeRange audioRange = time::invalidTimeRange;
-            switch (thread.cacheDirection)
-            {
-            case CacheDirection::Forward:
-                audioRange =
-                    OTIO_NS::TimeRange::range_from_start_end_time_inclusive(
-                        thread.currentTime - readBehindRescaled -
-                            audioOffsetBehind,
-                        thread.currentTime + readAheadRescaled +
-                            audioOffsetAhead);
-                break;
-            case CacheDirection::Reverse:
-                audioRange =
-                    OTIO_NS::TimeRange::range_from_start_end_time_inclusive(
-                        thread.currentTime - readAheadRescaled -
-                            audioOffsetAhead,
-                        thread.currentTime + readBehindRescaled +
-                            audioOffsetBehind);
-                break;
-            default:
-                break;
-            }
-            // std::cout << "audio range: " << audioRange << std::endl;
-            const OTIO_NS::TimeRange inOutAudioRange =
-                OTIO_NS::TimeRange::range_from_start_end_time_inclusive(
-                    thread.inOutRange.start_time() - audioOffsetBehind,
-                    thread.inOutRange.end_time_inclusive() + audioOffsetAhead)
-                    .clamped(timeRange);
-            // std::cout << "in out audio range: " << inOutAudioRange <<
-            // std::endl;
+            // Audio ranges, widened by the audio offset.
+            const OTIO_NS::RationalTime offset =
+                OTIO_NS::RationalTime(thread.audioOffset, 1.0).rescaled_to(rate);
+            const OTIO_NS::RationalTime zero(0.0, rate);
+            const OTIO_NS::RationalTime offsetAhead =
+                (offset.value() < 0.0 ? -offset : zero).round();
+            const OTIO_NS::RationalTime offsetBehind =
+                (offset.value() > 0.0 ? offset : zero).round();
             const auto audioRanges = timeline::loopCache(
-                audioRange, inOutAudioRange, thread.cacheDirection);
+                inclusive(
+                    current - before - (forward ? offsetBehind : offsetAhead),
+                    current + after + (forward ? offsetAhead : offsetBehind)),
+                inclusive(
+                    thread.inOutRange.start_time() - offsetBehind,
+                    thread.inOutRange.end_time_inclusive() + offsetAhead)
+                    .clamped(timeRange),
+                thread.cacheDirection);
 
-            // Remove old video from the cache.
-            auto videoCacheIt = thread.videoCache.begin();
-            while (videoCacheIt != thread.videoCache.end())
+            // Remove video that is no longer wanted.
+            for (auto i = thread.videoCache.begin();
+                 i != thread.videoCache.end();)
             {
-                const OTIO_NS::RationalTime t = videoCacheIt->first;
-                const auto j = std::find_if(
-                    videoRanges.begin(), videoRanges.end(),
-                    [t](const OTIO_NS::TimeRange& value)
-                    { return value.contains(t); });
-                if (j == videoRanges.end())
-                {
-                    videoCacheIt = thread.videoCache.erase(videoCacheIt);
-                }
-                else
-                {
-                    ++videoCacheIt;
-                }
+                i = contains(videoRanges, i->first) ?
+                    std::next(i) :
+                    thread.videoCache.erase(i);
             }
 
-            // Remove old audio from the cache.
+            // Request video. With nothing cached (a new timeline, or a jump
+            // elsewhere), ask only for the current frame, so that it is not
+            // decoded alongside others.
+            if (!thread.ioInfo.video.empty())
             {
-                std::unique_lock<std::mutex> lock(audioMutex.mutex);
-                auto audioCacheIt = audioMutex.cache.begin();
-                while (audioCacheIt != audioMutex.cache.end())
+                const OTIO_NS::RationalTime inc(1.0, rate);
+                const size_t count =
+                    thread.videoCache.empty() ? 1 : videoRanges.size();
+                for (size_t r = 0; r < count; ++r)
                 {
-                    const OTIO_NS::TimeRange cacheRange(
-                        OTIO_NS::RationalTime(
-                            timeRange.start_time().rescaled_to(1.0).value() +
-                                audioCacheIt->first,
-                            1.0),
-                        OTIO_NS::RationalTime(1.0, 1.0));
-                    const auto j = std::find_if(
-                        audioRanges.begin(), audioRanges.end(),
-                        [cacheRange](const OTIO_NS::TimeRange& value)
-                        { return cacheRange.intersects(value); });
-                    if (j == audioRanges.end())
+                    const auto& range = videoRanges[r];
+                    if (forward)
                     {
-                        audioCacheIt = audioMutex.cache.erase(audioCacheIt);
+                        forwardRequests(
+                            range.start_time(), range.end_time_inclusive(), inc);
                     }
                     else
                     {
-                        ++audioCacheIt;
+                        for (auto time = range.end_time_inclusive();
+                             time >= range.start_time();
+                             time -= inc)
+                        {
+                            forwardRequests(time, time, inc);
+                        }
                     }
                 }
             }
 
-            // Get uncached video.
-            if (!thread.ioInfo.video.empty())
+            // Remove old audio, and find the seconds still to be requested.
+            const double audioStart =
+                timeRange.start_time().rescaled_to(1.0).value();
+            std::set<int64_t> seconds;
             {
-                for (size_t rangeIndex = 0; rangeIndex < videoRanges.size();
-                     ++rangeIndex)
+                std::unique_lock<std::mutex> lock(audioMutex.mutex);
+                for (auto i = audioMutex.cache.begin();
+                     i != audioMutex.cache.end();)
                 {
-                    const auto& range = videoRanges[rangeIndex];
-                    switch (thread.cacheDirection)
-                    {
-                    case CacheDirection::Forward:
-                    {
-                        // If we are stopped, and we are looping, the range we
-                        // added at the end of the timeline is read backwards
-                        // (from the last frame), so that playing in reverse
-                        // from the start is ready. Only that range is read
-                        // this way: the read ahead can also touch the end of
-                        // the timeline, and it must be read forwards so the
-                        // frames right after the current time come first.
-                        if (static_cast<int>(rangeIndex) == loopEndIndex)
-                        {
-                            const auto start = range.end_time_inclusive();
-                            const auto end = range.start_time();
-                            const auto inc = OTIO_NS::RationalTime(
-                                1.0, range.duration().rate());
-                            reverseRequests(start, end, inc);
-                        }
-                        else
-                        {
-                            const OTIO_NS::RationalTime start =
-                                range.start_time();
-                            const OTIO_NS::RationalTime end =
-                                range.end_time_inclusive();
-                            const OTIO_NS::RationalTime inc = OTIO_NS::RationalTime(
-                                1.0, range.duration().rate());
-                            forwardRequests(start, end, inc);
-                        }
-                        break;
-                    }
-                    case CacheDirection::Reverse:
-                    {
-                        const auto start = range.end_time_inclusive();
-                        const auto end = range.start_time();
-                        const auto inc =
-                            OTIO_NS::RationalTime(1.0, range.duration().rate());
-                        reverseRequests(start, end, inc);
-                        break;
-                    }
-                    default:
-                        break;
-                    }
+                    const OTIO_NS::TimeRange second(
+                        OTIO_NS::RationalTime(audioStart + i->first, 1.0),
+                        OTIO_NS::RationalTime(1.0, 1.0));
+                    const bool wanted = std::any_of(
+                        audioRanges.begin(), audioRanges.end(),
+                        [&second](const OTIO_NS::TimeRange& range)
+                        { return second.intersects(range); });
+                    i = wanted ? std::next(i) : audioMutex.cache.erase(i);
                 }
-            }
-
-            // Get uncached audio.
-            if (thread.ioInfo.audio.isValid())
-            {
-                std::set<int64_t> seconds;
-                for (const auto& range : audioRanges)
+                if (thread.ioInfo.audio.isValid())
                 {
-                    const int64_t start =
-                        range.start_time().rescaled_to(1.0).value() -
-                        timeRange.start_time().rescaled_to(1.0).value();
-                    const int64_t end =
-                        start + range.duration().rescaled_to(1.0).value();
-                    for (int64_t time = start; time <= end; ++time)
+                    for (const auto& range : audioRanges)
                     {
-                        seconds.insert(time);
-                    }
-                }
-                std::map<int64_t, double> requests;
-                {
-                    std::unique_lock<std::mutex> lock(audioMutex.mutex);
-                    for (int64_t s : seconds)
-                    {
-                        const auto i = audioMutex.cache.find(s);
-                        if (i == audioMutex.cache.end())
+                        const int64_t start =
+                            range.start_time().rescaled_to(1.0).value() -
+                            audioStart;
+                        const int64_t end =
+                            start + range.duration().rescaled_to(1.0).value();
+                        for (int64_t s = start; s <= end; ++s)
                         {
-                            const auto j = thread.audioRequests.find(s);
-                            if (j == thread.audioRequests.end())
+                            if (!audioMutex.cache.count(s) &&
+                                !thread.audioRequests.count(s))
                             {
-                                requests[s] = timeRange.start_time()
-                                                  .rescaled_to(1.0)
-                                                  .value() +
-                                              s;
+                                seconds.insert(s);
                             }
                         }
                     }
                 }
-                switch (thread.cacheDirection)
-                {
-                case CacheDirection::Forward:
-                    for (auto i = requests.begin(); i != requests.end(); ++i)
-                    {
-                        thread.audioRequests[i->first] =
-                            timeline->getAudio(i->second, thread.ioOptions);
-                    }
-                    break;
-                case CacheDirection::Reverse:
-                    for (auto i = requests.rbegin(); i != requests.rend(); ++i)
-                    {
-                        thread.audioRequests[i->first] =
-                            timeline->getAudio(i->second, thread.ioOptions);
-                    }
-                    break;
-                default:
-                    break;
-                }
-                /*if (!requests.empty())
-                {
-                    std::cout << "audio range: " << audioRange << std::endl;
-                    std::cout << "audio request:";
-                    for (auto i : requests)
-                    {
-                        std::cout << " " << i;
-                    }
-                    std::cout << std::endl;
-                }*/
+            }
+            const auto requestAudio = [this, audioStart](int64_t s)
+            {
+                thread.audioRequests[s] =
+                    timeline->getAudio(audioStart + s, thread.ioOptions);
+            };
+            if (forward)
+            {
+                std::for_each(seconds.begin(), seconds.end(), requestAudio);
+            }
+            else
+            {
+                std::for_each(seconds.rbegin(), seconds.rend(), requestAudio);
             }
 
             finishedVideoRequests();
             finishedAudioRequests();
 
-            // Update cached frames.
+            // Report what is cached, twice a second.
             const auto now = std::chrono::steady_clock::now();
             const std::chrono::duration<float> diff = now - thread.cacheTimer;
-            if (diff.count() > .5F)
+            if (diff.count() <= .5F)
             {
-                thread.cacheTimer = now;
+                return;
+            }
+            thread.cacheTimer = now;
 
-                const size_t videoCacheMax = getVideoCacheMax();
-                const size_t audioCacheMax = getAudioCacheMax();
-
-                std::vector<OTIO_NS::RationalTime> videoCacheFrames;
-                for (const auto& i : thread.videoCache)
+            std::vector<OTIO_NS::RationalTime> videoFrames;
+            for (const auto& i : thread.videoCache)
+            {
+                videoFrames.push_back(i.first);
+            }
+            std::vector<OTIO_NS::RationalTime> audioFrames;
+            {
+                std::unique_lock<std::mutex> lock(audioMutex.mutex);
+                for (const auto& i : audioMutex.cache)
                 {
-                    videoCacheFrames.push_back(i.first);
-                }
-                const float videoCachePercentage =
-                    videoCacheFrames.size() /
-                    static_cast<float>(
-                        readAheadDivided
-                            .rescaled_to(timeRange.duration().rate())
-                            .value() +
-                        readBehindDivided
-                            .rescaled_to(timeRange.duration().rate())
-                            .value()) *
-                    100.F;
-                std::vector<int64_t> audioCacheKeys;
-                {
-                    std::unique_lock<std::mutex> lock(audioMutex.mutex);
-                    for (const auto& i : audioMutex.cache)
-                    {
-                        audioCacheKeys.push_back(i.first);
-                    }
-                }
-                std::vector<OTIO_NS::RationalTime> audioCacheFrames;
-                for (const auto& key : audioCacheKeys)
-                {
-                    audioCacheFrames.push_back(OTIO_NS::RationalTime(key, 1.0));
-                }
-                const float audioCachePercentage = audioCacheMax > 0 ?
-                                                   (audioCacheKeys.size() / static_cast<float>(audioCacheMax) * 100.F) :
-                                                   0.F;
-
-                auto cachedVideoRanges = toRanges(videoCacheFrames);
-                auto cachedAudioRanges = toRanges(audioCacheFrames);
-                for (auto& i : cachedAudioRanges)
-                {
-                    i = OTIO_NS::TimeRange(
-                        i.start_time()
-                            .rescaled_to(timeRange.duration().rate())
-                            .floor(),
-                        i.duration()
-                            .rescaled_to(timeRange.duration().rate())
-                            .ceil());
-                }
-                {
-                    std::unique_lock<std::mutex> lock(mutex.mutex);
-                    mutex.cacheInfo.videoPercentage = videoCachePercentage;
-                    mutex.cacheInfo.audioPercentage = audioCachePercentage;
-                    mutex.cacheInfo.videoFrames = cachedVideoRanges;
-                    mutex.cacheInfo.audioFrames = cachedAudioRanges;
+                    audioFrames.push_back(OTIO_NS::RationalTime(i.first, 1.0));
                 }
             }
+            const float videoPercentage =
+                videoFrames.size() /
+                static_cast<float>(ahead.value() + behind.value()) * 100.F;
+            const size_t audioMax = getAudioCacheMax();
+            const float audioPercentage = audioMax > 0 ?
+                audioFrames.size() / static_cast<float>(audioMax) * 100.F :
+                0.F;
+
+            auto cachedVideo = toRanges(videoFrames);
+            auto cachedAudio = toRanges(audioFrames);
+            for (auto& i : cachedAudio)
+            {
+                i = OTIO_NS::TimeRange(
+                    i.start_time().rescaled_to(rate).floor(),
+                    i.duration().rescaled_to(rate).ceil());
+            }
+
+            std::unique_lock<std::mutex> lock(mutex.mutex);
+            mutex.cacheInfo.videoPercentage = videoPercentage;
+            mutex.cacheInfo.audioPercentage = audioPercentage;
+            mutex.cacheInfo.videoFrames = cachedVideo;
+            mutex.cacheInfo.audioFrames = cachedAudio;
         }
 
         void
@@ -833,54 +705,16 @@ namespace tl
                 audioFrameCacheSize = audioMutex.cache.size();
             }
 
-            // Create an array of characters to draw the timeline.
-            const size_t lineLength = 80;
-            std::string currentTimeDisplay(lineLength, '.');
-            double n = (currentTime - timeRange.start_time()).value() /
-                       timeRange.duration().value();
-            size_t index = math::clamp(n, 0.0, 1.0) * (lineLength - 1);
-            if (index < currentTimeDisplay.size())
-            {
-                currentTimeDisplay[index] = 'T';
-            }
-
-            // Create an array of characters to draw the cached video frames.
-            std::string videoCacheFramesDisplay(lineLength, '.');
-            for (const auto& i : cacheInfo.videoFrames)
-            {
-                n = (i.start_time() - timeRange.start_time()).value() /
-                    timeRange.duration().value();
-                const size_t t0 = math::clamp(n, 0.0, 1.0) * (lineLength - 1);
-                n = (i.end_time_inclusive() - timeRange.start_time()).value() /
-                    timeRange.duration().value();
-                const size_t t1 = math::clamp(n, 0.0, 1.0) * (lineLength - 1);
-                for (size_t j = t0; j <= t1; ++j)
-                {
-                    if (j < videoCacheFramesDisplay.size())
-                    {
-                        videoCacheFramesDisplay[j] = 'V';
-                    }
-                }
-            }
-
-            // Create an array of characters to draw the cached audio frames.
-            std::string audioCacheFramesDisplay(lineLength, '.');
-            for (const auto& i : cacheInfo.audioFrames)
-            {
-                double n = (i.start_time() - timeRange.start_time()).value() /
-                           timeRange.duration().value();
-                const size_t t0 = math::clamp(n, 0.0, 1.0) * (lineLength - 1);
-                n = (i.end_time_inclusive() - timeRange.start_time()).value() /
-                    timeRange.duration().value();
-                const size_t t1 = math::clamp(n, 0.0, 1.0) * (lineLength - 1);
-                for (size_t j = t0; j <= t1; ++j)
-                {
-                    if (j < audioCacheFramesDisplay.size())
-                    {
-                        audioCacheFramesDisplay[j] = 'A';
-                    }
-                }
-            }
+            // Draw the timeline, and what is cached.
+            const std::string currentTimeDisplay = drawRanges(
+                { OTIO_NS::TimeRange(
+                      currentTime,
+                      OTIO_NS::RationalTime(1.0, currentTime.rate())) },
+                timeRange, 'T');
+            const std::string videoCacheFramesDisplay =
+                drawRanges(cacheInfo.videoFrames, timeRange, 'V');
+            const std::string audioCacheFramesDisplay =
+                drawRanges(cacheInfo.audioFrames, timeRange, 'A');
 
             std::vector<std::string> ioOptionStrings;
             for (const auto& i : ioOptions)

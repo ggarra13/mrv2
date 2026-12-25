@@ -1100,6 +1100,9 @@ namespace tl
             p.clearRequests();
 
             p.timeline->setTimeline(value);
+            // Deliver the timeline change now, while the player thread is
+            // held out, so it cannot discard requests made for the new one.
+            p.timeline->tick();
             p.clearCache();
 
             const io::Info newIOInfo = p.timeline->getIOInfo();

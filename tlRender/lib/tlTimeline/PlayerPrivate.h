@@ -39,9 +39,6 @@ namespace tl
         {
             OTIO_NS::RationalTime loopPlayback(const OTIO_NS::RationalTime&);
 
-            void reverseRequests(
-                const OTIO_NS::RationalTime& start,
-                const OTIO_NS::RationalTime& end, const OTIO_NS::RationalTime& inc);
             void forwardRequests(
                 const OTIO_NS::RationalTime& start,
                 const OTIO_NS::RationalTime& end, const OTIO_NS::RationalTime& inc,
