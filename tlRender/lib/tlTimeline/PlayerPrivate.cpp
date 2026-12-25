@@ -497,10 +497,6 @@ namespace tl
 
             //! If we are at the start either playing backwards or stopping,
             //! we need to loop the cache read behind to the end (for looping).
-            //! We remember which range this is, so that it can be read
-            //! backwards below without mistaking other ranges that merely
-            //! happen to touch the end of the clip for it.
-            int loopEndIndex = -1;
             if (mutex.playback != Playback::Forward &&
                 loop->get() == Loop::Loop && videoRanges.size() > 1 &&
                 videoRanges[1].start_time() == thread.inOutRange.start_time())
@@ -514,7 +510,6 @@ namespace tl
                 videoRanges.push_back(
                     OTIO_NS::TimeRange::range_from_start_end_time_inclusive(
                         start, end));
-                loopEndIndex = static_cast<int>(videoRanges.size()) - 1;
             }
 
             // for (const auto& i : videoRanges)
@@ -624,53 +619,48 @@ namespace tl
             // Get uncached video.
             if (!thread.ioInfo.video.empty())
             {
-                for (size_t rangeIndex = 0; rangeIndex < videoRanges.size();
-                     ++rangeIndex)
+                // Request in the order the frames will be needed: the current
+                // frame, then ahead of it in the cache direction (wrapping at
+                // the in/out points), and only then behind it, nearest first.
+                const double rate = timeRange.duration().rate();
+                const OTIO_NS::RationalTime inc(1.0, rate);
+                const double length =
+                    thread.inOutRange.duration().rescaled_to(rate).value();
+                const double current =
+                    thread.currentTime.rescaled_to(rate).value();
+                const bool reverse =
+                    CacheDirection::Reverse == thread.cacheDirection;
+                std::vector<std::pair<double, OTIO_NS::RationalTime> > times;
+                for (const auto& range : videoRanges)
                 {
-                    const auto& range = videoRanges[rangeIndex];
-                    switch (thread.cacheDirection)
+                    for (auto time = range.start_time();
+                         time <= range.end_time_inclusive();
+                         time += inc)
                     {
-                    case CacheDirection::Forward:
-                    {
-                        // If we are stopped, and we are looping, the range we
-                        // added at the end of the timeline is read backwards
-                        // (from the last frame), so that playing in reverse
-                        // from the start is ready. Only that range is read
-                        // this way: the read ahead can also touch the end of
-                        // the timeline, and it must be read forwards so the
-                        // frames right after the current time come first.
-                        if (static_cast<int>(rangeIndex) == loopEndIndex)
+                        double d = time.rescaled_to(rate).value() - current;
+                        if (reverse)
                         {
-                            const auto start = range.end_time_inclusive();
-                            const auto end = range.start_time();
-                            const auto inc = OTIO_NS::RationalTime(
-                                1.0, range.duration().rate());
-                            reverseRequests(start, end, inc);
+                            d = -d;
                         }
-                        else
+                        if (d < 0.0 && length > 0.0)
                         {
-                            const OTIO_NS::RationalTime start =
-                                range.start_time();
-                            const OTIO_NS::RationalTime end =
-                                range.end_time_inclusive();
-                            const OTIO_NS::RationalTime inc = OTIO_NS::RationalTime(
-                                1.0, range.duration().rate());
-                            forwardRequests(start, end, inc);
+                            d += length;
                         }
-                        break;
+                        // Past the read ahead, so it is a read behind frame.
+                        if (d < 0.0 || d > readAheadRescaled.value())
+                        {
+                            d = 1.0e12 + (length - d);
+                        }
+                        times.push_back(std::make_pair(d, time));
                     }
-                    case CacheDirection::Reverse:
-                    {
-                        const auto start = range.end_time_inclusive();
-                        const auto end = range.start_time();
-                        const auto inc =
-                            OTIO_NS::RationalTime(1.0, range.duration().rate());
-                        reverseRequests(start, end, inc);
-                        break;
-                    }
-                    default:
-                        break;
-                    }
+                }
+                std::stable_sort(
+                    times.begin(), times.end(),
+                    [](const auto& a, const auto& b)
+                    { return a.first < b.first; });
+                for (const auto& i : times)
+                {
+                    forwardRequests(i.second, i.second, inc);
                 }
             }
 
