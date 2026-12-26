@@ -408,6 +408,31 @@ namespace tl
             //! Get total number of images.
             static size_t getObjectCount();
 
+            //! \name Buffer Pool
+            //! Image data freed is kept and handed out again to an image of the
+            //! same size, which saves unmapping it and faulting in new pages.
+            //! It is only kept while the images alive and the data kept stay
+            //! within the maximum, so the kept data is room the live images
+            //! have given up rather than memory on top of theirs. Only large
+            //! images are kept. The maximum is zero, which keeps nothing,
+            //! until it is set.
+            ///@{
+
+            //! Set the maximum bytes of live images and kept data. Lowering it
+            //! frees kept data to fit.
+            static void setBufferPoolMax(size_t);
+
+            //! Get the maximum bytes of live images and kept data.
+            static size_t getBufferPoolMax();
+
+            //! Get the number of bytes kept.
+            static size_t getBufferPoolByteCount();
+
+            //! Free the kept data.
+            static void clearBufferPool();
+
+            ///@}
+
         private:
             Info _info;
             Tags _tags;

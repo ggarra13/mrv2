@@ -435,16 +435,156 @@ namespace tl
         {
             std::atomic<size_t> objectCount = 0;
             std::atomic<size_t> totalByteCount = 0;
-        }
 
-        size_t Image::getTotalByteCount()
-        {
-            return totalByteCount;
-        }
+            // Room past the end of the image data. FFmpeg's sws_scale() writes
+            // its output a SIMD register at a time and runs off the end of the
+            // last row by as much as a register; the image has to carry the
+            // slack or the write lands outside the allocation.
+            //
+            // Sixty-four because that is what FFmpeg itself pads by --
+            // AV_INPUT_BUFFER_PADDING_SIZE, raised from 8 to 16 to 32 to 64 as
+            // the registers grew. Named here rather than taken from FFmpeg:
+            // this library sits underneath it and does not otherwise know it
+            // exists.
+            //
+            // Sixteen was the value before, and a build with a checked heap
+            // caught a write thirty-two bytes past the end of it.
+            constexpr size_t dataPadding = 64;
 
-        size_t Image::getObjectCount()
-        {
-            return objectCount;
+            // Image data kept for reuse. Freeing a large buffer unmaps it, and
+            // allocating one maps fresh pages that fault in on first write;
+            // both wait on the process's memory map, which every other thread
+            // faulting is waiting on too. A buffer kept and handed out again
+            // does neither.
+            //
+            // A player seeking through 4K EXRs freed its whole cache at once,
+            // 42 MB at a time, and filled it again with new buffers: the cache
+            // thread spent most of a second freeing, and faulting in the new
+            // frames was most of the time the reader took for each.
+            //
+            // Only kept while the images that are alive and the buffers kept
+            // stay within the maximum: the kept buffers are the room the live
+            // ones have just given up, not memory on top of it. Buffers are
+            // only handed out again for the same size, so when the sizes
+            // change -- another file, another resolution -- the new images
+            // take the room and the old buffers are no longer kept.
+            struct BufferPool
+            {
+                std::mutex mutex;
+                std::map<size_t, std::vector<uint8_t*> > buffers;
+                size_t byteCount = 0;
+                size_t maxByteCount = 0;
+            };
+
+            // Only buffers this big: small images are cheap to allocate.
+            constexpr size_t bufferPoolMin = 1024 * 1024;
+
+            // Large buffers start on a page, small ones on a cache line. A
+            // buffer from the system's allocator starts sixteen bytes into a
+            // page, and a copy from a page-aligned source into it -- a GPU
+            // driver reading a frame back through its staging memory -- runs at
+            // half speed: the loads and stores land on the same offsets within
+            // a page and the processor waits on false dependencies between
+            // them (4K aliasing). Starting the buffer on a page puts the copy
+            // back in step.
+            uint8_t* allocateBuffer(size_t size)
+            {
+                const size_t alignment = size >= bufferPoolMin ? 4096 : 64;
+                const size_t rounded = (size + alignment - 1) / alignment *
+                                       alignment;
+#if defined(_WINDOWS)
+                void* out = _aligned_malloc(rounded, alignment);
+#else
+                void* out = nullptr;
+                if (0 != posix_memalign(&out, alignment, rounded))
+                {
+                    out = nullptr;
+                }
+#endif
+                if (!out)
+                {
+                    throw std::bad_alloc();
+                }
+                return static_cast<uint8_t*>(out);
+            }
+
+            void freeBuffer(uint8_t* data)
+            {
+#if defined(_WINDOWS)
+                _aligned_free(data);
+#else
+                std::free(data);
+#endif
+            }
+
+            BufferPool& getBufferPool()
+            {
+                // Never destroyed, so an image outliving the static objects
+                // still has a pool to go back to.
+                static BufferPool* pool = new BufferPool;
+                return *pool;
+            }
+
+            // Free kept buffers until the images alive and the buffers kept fit
+            // within the maximum. Called with the pool locked.
+            void trimBufferPool(BufferPool& pool)
+            {
+                auto i = pool.buffers.begin();
+                while (i != pool.buffers.end() &&
+                       totalByteCount + pool.byteCount > pool.maxByteCount)
+                {
+                    while (!i->second.empty() &&
+                           totalByteCount + pool.byteCount > pool.maxByteCount)
+                    {
+                        freeBuffer(i->second.back());
+                        i->second.pop_back();
+                        pool.byteCount -= i->first;
+                    }
+                    i = i->second.empty() ?
+                        pool.buffers.erase(i) :
+                        std::next(i);
+                }
+            }
+
+            uint8_t* acquireBuffer(size_t size)
+            {
+                if (size >= bufferPoolMin)
+                {
+                    auto& pool = getBufferPool();
+                    std::unique_lock<std::mutex> lock(pool.mutex);
+                    const auto i = pool.buffers.find(size);
+                    if (i != pool.buffers.end() && !i->second.empty())
+                    {
+                        uint8_t* out = i->second.back();
+                        i->second.pop_back();
+                        pool.byteCount -= size;
+                        return out;
+                    }
+
+                    // None this size: the kept ones are another size, and make
+                    // room for this one, which counts as alive already.
+                    trimBufferPool(pool);
+                }
+                return allocateBuffer(size);
+            }
+
+            // Called with the image no longer counted as alive.
+            void releaseBuffer(uint8_t* data, size_t size)
+            {
+                if (size >= bufferPoolMin)
+                {
+                    auto& pool = getBufferPool();
+                    std::unique_lock<std::mutex> lock(pool.mutex);
+                    if (totalByteCount + pool.byteCount + size <=
+                        pool.maxByteCount)
+                    {
+                        pool.buffers[size].push_back(data);
+                        pool.byteCount += size;
+                        return;
+                    }
+                }
+                freeBuffer(data);
+            }
         }
 
         namespace
@@ -510,8 +650,7 @@ namespace tl
             {
                 //! Allocate a bit of extra space since FFmpeg sws_scale()
                 //! seems to be reading past the end?
-                // _data = new uint8_t[_dataByteCount + 16];
-                _data = allocate(_dataByteCount + 16);
+                _data = acquireBuffer(_dataByteCount + dataPadding);
             }
         }
 
@@ -523,7 +662,7 @@ namespace tl
         {
             if (_owns)
             {
-                release(_data, _dataByteCount + 16);
+                releaseBuffer(_data, _dataByteCount + dataPadding);
             }
 
             totalByteCount -= _dataByteCount;
@@ -584,6 +723,53 @@ namespace tl
         size_t Info::getByteCount() const
         {
             return getDataByteCount(*this);
+        }
+
+        size_t Image::getObjectCount()
+        {
+            return objectCount;
+        }
+
+        size_t Image::getTotalByteCount()
+        {
+            return totalByteCount;
+        }
+
+        void Image::setBufferPoolMax(size_t value)
+        {
+            auto& pool = getBufferPool();
+            std::unique_lock<std::mutex> lock(pool.mutex);
+            pool.maxByteCount = value;
+            trimBufferPool(pool);
+        }
+
+        size_t Image::getBufferPoolMax()
+        {
+            auto& pool = getBufferPool();
+            std::unique_lock<std::mutex> lock(pool.mutex);
+            return pool.maxByteCount;
+        }
+
+        size_t Image::getBufferPoolByteCount()
+        {
+            auto& pool = getBufferPool();
+            std::unique_lock<std::mutex> lock(pool.mutex);
+            return pool.byteCount;
+        }
+
+        void Image::clearBufferPool()
+        {
+            auto& pool = getBufferPool();
+            std::unique_lock<std::mutex> lock(pool.mutex);
+            for (auto& i : pool.buffers)
+            {
+                for (auto* data : i.second)
+                {
+                    freeBuffer(data);
+                }
+            }
+            pool.buffers.clear();
+            pool.byteCount = 0;
         }
 
         void to_json(nlohmann::json& j, const Mirror& value)

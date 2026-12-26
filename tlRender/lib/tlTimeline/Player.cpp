@@ -16,6 +16,21 @@ namespace tl
 {
     namespace timeline
     {
+        namespace
+        {
+            //! The image buffer pool's maximum for a cache: the cache, plus an
+            //! eighth for the frames in flight. With the cache full, the frame
+            //! the reader is decoding is alive before the one it displaces is
+            //! freed, so a pool bounded by the cache alone kept nothing while
+            //! playing, and every 8K frame (190 MB) was mapped and faulted in
+            //! afresh: a third of the reader's time.
+            size_t getBufferPoolMax(const PlayerCacheOptions& value)
+            {
+                return static_cast<size_t>(value.videoGB * memory::gigabyte *
+                                           9.0 / 8.0);
+            }
+        }
+
         TLRENDER_ENUM_IMPL(Loop, "Loop", "Once", "Ping-Pong");
         TLRENDER_ENUM_SERIALIZE_IMPL(Loop);
 
@@ -112,6 +127,8 @@ namespace tl
             p.currentAudioFrame = observer::List<AudioFrame>::create();
             p.cacheOptions = observer::Value<PlayerCacheOptions>::create(
                 playerOptions.cache);
+            image::Image::setBufferPoolMax(
+                getBufferPoolMax(playerOptions.cache));
             p.cacheInfo = observer::Value<PlayerCacheInfo>::create();
             auto weak = std::weak_ptr<Player>(shared_from_this());
             p.timelineObserver = observer::ValueObserver<bool>::create(
@@ -384,47 +401,19 @@ namespace tl
         Player::~Player()
         {
             TLRENDER_P();
-            auto t = std::chrono::steady_clock::now();
-            auto mark = [&t](const char* s)
-                {
-                    const auto now = std::chrono::steady_clock::now();
-                    std::cerr << s << ": "
-                              << std::chrono::duration<double>(now - t).count()
-                              << " s\n";
-                    t = now;
-                };
 
             p.thread.running = false;
             if (p.thread.thread.joinable())
             {
                 p.thread.thread.join();
             }
-            mark("thread join");
 #if defined(TLRENDER_AUDIO)
             p.thread.audioStarted = false;
             p.thread.maDevice.reset();
             p.thread.maContext.reset();
-            mark("audio shutdown");
 #endif // TLRENDER_AUDIO
             p.thread.videoCache.clear();
-            mark("video cache free");
         }
-//         Player::~Player()
-//         {
-//             TLRENDER_P();
-//             p.thread.running = false;
-//             if (p.thread.thread.joinable())
-//             {
-//                 p.thread.thread.join();
-//             }
-// #if defined(TLRENDER_AUDIO)
-//             // Uninitializing the device stops it and waits for the data
-//             // callback to finish. Do this before releasing the context.
-//             p.thread.audioStarted = false;
-//             p.thread.maDevice.reset();
-//             p.thread.maContext.reset();
-// #endif // TLRENDER_AUDIO
-//         }
 
         std::shared_ptr<Player> Player::create(
             const std::shared_ptr<Timeline>& timeline,
@@ -1086,6 +1075,7 @@ namespace tl
             TLRENDER_P();
             if (p.cacheOptions->setIfChanged(value))
             {
+                image::Image::setBufferPoolMax(getBufferPoolMax(value));
                 std::unique_lock<std::mutex> lock(p.mutex.mutex);
                 p.mutex.cacheOptions = value;
                 if (p.timeline)
