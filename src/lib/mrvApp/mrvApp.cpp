@@ -114,6 +114,8 @@ extern "C" {
 #include <FL/fl_ask.H>
 #include <FL/Fl.H>
 
+#include <future>
+
 #ifdef __linux__
 #    undef None // macro defined in X11 config files
 #    undef Status
@@ -256,6 +258,9 @@ namespace mrv
         bool mute = false;
 
         std::shared_ptr<TimelinePlayer> player;
+
+        // Retired players (we erase them in a new thread)
+        std::vector<std::future<void>> retiredPlayers;
 
         // Progress report FLTK widget
         ProgressReport* progress = nullptr;
@@ -2416,13 +2421,34 @@ namespace mrv
         }
 
         p.activeFiles = activeFiles;
+        std::shared_ptr<timeline::Player> oldPlayer;
+        if (p.player && p.player != player)
+            oldPlayer = p.player->player();
         p.player = player;
+
 #if defined(TLRENDER_NDI)
         if (p.outputDevice)
             p.outputDevice->setPlayer(p.player ? p.player->player() : nullptr);
 #endif // TLRENDER_NDI
 
+        if (oldPlayer)
+        {
+            oldPlayer->setPlayback(timeline::Playback::Stop);
 
+            // Drop the releases that have already finished
+            p.retiredPlayers.erase(
+                std::remove_if(p.retiredPlayers.begin(), p.retiredPlayers.end(),
+                               [](std::future<void>& f) {
+                                   return f.wait_for(std::chrono::seconds(0)) ==
+                                       std::future_status::ready;
+                               }),
+                p.retiredPlayers.end());
+
+            p.retiredPlayers.push_back(
+                std::async(std::launch::async,
+                           [oldPlayer = std::move(oldPlayer)]() mutable
+                               { oldPlayer.reset(); }));
+        }
 
         _layersUpdate(p.filesModel->observeLayers()->get());
 
