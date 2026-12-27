@@ -1143,7 +1143,7 @@ v->FPS->value( g );}
               }
             }
             Fl_Group {} {
-              label Graphics open
+              label Graphics
               xywh {289 37 555 360} box EMBOSSED_BOX align 5 hide
             } {
               Fl_Group {} {
@@ -1280,7 +1280,7 @@ v->FPS->value( g );}
               }
             }
             Fl_Group {} {
-              label Rendering open
+              label Rendering
               xywh {280 37 555 360} box EMBOSSED_BOX align 5 hide
             } {
               Fl_Group {} {
@@ -1371,7 +1371,7 @@ v->FPS->value( g );}
               }
             }
             Fl_Group {} {
-              label HDR open
+              label HDR
               xywh {288 37 555 360} box EMBOSSED_BOX align 5 hide
             } {
               Fl_Group {} {
@@ -1801,11 +1801,11 @@ v->uiOCIO_Display_View->do_callback();}
               }
             }
             Fl_Group {} {
-              label Loading
-              xywh {288 37 555 360} box EMBOSSED_BOX align 5 hide
+              label Loading open
+              xywh {288 37 555 360} box EMBOSSED_BOX align 5
             } {
               Fl_Group {} {
-                label {Missing Frames} open
+                label {Missing Frames}
                 xywh {300 61 531 150} box ROUNDED_BOX
               } {
                 Fl_Box {} {
@@ -1865,7 +1865,7 @@ o->redraw();}
                 }
               }
               Fl_Group {} {
-                label Versions open
+                label Versions
                 xywh {300 237 531 82} box ROUNDED_BOX
               } {
                 Fl_Input VersionRegex {
@@ -1877,6 +1877,10 @@ o->redraw();}
                   label {Maximum Images Apart}
                   tooltip {When searching for a version, this value is the maximum version apart from each other when searching the first or last version.} xywh {496 285 60 25} box DOWN_BOX color 20 selection_color 15 minimum 10 maximum 50 value 10 textcolor 56
                 }
+              }
+              Fl_Check_Button ShowProgress {
+                label {Show Progress Indicator} selected
+                tooltip {Show the Cache Progress indicator when loading a new clip.} xywh {692 344 21 20} down_box DOWN_BOX value 1 align 4
               }
             }
             Fl_Group {} {
@@ -2129,8 +2133,8 @@ uiPrefs->VoiceOverPath->value( r.c_str() );}
               }
             }
             Fl_Group {} {
-              label WebRTC open
-              tooltip {WebRTC settings} xywh {288 37 555 360} box EMBOSSED_BOX align 5
+              label WebRTC
+              tooltip {WebRTC settings} xywh {288 37 555 360} box EMBOSSED_BOX align 5 hide
             } {
               Fl_Group {} {
                 label Connection open
@@ -2156,7 +2160,7 @@ else if (value == 2)
     v->WebRTCSignalingServer->value("");
     v->WebRTCStunServer->value("");    
     v->WebRTCTurnServer->value("");
-}} open selected
+}} open
                   tooltip {WebRTC presets} xywh {440 75 180 25} down_box BORDER_BOX align 132 textcolor 32
                   class {mrv::Choice}
                 } {
@@ -2244,7 +2248,7 @@ if (oldpath.empty()) o->value(path.c_str());}
               }
             }
             Fl_Group {} {
-              label ComfyUI open
+              label ComfyUI
               tooltip {Here are the current settings to interact with ComfyUI.  It requires installation of mrv2's comfyUI nodes.} xywh {288 37 555 360} box EMBOSSED_BOX align 5 hide
             } {
               Fl_Group {} {

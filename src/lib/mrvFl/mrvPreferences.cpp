@@ -888,6 +888,9 @@ namespace mrv
         loading.get("max_images_apart", tmp, 10);
         uiPrefs->MaxImagesApart->value(tmp);
 
+        loading.get("show_progress_indicator", tmp, 1);
+        uiPrefs->ShowProgress->value(tmp);
+
         char key[2048];
 
         std::string mappingpath = studiopath();
@@ -1769,6 +1772,9 @@ namespace mrv
         loading.set("version_regex", uiPrefs->VersionRegex->value());
         loading.set(
             "max_images_apart", (int)uiPrefs->MaxImagesApart->value());
+
+        loading.set("show_progress_indicator",
+                    (int)uiPrefs->ShowProgress->value());
 
         char key[256];
 
