@@ -1490,9 +1490,9 @@ namespace mrv
             auto video = info.video[0];
             const OTIO_NS::RationalTime duration = info.videoTime->duration();
             if (duration.to_seconds() > 180.0)
-                use_progress = true;
+                use_progress = ui->uiPrefs->ShowProgress->value();
             if (video.size.w > 2048)
-                use_progress = true;
+                use_progress = ui->uiPrefs->ShowProgress->value();
             const auto player = p.player->player();
             const auto extension = string::toUpper(player->getPath().getExtension());
             if (extension == ".NDI")
