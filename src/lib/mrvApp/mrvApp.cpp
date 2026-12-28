@@ -203,7 +203,7 @@ namespace mrv
         double speed = 0.0;
         timeline::Playback playback = timeline::Playback::Count;
         timeline::Loop loop = timeline::Loop::Count;
-        OTIO_NS::RationalTime seek = time::invalidTime;
+        std::string seek;
         OTIO_NS::TimeRange inOutRange = time::invalidTimeRange;
         timeline::TimeUnits timeUnits = timeline::TimeUnits::Count;
         std::string inPoint;
@@ -457,10 +457,9 @@ namespace mrv
                     p.options.loop, {"-loop"}, _("Playback loop mode."),
                     string::Format("{0}").arg(timeline::Loop::Loop),
                     string::join(timeline::getLoopLabels(), ", ")),
-                app::CmdLineValueOption<OTIO_NS::RationalTime>::create(
+                app::CmdLineValueOption<std::string>::create(
                     p.options.seek, {"-seek"},
-                    _("Seek to the given time, in value/fps format.  "
-                      "Example: 50/30.")),
+                    _("Seek to a time, in the current time units.")),
                 app::CmdLineValueOption<OTIO_NS::TimeRange>::create(
                     p.options.inOutRange, {"-inOutRange", "-inout"},
                     _("Set the in/out points range in start/end/fps "
@@ -477,6 +476,10 @@ namespace mrv
                     p.options.outPoint, {"-out"},
                     _("Set the out point (inclusive), in the current time "
                       "units.")),
+                app::CmdLineValueOption<double>::create(
+                    p.options.benchmark, {"-benchmark"},
+                    _("Play for this many seconds, report the playback "
+                      "rate and dropped frames, and exit.")),
                 app::CmdLineHeader::create({}, _("OCIO:")),
                 app::CmdLineValueOption<std::string>::create(
                     p.options.ocioOptions.input, {"-ocioInput", "-ics", "-oi"},
@@ -584,10 +587,6 @@ namespace mrv
                       "\"Proxy\" and \"Full\").")),
 
                 app::CmdLineHeader::create({}, _("Miscellaneous:")),
-                app::CmdLineValueOption<double>::create(
-                    p.options.benchmark, {"-benchmark"},
-                    _("Play for this many seconds, report the playback "
-                      "rate and dropped frames, and exit.")),
                 app::CmdLineFlagOption::create(
                     app::force_demo, {"-demo"},
                     _("Open the application as if no license was present.")),
@@ -1186,16 +1185,30 @@ namespace mrv
                     LOG_ERROR(err);
                 }
             }
-            if (time::isValid(p.options.seek))
+            if (!p.options.seek.empty())
             {
-                const auto& timeRange = player->inOutRange();
+                try
+                {
+                    auto time = parseTime(
+                        p.options.seek,
+                        player->timeRange().duration().rate(),
+                        p.timeUnitsModel->getTimeUnits());
 
-                if (p.options.seek < timeRange.start_time())
-                    p.options.seek = timeRange.start_time();
-                else if (p.options.seek > timeRange.end_time_exclusive())
-                    p.options.seek = timeRange.end_time_exclusive();
-
-                player->seek(p.options.seek);
+                    // Keep the time inside the in/out range, as before.
+                    const auto& range = player->inOutRange();
+                    time = std::max(time, range.start_time());
+                    time = std::min(time, range.end_time_inclusive());
+                    player->seek(time);
+                }
+                catch (const std::exception& e)
+                {
+                    /* xgettext:c-format */
+                    const std::string err =
+                        string::Format(_("Cannot seek to \"{0}\": {1}"))
+                        .arg(p.options.seek)
+                        .arg(e.what());
+                    LOG_ERROR(err);
+                }
             }
             if (p.options.loop != timeline::Loop::Count)
             {
