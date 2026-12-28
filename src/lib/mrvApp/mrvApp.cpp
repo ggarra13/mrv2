@@ -26,6 +26,7 @@ namespace py = pybind11;
 #endif
 
 #include "mrvApp/mrvApp.h"
+#include "mrvApp/mrvBenchmark.h"
 #include "mrvApp/mrvGlobals.h"
 #include "mrvApp/mrvFilesModel.h"
 #include "mrvApp/mrvMainControl.h"
@@ -153,6 +154,29 @@ namespace mrv
     namespace
     {
         const float kLicenseTimeout = 90; // 1min 30.
+
+        //! Parse a command line time, given in the current time units.
+        OTIO_NS::RationalTime parseTime(
+            const std::string& value, const double rate,
+            const tl::timeline::TimeUnits units)
+        {
+            if (units == tl::timeline::TimeUnits::Timecode)
+            {
+                opentime::ErrorStatus error;
+                const auto out = tl::timeline::textToTime(
+                    value, rate, units, &error);
+                if (error.outcome != opentime::ErrorStatus::OK)
+                    throw std::runtime_error(error.details);
+                return out;
+            }
+
+            // textToTime() silently turns bad numbers into 0, so check first.
+            size_t end = 0;
+            std::stod(value, &end);
+            if (end != value.size())
+                throw std::runtime_error("Not a number");
+            return tl::timeline::textToTime(value, rate, units).round();
+        }
     }
 
     struct Options
@@ -181,6 +205,10 @@ namespace mrv
         timeline::Loop loop = timeline::Loop::Count;
         OTIO_NS::RationalTime seek = time::invalidTime;
         OTIO_NS::TimeRange inOutRange = time::invalidTimeRange;
+        timeline::TimeUnits timeUnits = timeline::TimeUnits::Count;
+        std::string inPoint;
+        std::string outPoint;
+        double benchmark = 0.0;
 
         timeline::OCIOOptions ocioOptions;
         timeline::LUTOptions lutOptions;
@@ -437,6 +465,18 @@ namespace mrv
                     p.options.inOutRange, {"-inOutRange", "-inout"},
                     _("Set the in/out points range in start/end/fps "
                       "format, like 23/120/24.")),
+                app::CmdLineValueOption<timeline::TimeUnits>::create(
+                    p.options.timeUnits, {"-timeUnits"},
+                    _("Time units for the timeline, -in and -out."),
+                    std::string(),
+                    string::join(timeline::getTimeUnitsLabels(), ", ")),
+                app::CmdLineValueOption<std::string>::create(
+                    p.options.inPoint, {"-in"},
+                    _("Set the in point, in the current time units.")),
+                app::CmdLineValueOption<std::string>::create(
+                    p.options.outPoint, {"-out"},
+                    _("Set the out point (inclusive), in the current time "
+                      "units.")),
                 app::CmdLineHeader::create({}, _("OCIO:")),
                 app::CmdLineValueOption<std::string>::create(
                     p.options.ocioOptions.input, {"-ocioInput", "-ics", "-oi"},
@@ -544,6 +584,10 @@ namespace mrv
                       "\"Proxy\" and \"Full\").")),
 
                 app::CmdLineHeader::create({}, _("Miscellaneous:")),
+                app::CmdLineValueOption<double>::create(
+                    p.options.benchmark, {"-benchmark"},
+                    _("Play for this many seconds, report the playback "
+                      "rate and dropped frames, and exit.")),
                 app::CmdLineFlagOption::create(
                     app::force_demo, {"-demo"},
                     _("Open the application as if no license was present.")),
@@ -914,6 +958,19 @@ namespace mrv
         p.volume = p.settings->getValue<float>("Audio/Volume");
         p.mute = p.settings->getValue<bool>("Audio/Mute");
 
+        // Set after the preferences, so the command line takes precedence.
+        if (p.options.timeUnits != timeline::TimeUnits::Count)
+        {
+#ifdef __EMSCRIPTEN__
+            auto t = ui;
+#else
+            TimelineClass* t = ui->uiTimeWindow;
+#endif
+            t->uiTimecodeSwitch->value(
+                static_cast<int>(p.options.timeUnits));
+            t->uiTimecodeSwitch->do_callback();
+        }
+
         if (p.options.loop != timeline::Loop::Count)
         {
 #ifdef __EMSCRIPTEN__
@@ -1059,40 +1116,6 @@ namespace mrv
             {
                 open(p.options.fileNames, p.options.audioFileName);
             }
-
-            if (auto player = p.player.get())
-            {
-                if (!player)
-                {
-                    return;
-                }
-
-                if (p.options.speed > 0.0)
-                {
-                    player->setSpeed(p.options.speed);
-                }
-                if (time::isValid(p.options.inOutRange))
-                {
-                    player->setInOutRange(p.options.inOutRange);
-                    player->seek(p.options.inOutRange.start_time());
-                }
-                if (time::isValid(p.options.seek))
-                {
-                    const auto& timeRange = player->inOutRange();
-
-                    if (p.options.seek < timeRange.start_time())
-                        p.options.seek = timeRange.start_time();
-                    else if (p.options.seek > timeRange.end_time_exclusive())
-                        p.options.seek = timeRange.end_time_exclusive();
-
-                    player->seek(p.options.seek);
-                }
-                if (p.options.loop != timeline::Loop::Count)
-                {
-                    timeline::Loop loop = p.options.loop;
-                    player->setLoop(p.options.loop);
-                }
-            }
         }
 
         if (!p.options.compareFileName.empty())
@@ -1114,6 +1137,71 @@ namespace mrv
             auto model = filesModel();
             if (model->observeFiles()->getSize() > 0)
                 model->setA(0);
+        }
+
+        // Applied after all the files are open, as changing the active file
+        // during startup replaces the player and loses these settings.
+        if (auto player = p.player.get())
+        {
+            if (p.options.speed > 0.0)
+            {
+                player->setSpeed(p.options.speed);
+            }
+            if (time::isValid(p.options.inOutRange))
+            {
+                player->setInOutRange(p.options.inOutRange);
+                player->seek(p.options.inOutRange.start_time());
+            }
+            if (!p.options.inPoint.empty() || !p.options.outPoint.empty())
+            {
+                // Parse at the clip's rate, not the playback speed.
+                const auto& timeRange = player->timeRange();
+                const double rate = timeRange.duration().rate();
+                const auto units = p.timeUnitsModel->getTimeUnits();
+                try
+                {
+                    auto start = player->inOutRange().start_time();
+                    auto end = player->inOutRange().end_time_inclusive();
+                    if (!p.options.inPoint.empty())
+                        start = parseTime(p.options.inPoint, rate, units);
+                    if (!p.options.outPoint.empty())
+                        end = parseTime(p.options.outPoint, rate, units);
+
+                    start = std::max(start, timeRange.start_time());
+                    end = std::min(end, timeRange.end_time_inclusive());
+                    if (end < start)
+                        throw std::runtime_error("Empty in/out range");
+
+                    player->setInOutRange(
+                        OTIO_NS::TimeRange::
+                        range_from_start_end_time_inclusive(start, end));
+                    player->seek(start);
+                }
+                catch (const std::exception& e)
+                {
+                    /* xgettext:c-format */
+                    const std::string err =
+                        string::Format(_("Cannot set in/out points: {0}"))
+                        .arg(e.what());
+                    LOG_ERROR(err);
+                }
+            }
+            if (time::isValid(p.options.seek))
+            {
+                const auto& timeRange = player->inOutRange();
+
+                if (p.options.seek < timeRange.start_time())
+                    p.options.seek = timeRange.start_time();
+                else if (p.options.seek > timeRange.end_time_exclusive())
+                    p.options.seek = timeRange.end_time_exclusive();
+
+                player->seek(p.options.seek);
+            }
+            if (p.options.loop != timeline::Loop::Count)
+            {
+                timeline::Loop loop = p.options.loop;
+                player->setLoop(p.options.loop);
+            }
         }
 
 #ifdef MRV2_NETWORK
@@ -1691,6 +1779,23 @@ namespace mrv
 
         // Open the viewer window by calling Fl::flush
         Fl::flush();
+
+        if (p.options.benchmark > 0.0)
+        {
+            // Keep short clips playing for the whole run.
+            if (p.player && p.options.loop == timeline::Loop::Count)
+                p.player->setLoop(timeline::Loop::Loop);
+
+            Benchmark benchmark(_context, ui, p.options.benchmark);
+            if (!benchmark.begin(
+                    p.options.playback == timeline::Playback::Reverse
+                    ? timeline::Playback::Reverse
+                    : timeline::Playback::Forward))
+                return 1;
+            p.running = true;
+            Fl::run();
+            return benchmark.succeeded() ? 0 : 1;
+        }
 
         if (p.player)
         {
