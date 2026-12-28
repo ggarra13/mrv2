@@ -49,12 +49,8 @@ namespace tl
             std::vector<std::shared_ptr<gl::Texture> > out;
             gl::TextureOptions options;
             options.filters = imageFilters;
-#ifdef __APPLE__
-            options.pbo = false;
-#else
             options.pbo =
                 info.size.w >= pboSizeMin || info.size.h >= pboSizeMin;
-#endif
             switch (info.pixelType)
             {
             case image::PixelType::YUV_420P_U8:
@@ -800,10 +796,6 @@ namespace tl
             {
                 p.glyphTextureAtlas = gl::TextureAtlas::create(
                     1, 4096, image::PixelType::L_U8, timeline::ImageFilter::Linear);
-            }
-            if (!p.uploadBuffer)
-            {
-                p.uploadBuffer = std::make_unique<gl::UploadBuffer>();
             }
 
             glEnable(GL_BLEND);
