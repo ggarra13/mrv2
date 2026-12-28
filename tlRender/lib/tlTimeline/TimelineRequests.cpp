@@ -84,7 +84,6 @@ namespace tl
     namespace timeline
     {
 
-#if 0   // this improves with a new file::MemoryRead
         std::shared_ptr<std::vector<file::MemoryRead> > Timeline::Private::getMem(
             const OTIO_NS::MediaReference* otioRef)
         {
@@ -124,10 +123,11 @@ namespace tl
                 mediaFileNames.reserve(count);
                 for (int number = 0; number < count; ++number)
                 {
-                    mediaFileNames.push_back(std::make_pair(
-                                                 number * step,
-                                                 file::Path(url::decode(
-                                                                imageSeqReference->target_url_for_image_number(number))).get()));
+                    mediaFileNames.push_back(
+                        std::make_pair(
+                            number * step,
+                            file::Path(url::decode(
+                                           imageSeqReference->target_url_for_image_number(number))).get()));
                 }
             }
             if (!mediaFileNames.empty())
@@ -222,7 +222,6 @@ namespace tl
             memFiles[otioRef] = out;
             return out;
         }
-#endif
 
         OTIO_NS::MediaReference* Timeline::Private::mediaReference(
             const OTIO_NS::Clip* otioClip) const
