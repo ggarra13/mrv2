@@ -129,5 +129,12 @@ namespace tl
             std::string envString = name + "=";
             return fl_putenv(envString.c_str()) == 0;
         }
+
+        void setCurrentThreadName(const std::string& value)
+        {
+            const std::wstring wide(value.begin(), value.end());
+            SetThreadDescription(GetCurrentThread(), wide.c_str());
+        }
+
     } // namespace os
 } // namespace tl

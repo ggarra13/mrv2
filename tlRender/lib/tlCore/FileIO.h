@@ -67,8 +67,20 @@ namespace tl
             const uint8_t* p = nullptr;
             size_t size = 0;
 
-            bool operator==(const MemoryRead&) const;
-            bool operator!=(const MemoryRead&) const;
+            //! Where the memory came from, when it is a window into a file
+            //! on disk: the file's path and the window's offset in it. Empty
+            //! for memory with no disk address. What a reader that cannot
+            //! take memory -- a sub-process -- uses to reach the same bytes.
+            std::string path;
+            size_t offset = 0;
+
+            //! Whether the memory is a read-only mapping of the file, which
+            //! release() may unmap: reading it again faults it back in from
+            //! the file. Memory the caller holds is not, and releasing it would
+            //! lose it.
+            bool mapped = false;
+
+            bool operator == (const MemoryRead&) const = default;
         };
 
         //! Seek modes.
@@ -238,6 +250,18 @@ namespace tl
         //! and the faults are synchronous and contend with each other when
         //! several threads read from one mapping.
         void prefetch(const void*, size_t);
+
+
+        //! Tell the operating system a range of a memory mapped file is no longer
+        //! needed by this process. Only for a read-only mapping of a file (see
+        //! MemFile::mapped): other memory, a buffer on the heap, is discarded.
+        //!
+        //! The pages stay in the file cache, and reading the range again faults
+        //! them back in, but they are no longer mapped here. A mapped page that
+        //! has been read counts as in use, and memory reclaim passes over it; a
+        //! large file read through a mapping then crowds out the process's own
+        //! memory, which is swapped out in its place.
+        void release(const void*, size_t);
 
         //! Read the contents from a file.
         std::string read(const std::shared_ptr<FileIO>&);

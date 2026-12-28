@@ -74,5 +74,9 @@ namespace tl
         bool delEnv(const std::string& name);
 
         ///@}
+
+        //! Name the calling thread, for profilers and debuggers. Linux keeps
+        //! fifteen characters of it.
+        void setCurrentThreadName(const std::string&);
     } // namespace os
 } // namespace tl

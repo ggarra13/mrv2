@@ -12,18 +12,5 @@ namespace tl
             p(p),
             size(size)
         {}
-
-        inline bool MemoryRead::operator==(const MemoryRead& other) const
-        {
-            return
-                f == other.f &&
-                p == other.p &&
-                size == other.size;
-        }
-
-        inline bool MemoryRead::operator!=(const MemoryRead& other) const
-        {
-            return !(*this == other);
-        }
     } // namespace file
 } // namespace tl
