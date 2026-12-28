@@ -454,6 +454,9 @@ namespace mrv
             //! Get the full projection matrix.
             const math::Matrix4x4f projectionMatrix() const noexcept;
 
+            static void getPlaybackStats(double& fps,
+                                         uint64_t& droppedFrames) noexcept;
+
         protected:
             void _init();
 

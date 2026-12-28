@@ -4413,6 +4413,13 @@ namespace mrv
             return vm;
         }
 
+        void TimelineViewport::getPlaybackStats(
+            double& fps, uint64_t& droppedFrames) noexcept
+        {
+            fps = Private::stats.fps;
+            droppedFrames = Private::stats.droppedFrames;
+        }
+
     } // namespace BACKEND_NAMESPACE
 
 } // namespace mrv
