@@ -3039,6 +3039,8 @@ namespace mrv
 
     void restore_ui_state(ViewerUI* ui)
     {
+        ui->uiMain->border(1);
+        
         if (has_menu_bar)
         {
             if (!ui->uiMenuGroup->visible())
