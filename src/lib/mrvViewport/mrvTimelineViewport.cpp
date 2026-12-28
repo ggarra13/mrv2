@@ -2672,6 +2672,7 @@ namespace mrv
             }
             else
             {
+                top_window()->clear_border();
                 int vsync = p.ui->uiPrefs->OpenGLVsync->value();
                 if (vsync == MonitorVSync::kVSyncPresentationOnly ||
                     vsync == MonitorVSync::kVSyncAlways)
@@ -2727,13 +2728,9 @@ namespace mrv
                 }
                 if (!p.presentation)
                     _setFullScreen(false);
-#if 0 //def __APPLE__
-                restore_ui_state(p.ui);
-#else
                 Fl::add_timeout(
                     kFullScreenTimeout,
                     (Fl_Timeout_Handler)restore_ui_state, p.ui);
-#endif
                 p.presentation = false;
             }
             else

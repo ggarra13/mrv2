@@ -797,10 +797,6 @@ namespace tl
                 p.glyphTextureAtlas = gl::TextureAtlas::create(
                     1, 4096, image::PixelType::L_U8, timeline::ImageFilter::Linear);
             }
-            if (!p.uploadBuffer)
-            {
-                p.uploadBuffer = std::make_unique<gl::UploadBuffer>();
-            }
 
             glEnable(GL_BLEND);
             glBlendEquation(GL_FUNC_ADD);
