@@ -4,7 +4,6 @@
 
 set(HEADERS
     mrvApp.h
-    mrvBenchmark.h
     mrvFilesModel.h
     mrvGlobals.h
     mrvMainControl.h
@@ -13,7 +12,6 @@ set(HEADERS
 )
 set(SOURCES
     mrvApp.cpp
-    mrvBenchmark.cpp
     mrvFilesModel.cpp
     mrvGlobals.cpp
     mrvMainControl.cpp

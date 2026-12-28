@@ -26,7 +26,6 @@ namespace py = pybind11;
 #endif
 
 #include "mrvApp/mrvApp.h"
-#include "mrvApp/mrvBenchmark.h"
 #include "mrvApp/mrvGlobals.h"
 #include "mrvApp/mrvFilesModel.h"
 #include "mrvApp/mrvMainControl.h"
@@ -208,7 +207,6 @@ namespace mrv
         timeline::TimeUnits timeUnits = timeline::TimeUnits::Count;
         std::string inPoint;
         std::string outPoint;
-        double benchmark = 0.0;
 
         timeline::OCIOOptions ocioOptions;
         timeline::LUTOptions lutOptions;
@@ -476,10 +474,6 @@ namespace mrv
                     p.options.outPoint, {"-out"},
                     _("Set the out point (inclusive), in the current time "
                       "units.")),
-                app::CmdLineValueOption<double>::create(
-                    p.options.benchmark, {"-benchmark"},
-                    _("Play for this many seconds, report the playback "
-                      "rate and dropped frames, and exit.")),
                 app::CmdLineHeader::create({}, _("OCIO:")),
                 app::CmdLineValueOption<std::string>::create(
                     p.options.ocioOptions.input, {"-ocioInput", "-ics", "-oi"},
@@ -1792,23 +1786,6 @@ namespace mrv
 
         // Open the viewer window by calling Fl::flush
         Fl::flush();
-
-        if (p.options.benchmark > 0.0)
-        {
-            // Keep short clips playing for the whole run.
-            if (p.player && p.options.loop == timeline::Loop::Count)
-                p.player->setLoop(timeline::Loop::Loop);
-
-            Benchmark benchmark(_context, ui, p.options.benchmark);
-            if (!benchmark.begin(
-                    p.options.playback == timeline::Playback::Reverse
-                    ? timeline::Playback::Reverse
-                    : timeline::Playback::Forward))
-                return 1;
-            p.running = true;
-            Fl::run();
-            return benchmark.succeeded() ? 0 : 1;
-        }
 
         if (p.player)
         {

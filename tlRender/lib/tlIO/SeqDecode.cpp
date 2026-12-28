@@ -17,6 +17,32 @@ namespace tl
 {
     namespace io
     {
+        namespace
+        {
+            //! A window on a file -- a member of a bundle that is not mapped --
+            //! read into memory for a decoder, which takes memory alone. Memory
+            //! is returned as it is.
+            file::MemoryRead readWindow(const file::MemoryRead& mem)
+            {
+                if (mem.p)
+                {
+                    return mem;
+                }
+                auto io = file::FileIO::create(
+                    mem.path,
+                    file::Mode::Read,
+                    file::Read::Normal,
+                    file::Access::Random);
+                auto buffer = std::make_shared<std::vector<uint8_t> >(mem.size);
+                io->seek(mem.offset, file::SeekMode::Set);
+                io->read(buffer->data(), mem.size);
+                file::MemoryRead out(buffer, buffer->data(), mem.size);
+                out.path = mem.path;
+                out.offset = mem.offset;
+                return out;
+            }
+        }
+
         void io::SeqDecode::_init(
             const file::Path& path,
             const std::vector<file::MemoryRead>& mem,
@@ -113,7 +139,13 @@ namespace tl
             {
                 // Not a sequence, so there is one file to probe -- and it still
                 // comes from the bundle when there is one.
-                return _decode->getInfo(_path.getFileName(true), _memFile(0));
+                const file::MemoryRead* mem = _memFile(0);
+                if (mem && !mem->p)
+                {
+                    const file::MemoryRead read = readWindow(*mem);
+                    return _decode->getInfo(_path.getFileName(true), &read);
+                }
+                return _decode->getInfo(_path.getFileName(true), mem);
             }
 
             // The first frame that is actually there. Usually that is the frame
@@ -133,12 +165,18 @@ namespace tl
                         continue;
                     }
                 }
-                else if (!std::filesystem::exists(file::toFileSystem(fileName)))
+                else if (!std::filesystem::exists(
+                             file::toFileSystem(fileName)))
                 {
                     continue;
                 }
                 try
                 {
+                    if (mem && !mem->p)
+                    {
+                        const file::MemoryRead read = readWindow(*mem);
+                        return _decode->getInfo(fileName, &read);
+                    }
                     return _decode->getInfo(fileName, mem);
                 }
                 catch (const std::exception&)
@@ -170,22 +208,24 @@ namespace tl
                 i >= 0 && i < static_cast<int64_t>(_mem.size()) ?
                 &_mem[i] :
                 nullptr;
-            return out && out->p ? out : nullptr;
+            // Memory, or a window on the file to read when the frame is.
+            return out && (out->p || (out->size > 0 && !out->path.empty())) ? out : nullptr;
         }
 
         int64_t io::SeqDecode::_holdFrame(int64_t frame) const
         {
             for (int64_t i = frame - 1; i >= _startFrame; --i)
             {
-                const bool exists = !_mem.empty() ?
-                                    _memFile(i) != nullptr :
-                                    // Only reached once a frame has already failed to read, so
-                                    // this costs nothing while a sequence is complete, and while
-                                    // it is not it costs one test per frame of the gap. Asking
-                                    // the file system each time rather than caching what was
-                                    // there at open is deliberate: a render in progress gains
-                                    // frames while it is being watched.
-                                    std::filesystem::exists(file::toFileSystem(_path.getFrame(i, true)));
+                const bool exists =
+                    !_mem.empty() ?
+                    _memFile(i) != nullptr :
+                    // Only reached once a frame has already failed to read, so
+                    // this costs nothing while a sequence is complete, and while
+                    // it is not it costs one test per frame of the gap. Asking
+                    // the file system each time rather than caching what was
+                    // there at open is deliberate: a render in progress gains
+                    // frames while it is being watched.
+                    std::filesystem::exists(file::toFileSystem(_path.getFrame(i, true)));
                 if (exists)
                 {
                     return i;
@@ -206,6 +246,39 @@ namespace tl
             }
             VideoData out(time, 0, image);
             out.missing = true;
+            return out;
+        }
+
+        VideoData SeqDecode::_readCached(
+            const std::string& name,
+            const file::MemoryRead* mem,
+            const OTIO_NS::RationalTime& time,
+            const io::Options& options) const
+        {
+            // Only a single file repeats. The options are part of the key
+            // because they choose what is decoded, a layer among several for
+            // one.
+            const bool reuse = _path.getNumber().empty();
+            if (reuse)
+            {
+                std::unique_lock<std::mutex> lock(_cacheMutex);
+                if (_cacheImage && name == _cacheName && options == _cacheOptions)
+                {
+                    // The time is the frame being asked for rather than the one
+                    // the image was decoded for: the picture is the same, where
+                    // it sits in the timeline is not.
+                    return VideoData(time, _cacheLayer, _cacheImage);
+                }
+            }
+            VideoData out = _decode->readVideo(name, mem, time, options);
+            if (reuse && out.image)
+            {
+                std::unique_lock<std::mutex> lock(_cacheMutex);
+                _cacheName = name;
+                _cacheOptions = options;
+                _cacheLayer = out.layer;
+                _cacheImage = out.image;
+            }
             return out;
         }
 
@@ -256,10 +329,41 @@ namespace tl
                     return _missingVideo(time, missingFrames);
                 }
 
+                // A window on a bundle that is not mapped is read now, for this
+                // frame alone.
+                file::MemoryRead window;
+                if (!mem->p)
+                {
+                    window = readWindow(*mem);
+                    mem = &window;
+                }
+
                 // Faulting a mapped range in a page at a time costs several
                 // times what asking for the whole range costs, and the faults
                 // contend when several frames are read at once.
                 file::prefetch(mem->p, mem->size);
+
+                // And let go of it once the frame is read. The image is a copy,
+                // and a bundle of large frames played through otherwise keeps
+                // every frame it has read mapped: tens of gigabytes that memory
+                // reclaim will not take, so the player's own memory, the audio
+                // with it, was swapped out instead, and the audio stalled
+                // waiting for it to come back.
+                //
+                // Only a mapping of the file, which reading again brings back:
+                // memory handed in by the caller is its own, and releasing that
+                // throws it away.
+                struct Release
+                {
+                    const file::MemoryRead* mem;
+                    ~Release()
+                        {
+                            if (mem->mapped)
+                            {
+                                file::release(mem->p, mem->size);
+                            }
+                        }
+                } release{ mem };
 
                 VideoData out = _decode->readVideo(
                     seq ? _path.getFrame(readFrame, true) : _path.getFileName(true),
@@ -276,13 +380,13 @@ namespace tl
 
             if (!seq)
             {
-                return _decode->readVideo(
-                    _path.getFileName(true), nullptr, time, merged);
+            return _readCached(
+                _path.getFileName(true), nullptr, time, merged);
             }
 
             try
             {
-                return _decode->readVideo(
+                return _readCached(
                     _path.getFrame(frame, true), nullptr, time, merged);
             }
             catch (const std::exception&)
@@ -307,7 +411,7 @@ namespace tl
                         }
                         try
                         {
-                            VideoData out = _decode->readVideo(
+                            VideoData out = _readCached(
                                 _path.getFrame(prev, true), nullptr, time, merged);
                             // Which frame is being looked at rather than the one
                             // asked for, so it can be said rather than guessed.

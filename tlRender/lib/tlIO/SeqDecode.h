@@ -76,10 +76,29 @@ namespace tl
                 const OTIO_NS::RationalTime&,
                 MissingFrames) const;
 
+            //! Decode one file, reusing the last image when the same one is
+            //! asked for again.
+            io::VideoData _readCached(
+                const std::string& name,
+                const file::MemoryRead*,
+                const OTIO_NS::RationalTime&,
+                const io::Options&) const;
+
             file::Path _path;
             std::vector<file::MemoryRead> _mem;
             std::shared_ptr<IDecode> _decode;
             io::Options _options;
+
+            // A still is one file held over many frames, and each of them would
+            // otherwise decode it again. Only a single file is kept: a sequence
+            // asks for a different frame almost every time, so holding one of
+            // its images would cost memory to answer nothing.
+            mutable std::mutex _cacheMutex;
+            mutable std::string _cacheName;
+            mutable io::Options _cacheOptions;
+            mutable uint16_t _cacheLayer = 0;
+            mutable std::shared_ptr<image::Image> _cacheImage;
+
             int64_t _startFrame = 0;
             int64_t _endFrame = 0;
             io::Info _info;

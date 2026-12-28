@@ -14,6 +14,12 @@ ChangeLog
 
 - UI/Core: Switching from one 4K OpenEXR sequence to another is now faster.
 
+- Command-line: Added -timeUnits command-line flag.
+
+- Command-line: Added -in and -out command-line flags to work on the -timeUnits specified.
+
+- Command-line: Changed -seek command-line flag to wo rk on the -timeUnits specified.
+
 
 Fixes
 -----
