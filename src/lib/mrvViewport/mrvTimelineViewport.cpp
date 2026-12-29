@@ -95,7 +95,15 @@ namespace
 #else
     const double kFullScreenTimeout = 0.01;
 #endif
-
+    
+    void restore_focus_cb(void* data)
+    {
+        auto view = static_cast<MyViewport*>(data);
+        view->top_window()->show(); // raise it and ask for key status
+        Fl::focus(nullptr);         // don't let take_focus() be a no-op
+        view->take_focus();
+    }
+    
     inline uint32_t byteSwap32(uint32_t x)
     {
         return ((x >> 24) & 0x000000FF) |
@@ -2625,8 +2633,7 @@ namespace mrv
                     }
                 }
             }
-
-            view->take_focus();
+            
             w->fill_menu(p.ui->uiMenuBar);
         }
 
@@ -2672,7 +2679,7 @@ namespace mrv
             }
             else
             {
-                top_window()->clear_border();
+                target->top_window()->clear_border();
                 int vsync = p.ui->uiPrefs->OpenGLVsync->value();
                 if (vsync == MonitorVSync::kVSyncPresentationOnly ||
                     vsync == MonitorVSync::kVSyncAlways)
@@ -2693,6 +2700,7 @@ namespace mrv
                 }
                 _setFullScreen(active);
                 p.presentationTime = std::chrono::high_resolution_clock::now();
+                target->take_focus();
             }
             p.presentation = active;
         }

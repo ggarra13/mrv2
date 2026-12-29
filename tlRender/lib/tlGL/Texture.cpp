@@ -280,12 +280,8 @@ namespace tl
             void* mapUnpackBuffer(GLuint pbo, size_t& capacity, size_t byteCount)
             {
                 glBindBuffer(GL_PIXEL_UNPACK_BUFFER, pbo);
-                if (capacity < byteCount)
-                {
-                    glBufferData(GL_PIXEL_UNPACK_BUFFER, byteCount, nullptr,
-                                 GL_STREAM_DRAW);
-                    capacity = byteCount;
-                }
+                glBufferData(GL_PIXEL_UNPACK_BUFFER, capacity, nullptr,
+                             GL_STREAM_DRAW);
                 return glMapBufferRange(
                     GL_PIXEL_UNPACK_BUFFER, 0, byteCount,
                     GL_MAP_WRITE_BIT | GL_MAP_INVALIDATE_BUFFER_BIT);

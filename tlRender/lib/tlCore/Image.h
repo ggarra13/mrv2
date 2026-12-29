@@ -448,6 +448,12 @@ namespace tl
             bool _owns = false;
         };
 
+        //! Widen a row of a three channel image to four channels, the fourth
+        //! opaque: what a GPU keeps RGB as, done once in the copy made anyway
+        //! rather than by a driver in a pass of its own. For RGB_U8, RGB_U16,
+        //! RGB_F16 and RGB_F32; any other type is left alone.
+        void widenRGB(PixelType, const uint8_t* src, uint8_t* dst, int width);
+        
         //! \name Serialize
         ///@{
 
