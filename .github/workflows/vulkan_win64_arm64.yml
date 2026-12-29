@@ -86,6 +86,14 @@ jobs:
             
       - name: Fix linker shadowing
         run: mv /usr/bin/link.exe /usr/bin/link_msys.exe
+
+      - name: Decode FLTK SSH key
+        run: |
+            mkdir -p ~/.ssh
+            echo "${{ secrets.FLTK_DEPLOY_KEY }}" > ~/.ssh/id_ed25519
+            chmod 600 ~/.ssh/id_ed25519
+            # ssh-keyscan github.com >> ~/.ssh/known_hosts
+            'C:\Program Files\Git\usr\bin\ssh-keyscan.exe' github.com >> ~/.ssh/known_hosts
         
       - name: Verify compilers
         run: |
@@ -120,14 +128,6 @@ jobs:
       #     "--includeRecommended",
       #     "--installPath C:\VS2022Custom" `
       #     -NoNewWindow -Wait- name: Activate MSVC
-
-      - name: Decode FLTK SSH key
-        run: |
-            mkdir -p ~/.ssh
-            echo "${{ secrets.FLTK_DEPLOY_KEY }}" > ~/.ssh/id_ed25519
-            chmod 600 ~/.ssh/id_ed25519
-            # ssh-keyscan github.com >> ~/.ssh/known_hosts
-            'C:\Program Files\Git\usr\bin\ssh-keyscan.exe' github.com >> ~/.ssh/known_hosts"
             
       - name: Install ccache
         shell: pwsh
