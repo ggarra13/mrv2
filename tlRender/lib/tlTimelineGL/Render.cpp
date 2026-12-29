@@ -199,9 +199,7 @@ namespace tl
 
         void copyTextures(
             const std::shared_ptr<image::Image>& image,
-            const std::vector<std::shared_ptr<gl::Texture> >& textures,
-            size_t offset,
-            gl::UploadBuffer* upload)
+            const std::vector<std::shared_ptr<gl::Texture> >& textures)
         {
             const auto& info = image->getInfo();
             switch (info.pixelType)
@@ -488,8 +486,7 @@ namespace tl
             default:
                 if (1 == textures.size())
                 {
-                    upload ? textures[0]->copy(image, *upload) :
-                             textures[0]->copy(image);
+                    textures[0]->copy(image);
                 }
                 break;
             }

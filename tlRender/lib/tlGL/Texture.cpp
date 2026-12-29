@@ -207,33 +207,6 @@ namespace tl
                 data = {GL_NEAREST, GL_LINEAR};
             return data[static_cast<std::size_t>(value)];
         }
-
-        
-        UploadBuffer::~UploadBuffer()
-        {
-            for (auto& id : _ids)
-                if (id) glDeleteBuffers(1, &id);
-        }
-
-        void* UploadBuffer::map(size_t byteCount)
-        {
-            const int i = _index;
-            _index = (_index + 1) % count;
-            if (!_ids[i]) glGenBuffers(1, &_ids[i]);
-            glBindBuffer(GL_PIXEL_UNPACK_BUFFER, _ids[i]);
-            if (_sizes[i] < byteCount) // Grow only; never reallocate per frame.
-            {
-                glBufferData(GL_PIXEL_UNPACK_BUFFER, byteCount, nullptr,
-                             GL_STREAM_DRAW);
-                _sizes[i] = byteCount;
-            }
-            // Invalidate so we never wait on the previous upload still reading this buffer.
-            return glMapBufferRange(
-                GL_PIXEL_UNPACK_BUFFER, 0, byteCount,
-                GL_MAP_WRITE_BIT | GL_MAP_INVALIDATE_BUFFER_BIT);
-        }
-
-        void UploadBuffer::unmap() { glUnmapBuffer(GL_PIXEL_UNPACK_BUFFER); }
         
         namespace
         {
@@ -304,11 +277,15 @@ namespace tl
             //! orphan, and costs nothing where both are honored.
             //!
             //! The PBO is left bound, even on failure; the caller unbinds it.
-            void* mapUnpackBuffer(GLuint pbo, size_t capacity, size_t byteCount)
+            void* mapUnpackBuffer(GLuint pbo, size_t& capacity, size_t byteCount)
             {
                 glBindBuffer(GL_PIXEL_UNPACK_BUFFER, pbo);
-                glBufferData(
-                    GL_PIXEL_UNPACK_BUFFER, capacity, nullptr, GL_STREAM_DRAW);
+                if (capacity < byteCount)
+                {
+                    glBufferData(GL_PIXEL_UNPACK_BUFFER, byteCount, nullptr,
+                                 GL_STREAM_DRAW);
+                    capacity = byteCount;
+                }
                 return glMapBufferRange(
                     GL_PIXEL_UNPACK_BUFFER, 0, byteCount,
                     GL_MAP_WRITE_BIT | GL_MAP_INVALIDATE_BUFFER_BIT);
@@ -538,28 +515,6 @@ namespace tl
         {
             TLRENDER_P();
             uploadPixels(p.id, p.pbo, p.pboSize, 0, 0, info, data, rowStride);
-        }
-
-        void Texture::copy(const std::shared_ptr<image::Image>& data,
-                           UploadBuffer& upload)
-        {
-            TLRENDER_P();
-            const auto& info = data->getInfo();
-            if (1 == info.layout.alignment && info.layout.endian == memory::getEndian())
-            {
-                const UploadUnit uploadUnit;
-                const size_t byteCount = data->getDataByteCount();
-                if (void* dst = upload.map(byteCount))
-                {
-                    memcpy(dst, data->getData(), byteCount);
-                    upload.unmap();
-                    texSubImage(p.id, 0, 0, info, 1, 0, nullptr);
-                    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
-                    return;
-                }
-                glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
-            }
-            copy(data, 0, 0); // Fallback: the texture's own PBO or client memory.
         }
 
         void Texture::bind()
