@@ -530,7 +530,7 @@ namespace tl
 
             void freeBuffer(uint8_t* data)
             {
-#if defined(_WINDOWS)
+#if defined(_WIN32)
                 _aligned_free(data);
 #else
                 std::free(data);
