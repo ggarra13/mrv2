@@ -1027,6 +1027,34 @@ namespace tl
                             io::serialize(maximum);
                     }
 
+
+#ifdef __APPLE__
+                    if (image::PixelType::RGB_F16 ==
+                            out.image->getInfo().pixelType &&
+                        1 == out.image->getInfo().layout.alignment)
+                    {
+                        image::Info planarInfo = out.image->getInfo();
+                        planarInfo.pixelType = image::PixelType::RGB_F16_P;
+                        auto planar = image::Image::create(planarInfo);
+
+                        const size_t pixels =
+                            static_cast<size_t>(planarInfo.size.w) *
+                            planarInfo.size.h;
+                        auto src = reinterpret_cast<const uint16_t*>(
+                            out.image->getData());
+                        auto r = reinterpret_cast<uint16_t*>(planar->getData());
+                        uint16_t* g = r + pixels;
+                        uint16_t* b = g + pixels;
+                        for (size_t i = 0; i < pixels; ++i, src += 3)
+                        {
+                            r[i] = src[0];
+                            g[i] = src[1];
+                            b[i] = src[2];
+                        }
+                        out.image = planar;
+                    }
+#endif
+
                     io::addOtioTags(_info.tags, fileName, time);
                     out.image->setTags(_info.tags);
                     return out;

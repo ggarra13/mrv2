@@ -414,6 +414,7 @@ namespace tl
             case image::PixelType::YUV_420P_U16:
             case image::PixelType::YUV_422P_U16:
             case image::PixelType::YUV_444P_U16:
+            case image::PixelType::RGB_F16_P:
                 p.shaders["image"]->setUniform("textureSampler0", 0);
                 p.shaders["image"]->setUniform("textureSampler1", 1);
                 p.shaders["image"]->setUniform("textureSampler2", 2);

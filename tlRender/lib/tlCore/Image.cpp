@@ -77,7 +77,7 @@ namespace tl
 
             "ARGB_4444_Premult",
 
-            "RGB_F16P");
+            "RGB_F16_P");
         TLRENDER_ENUM_SERIALIZE_IMPL(PixelType);
 
         TLRENDER_ENUM_IMPL(YUVCoefficients, "REC709", "BT2020", "BT601");
@@ -122,7 +122,8 @@ namespace tl
         int getChannelCount(PixelType value)
         {
             const std::array<int, static_cast<size_t>(PixelType::Count)>
-                values = {0,
+                values = {
+                0,
                 1, 1, 1, 1, 1,
                 2, 2, 2, 2, 2,
                 3, 3, 3, 3, 3, 3,
@@ -133,17 +134,31 @@ namespace tl
                 3, 3, 3,
                 3, 3,
                 3, 3,
-                4};
+                3, 3,
+                4,
+                3
+            };
             return values[static_cast<size_t>(value)];
         }
 
         int getBitDepth(PixelType value)
         {
             const std::array<int, static_cast<size_t>(PixelType::Count)>
-                values = {0,  8,  16, 32, 16, 32, 8,  16, 32, 16,
-                          32, 8,  10, 16, 32, 16, 32, 8,  16, 32,
-                          16, 32, 8,  8,  8,  16, 16, 16, 16, 16, 16,
-                          16, 16, 16, 8, 16, 8, 16, 4};
+                values = {
+                0,  8,  16, 32, 16, 32,
+                8,  16, 32, 16, 32,
+                8,  10, 16, 32, 16, 32,
+                8,  16, 32, 16, 32,
+                8,  8,  8,
+                16, 16, 16,
+                16, 16, 16,
+                16, 16, 16,
+                8,  16,
+                8,  16,
+                8,  16,
+                4,
+                16
+            };
             return values[static_cast<size_t>(value)];
         }
 
@@ -425,6 +440,11 @@ namespace tl
                 out = w * h * 4 * 2;
                 break;
 
+                // Three planes, each the size of a single channel half image.
+            case PixelType::RGB_F16_P:
+                out = getAlignedByteCount(w * 2, alignment) * h * 3;
+                break;
+            
             default:
                 break;
             }

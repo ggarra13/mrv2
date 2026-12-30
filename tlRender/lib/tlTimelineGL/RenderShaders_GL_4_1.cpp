@@ -172,7 +172,9 @@ namespace tl
                 "const uint PixelType_YUV_444SP_U8      = 38;\n"
                 "const uint PixelType_YUV_444SP_U16     = 39;\n"
 
-                "const uint PixelType_ARGB_4444_Premult = 40;\n";
+                "const uint PixelType_ARGB_4444_Premult = 40;\n"
+            
+                "const uint PixelType_RGB_F16_P         = 41;\n";
 
             const std::string videoLevels =
                 "// enum tl::image::VideoLevels\n"
@@ -221,10 +223,19 @@ vec4 sampleTexture(
     sampler2D s2)
 {
     vec4 c;
-    float y = 0.0, cb = 0.0, cr = 0.0;
 
-    if (pixelType >= PixelType_YUV_420P_U8 && pixelType <= PixelType_YUV_444SP_U16)
+    if (pixelType == PixelType_RGB_F16_P)
     {
+        c.r = texture(s0, textureCoord).r;
+        c.g = texture(s1, textureCoord).r;
+        c.b = texture(s2, textureCoord).r;
+        c.a = 1.0;
+    }
+    else
+    {
+      float y = 0.0, cb = 0.0, cr = 0.0;
+      if (pixelType >= PixelType_YUV_420P_U8 && pixelType <= PixelType_YUV_444SP_U16)
+      {
         // Check semi-planar types first:
         if (pixelType >= PixelType_YUV_420SP_U8 &&
             pixelType <= PixelType_YUV_444SP_U16)
@@ -289,9 +300,9 @@ vec4 sampleTexture(
         c.g = y - (yuvCoefficients.y * cr) - (yuvCoefficients.z * cb);
         c.b = y + (yuvCoefficients.w * cb);
         c.a = 1.0;
-    }
-    else
-    {
+      }
+      else
+      {
         c = texture(s0, textureCoord);
 
         if (VideoLevels_LegalRange == videoLevels)
@@ -300,21 +311,22 @@ vec4 sampleTexture(
             c.g = (c.g - (16.0 / 255.0)) * (255.0 / (240.0 - 16.0));
             c.b = (c.b - (16.0 / 255.0)) * (255.0 / (240.0 - 16.0));
         }
+      }
+    }
 
-        if (1 == imageChannels)
-        {
-            c.g = c.b = c.r;
-            c.a = 1.0;
-        }
-        else if (2 == imageChannels)
-        {
-            c.a = c.g;
-            c.g = c.b = c.r;
-        }
-        else if (3 == imageChannels)
-        {
-            c.a = 1.0;
-        }
+    if (1 == imageChannels)
+    {
+       c.g = c.b = c.r;
+       c.a = 1.0;
+    }
+    else if (2 == imageChannels)
+    {
+        c.a = c.g;
+        c.g = c.b = c.r;
+    }
+    else if (3 == imageChannels)
+    {
+         c.a = 1.0;
     }
     return c;
 })";

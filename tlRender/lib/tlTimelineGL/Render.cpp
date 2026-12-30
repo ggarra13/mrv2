@@ -599,6 +599,17 @@ namespace tl
                     textures[1]->bind();
                 }
                 break;
+            case image::PixelType::RGB_F16_P:
+                if (3 == textures.size())
+                {
+                    glActiveTexture(static_cast<GLenum>(GL_TEXTURE0 + offset));
+                    textures[0]->bind();
+                    glActiveTexture(static_cast<GLenum>(GL_TEXTURE0 + 1 + offset));
+                    textures[1]->bind();
+                    glActiveTexture(static_cast<GLenum>(GL_TEXTURE0 + 2 + offset));
+                    textures[2]->bind();
+                }
+                break;
             default:
                 if (1 == textures.size())
                 {
