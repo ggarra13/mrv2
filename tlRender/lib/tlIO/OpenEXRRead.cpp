@@ -1027,8 +1027,7 @@ namespace tl
                             io::serialize(maximum);
                     }
 
-
-#ifdef __APPLE__
+#if defined(__APPLE__) && !defined(VULKAN_BACKEND)
                     if (image::PixelType::RGB_F16 ==
                             out.image->getInfo().pixelType &&
                         1 == out.image->getInfo().layout.alignment)
