@@ -19,6 +19,8 @@
 
 #include "FL/Fl_Check_Button.H"
 
+#include <algorithm>
+
 namespace mrv
 {
     namespace panel
@@ -104,9 +106,32 @@ namespace mrv
                 });
             cg->end();
 
+            // Monochrome / RGB / RGB Parade pulldown
+            cg = new Fl_Group(X, Y, W, 20);
+            cg->begin();
+            b = new Fl_Box(X, Y, 120, 20, _("Mode"));
+            auto mW = new Widget< Fl_Choice >(X + b->w(), Y, W - b->w(), 20);
+            mW->add(_("Monochrome"));
+            mW->add("RGB");
+            mW->add(_("RGB Parade"));
+            const int mode = std::clamp(
+                settings->getValue<int>("Waveform/Mode"), 0, 2);
+            mW->value(mode);
+            mW->tooltip(_("Traces shown in the Waveform Monitor."));
+            mW->callback(
+                [=, this](auto o)
+                {
+                    settings->setValue("Waveform/Mode", o->value());
+                    _r->waveform->setMode(
+                        static_cast<WaveformMode>(o->value()));
+                });
+            cg->end();
+
             // Create a rectangular waveform
             r.waveform = new Waveform(X, Y, g->w(), g->w());
             r.waveform->main(p.ui);
+            r.waveform->setMode(static_cast<WaveformMode>(mode));
+            r.waveform->setHDRMode(c->value() != 0);
 
             auto sV = new Widget< HorSlider >(
                 g->x(), 90, g->w(), 20, _("Max. Value"));
@@ -118,11 +143,13 @@ namespace mrv
             // Get current value
             key = "Waveform/HDRMaxValue";
 
-            std_any any = settings->getValue<std_any>(key);
-            float v = std_any_empty(any) ? 12.F : std_any_cast<float>(any);
+            float v = settings->getValue<float>(key);
+            if (v < 1.F)
+                v = 12.F;
 
             s->default_value(12.f);
             s->value(v);
+            r.waveform->setHDRMaxValue(v);
             sV->callback(
                 [=, this](auto w)
                 {
@@ -133,8 +160,9 @@ namespace mrv
 
             // Get current value
             key = "Waveform/HDRLogScale";
-            any = settings->getValue<std_any>(key);
-            bool bV = std_any_empty(any) ? true : std_any_cast<bool>(any);
+            std_any any = settings->getValue<std_any>(key);
+            bool bV = std_any_empty(any) ? true : settings->getValue<bool>(key);
+            r.waveform->setHDRLogScale(bV);
 
             auto cB = new Widget< Fl_Check_Button >(
                 g->x(), 90, g->w(), 20, _("Log Scale"));

@@ -36,6 +36,8 @@
 #endif
 
 #include <cmath>
+#include <cstring>
+#include <vector>
 
 namespace mrv
 {
@@ -119,6 +121,7 @@ namespace mrv
         image::PixelType  pixelType;
         uint8_t*          image               = nullptr;
         size_t            dataSize            = 0;
+        std::vector<uint8_t> rgb;   // diameter x diameter x 3 plot buffer
         ViewerUI*         ui                  = nullptr;
         float             chromaNorm          = 0.596f;  // updated by setMethod()
         VectorscopeMethod method              = VectorscopeMethod::ITU709;
@@ -204,17 +207,22 @@ namespace mrv
     void Vectorscope::draw()
     {
         TLRENDER_P();
-        fl_rectf(x(), y(), w(), h(), 0, 0, 0);
-
-        fl_antialias(0);
-
-        draw_grid();
+        // Accumulate the dots on a black background in memory.
+        const int d = p.diameter;
+        p.rgb.assign(static_cast<size_t>(d) * d * 3, 0);
         if (p.image)
-        {
-            fl_push_clip(x(), y(), w(), h());
             draw_pixels();
-            fl_pop_clip();
-        }
+
+        fl_push_clip(x(), y(), w(), h());
+
+        // A single blit replaces one FLTK drawing call per sample.
+        fl_draw_image(p.rgb.data(), x(), y(), d, d, 3);
+
+        // The grid is drawn afterwards, as the blit would cover it.
+        fl_antialias(0);
+        draw_grid();
+
+        fl_pop_clip();
 
         fl_antialias(1);
     }
@@ -235,6 +243,8 @@ namespace mrv
         {
             free(p.image);
             p.image = nullptr;
+            p.dataSize = 0;
+            redraw();
             return;
         }
 
@@ -271,8 +281,8 @@ namespace mrv
     {
         TLRENDER_P();
 
-        const int   cx = x() + p.diameter / 2;
-        const int   cy = y() + p.diameter / 2;
+        const int   cx = p.diameter / 2;
+        const int   cy = p.diameter / 2;
         const float R  = p.diameter / 2.0f;
 
         // ── Chroma position ───────────────────────────────────────────────
@@ -444,7 +454,7 @@ namespace mrv
         int offX = static_cast<int>( cbNorm * R * kScale);
         int offY = static_cast<int>(-crNorm * R * kScale);
 
-        // These clamps are needed to avoid FLTK going crazy when drawing.
+        // Keep far out-of-range values from overflowing the positions.
         offX = math::clamp(offX, -p.diameter, p.diameter);
         offY = math::clamp(offY, -p.diameter, p.diameter);
 
@@ -489,17 +499,23 @@ namespace mrv
         const uint8_t g8 = static_cast<uint8_t>(dg * 255.f);
         const uint8_t b8 = static_cast<uint8_t>(db * 255.f);
 
-        // ── Blit ──────────────────────────────────────────────────────────
-        const int pixelSize = p.diameter / 270;
-        if (pixelSize <= 1)
+        // ── Plot into the buffer ──────────────────────────────────────────
+        const int d    = p.diameter;
+        const int size = std::max(1, d / 270);
+        const int x0 = std::max(0, posX - size / 2);
+        const int y0 = std::max(0, posY - size / 2);
+        const int x1 = std::min(d, posX - size / 2 + size);
+        const int y1 = std::min(d, posY - size / 2 + size);
+
+        for (int py = y0; py < y1; ++py)
         {
-            fl_color(r8, g8, b8);
-            fl_point(posX, posY);
-        }
-        else
-        {
-            fl_rectf(posX - pixelSize / 2, posY - pixelSize / 2,
-                     pixelSize, pixelSize, r8, g8, b8);
+            uint8_t* out = p.rgb.data() + (static_cast<size_t>(py) * d + x0) * 3;
+            for (int px = x0; px < x1; ++px)
+            {
+                *out++ = r8;
+                *out++ = g8;
+                *out++ = b8;
+            }
         }
     }
 

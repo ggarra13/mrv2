@@ -2,6 +2,7 @@
 // mrv2
 // Copyright Contributors to the mrv2 Project. All rights reserved.
 
+#pragma once
 
 #include <FL/Fl_Box.H>
 
@@ -16,6 +17,9 @@ class ViewerUI;
 namespace mrv
 {
 
+    // Order matches the "Mode" pulldown in WaveformPanel.
+    enum class WaveformMode { Monochrome, RGB, Parade };
+
     class Waveform : public Fl_Box
     {
     public:
@@ -28,6 +32,8 @@ namespace mrv
         void update(const area::Info& info);
 
         void main(ViewerUI* m);
+
+        void setMode(WaveformMode mode);
 
         // HDR waveform support
         // maxValue: linear-light ceiling (e.g. 12.0 = 12× SDR white)

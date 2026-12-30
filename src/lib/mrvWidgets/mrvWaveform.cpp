@@ -11,6 +11,10 @@
 
 #include <FL/fl_draw.H>
 
+#include <algorithm>
+#include <cstring>
+#include <vector>
+
 
 namespace mrv
 {
@@ -54,7 +58,8 @@ namespace mrv
         uint8_t*          image               = nullptr;
         size_t            dataSize            = 0;
 
-
+        WaveformMode      mode                = WaveformMode::Monochrome;
+        std::vector<uint8_t> rgb;   // w() x h() x 3 plot buffer
 
         float            st2084PeakNits       = 1000.f;
 
@@ -95,6 +100,12 @@ namespace mrv
         free(p.image);
     }
 
+    void Waveform::setMode(WaveformMode mode)
+    {
+        _p->mode = mode;
+        redraw();
+    }
+
     // ── HDR accessors ────────────────────────────────────────────────────────
     void Waveform::setHDRMode(bool enabled)
     {
@@ -125,6 +136,7 @@ namespace mrv
         {
             free(p.image);
             p.image = nullptr;
+            p.dataSize = 0;
             redraw();
             return;
         }
@@ -165,7 +177,7 @@ namespace mrv
         auto drawHLine = [&](float normY, uint8_t r, uint8_t g, uint8_t b)
         {
             // normY is in [0,1], 0 = bottom, 1 = top.
-            const int py = wy + wh - static_cast<int>(normY * wh);
+            const int py = wy + wh - 1 - static_cast<int>(normY * (wh - 1));
             fl_color(fl_rgb_color(r, g, b));
             fl_line(wx, py, wx + ww, py);
         };
@@ -204,62 +216,105 @@ namespace mrv
     {
         TLRENDER_P();
 
-        fl_rectf(x(), y(), w(), h(), 0, 0, 0);
+        // Accumulate the dots on a black background in memory.
+        p.rgb.assign(static_cast<size_t>(w()) * h() * 3, 0);
+        if (p.image)
+            draw_pixels();
 
+        fl_push_clip(x(), y(), w(), h());
+        fl_draw_image(p.rgb.data(), x(), y(), w(), h(), 3);
+
+        // The grid is drawn afterwards, as the blit would cover it.
         fl_antialias(0);
         draw_grid();
-
-        if (p.image)
+        if (p.mode == WaveformMode::Parade)
         {
-            fl_push_clip(x(), y(), w(), h());
-            draw_pixels();
-            fl_pop_clip();
+            fl_color(fl_rgb_color(90, 90, 90));
+            for (int i = 1; i < 3; ++i)
+                fl_yxline(x() + i * (w() / 3), y(), y() + h() - 1);
         }
         fl_antialias(1);
+        fl_pop_clip();
     }
 
     void Waveform::draw_pixel(int X, const image::Color4f& rgba)
     {
         TLRENDER_P();
 
-        const uint32_t W = p.box.w();
-        const float pct = static_cast<float>(X) / W;
-
+        const int ww = w();
         const int wh = h();
+        const float pct = static_cast<float>(X) / p.box.w();
 
-        X = x() + static_cast<int>(pct * w());
-
-        // ── Waveform Y position ──────────────────────────────────────────────
-        float luma = calculate_brightness(rgba, kAsLuminance);
-
-#ifdef VULKAN_BACKEND
-        if (p.hdrMode)
+        // Convert a display-encoded value back to linear light (HDR only).
+        auto toLinear = [&](float v)
         {
-            if (p.ui->uiPixelWindow->uiPixelValue->value() !=
-                PixelValue::kOriginal)
+#ifdef VULKAN_BACKEND
+            if (p.hdrMode &&
+                p.ui->uiPixelWindow->uiPixelValue->value() !=
+                    PixelValue::kOriginal)
             {
                 Fl_Vk_Context& ctx = p.ui->uiView->getContext();
                 if (ctx.colorSpace == VK_COLOR_SPACE_HDR10_ST2084_EXT)
-                {
-                    // Display 2084 Nonlinear uses PQ transfer function.
-                    // We map the non-linear luma back to linear space.
-                    luma = color::pqToLinear(luma, 203.F);
-                }
-                else if (ctx.colorSpace == VK_COLOR_SPACE_DISPLAY_P3_NONLINEAR_EXT)
-                {
-                    // Display P3 Nonlinear uses the sRGB transfer function.
-                    // We map the non-linear luma back to linear space.
-                    luma = color::srgbToLinear(luma);
-                }
+                    return color::pqToLinear(v, 203.F);
+                if (ctx.colorSpace == VK_COLOR_SPACE_DISPLAY_P3_NONLINEAR_EXT)
+                    return color::srgbToLinear(v);
             }
-        }
 #endif
+            return v;
+        };
 
-        const float norm = luminanceToNorm(
-            luma, p.hdrMode, p.hdrMaxValue, p.hdrLogScale);
+        // Buffer row for a value: the bottom row is 0, the top row is the max.
+        auto toRow = [&](float v)
+        {
+            const float norm = luminanceToNorm(
+                v, p.hdrMode, p.hdrMaxValue, p.hdrLogScale);
+            return wh - 1 - static_cast<int>(norm * (wh - 1));
+        };
 
-        // norm == 0 → bottom of widget, norm == 1 → top
-        const int Y = y() + wh - static_cast<int>(norm * wh);
+        auto plot = [&](int px, int py, uint8_t* channel, int count,
+                        const uint8_t* values)
+        {
+            if (px < 0 || px >= ww || py < 0 || py >= wh)
+                return;
+
+            uint8_t* out = channel + (static_cast<size_t>(py) * ww + px) * 3;
+            for (int i = 0; i < count; ++i)
+            {
+                const int step = (values[i] + 15) / 16;
+                const int added = std::min<int>(values[i], out[i] + step);
+                out[i] = std::max<int>(out[i], added);
+            }
+        };
+
+        uint8_t* buffer = p.rgb.data();
+
+        if (p.mode == WaveformMode::RGB)
+        {
+            // Each dot only writes its own channel, so overlaps add up
+            // (red + green = yellow, all three = white).
+            const int px = static_cast<int>(pct * ww);
+            const float values[3] = {rgba.r, rgba.g, rgba.b};
+            const uint8_t full = 255;
+            for (int c = 0; c < 3; ++c)
+                plot(px, toRow(toLinear(values[c])), buffer + c, 1, &full);
+            return;
+        }
+
+        if (p.mode == WaveformMode::Parade)
+        {
+            const int column = ww / 3;
+            const int px = static_cast<int>(pct * column);
+            const float values[3] = {rgba.r, rgba.g, rgba.b};
+            static constexpr uint8_t colors[3][3] = {
+                {255, 60, 60}, {60, 255, 60}, {80, 140, 255}};
+            for (int c = 0; c < 3; ++c)
+                plot(c * column + px, toRow(toLinear(values[c])), buffer, 3,
+                     colors[c]);
+            return;
+        }
+
+        // ── Monochrome: a single luminance trace ─────────────────────────────
+        const float luma = toLinear(calculate_brightness(rgba, kAsLuminance));
 
         // ── Display colour ───────────────────────────────────────────────────
         float dr = rgba.r;
@@ -291,8 +346,8 @@ namespace mrv
         const uint8_t g8 = static_cast<uint8_t>(dg * 255.f);
         const uint8_t b8 = static_cast<uint8_t>(db * 255.f);
 
-        fl_color(r8, g8, b8);
-        fl_point(X, Y);
+        const uint8_t color[3] = {r8, g8, b8};
+        plot(static_cast<int>(pct * ww), toRow(luma), buffer, 3, color);
     }
 
     void Waveform::draw_pixels()

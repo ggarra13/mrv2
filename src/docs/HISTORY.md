@@ -4,6 +4,10 @@ v1.9.2
 ChangeLog
 ---------
 
+- UI: Sped up Vectorscope display.  Now it updates real time even with 4K frames.
+
+- UI: Sped up Waveform display and added different display modes.
+
 - Edit: When doing edits, the timeline viewport now remembers its position and zoom factor, if Timeline->Scroll To Current Frame is off.  If it is on, the timeline will move to show the current frame.
 
 - Edit: Improved performance of timeline edit update.
@@ -29,6 +33,8 @@ ChangeLog
 
 Fixes
 -----
+
+- UI: Waveform was not using the log scale nor the max values.
 
 - Windows: The Native File requester could hang when changing the files filter across monitors of different DPIs as its length would go out of the screen. 
 
