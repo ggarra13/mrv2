@@ -14,8 +14,8 @@ namespace tl
     {
         namespace
         {
-            //! Clamp a transition start (relative time) so it keeps at least one
-            //! frame over each neighboring clip and stays inside both.
+            //! Clamp a transition start (relative time) so it keeps at least
+            //! one frame over each neighboring clip and stays inside both.
             //! "oneFrame" must be the same for every track (the timeline
             //! frame, NOT the item's own rate: audio items run at the sample
             //! rate, where "one frame" would be one sample and the clamped

@@ -1028,10 +1028,6 @@ namespace mrv
         int TimelineWidget::mousePressEvent(int button, bool on, int modifiers)
         {
             TLRENDER_P();
-            if (p.draggingClip)
-            {
-                makePathsAbsolute(p.player, p.ui);
-            }
             p.timelineWindow->mouseButton(button, on, modifiers);
             return 1;
         }

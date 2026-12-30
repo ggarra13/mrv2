@@ -3042,13 +3042,10 @@ namespace mrv
         }
 
         // Perform the actual move in the new player (if it was an .otioz file)
-        auto innerPlayer = player->player();
         if (moves[0].type == tl::timeline::MoveType::Clip)
         {
-            auto innerTimeline = innerPlayer->getTimeline();
-            auto otioTimeline =
-                timeline::move(innerTimeline->getTimeline().value, moves);
-            player->setTimeline(otioTimeline);
+            timeline = timeline::move(timeline, moves);
+            player->setTimeline(timeline);
         }
 
         const auto tracks = timeline->tracks()->children();
