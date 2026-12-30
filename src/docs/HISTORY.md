@@ -4,7 +4,9 @@ v1.9.2
 ChangeLog
 ---------
 
-- Edit: When doing edits, the timeline viewport now remembers its position and zoom factor.
+- Edit: When doing edits, the timeline viewport now remembers its position and zoom factor, if Timeline->Scroll To Current Frame is off.  If it is on, the timeline will move to show the current frame.
+
+- Edit: Improved performance of timeline edit update.
 
 - Edit: Editing is now faster with less time waiting for thumbnails to update.
 
