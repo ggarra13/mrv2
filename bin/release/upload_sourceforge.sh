@@ -200,7 +200,7 @@ https://sourceforge.net/projects/mrv2/files/beta/vulkan
 directory are versions for you to evaluate mrv2 or vmrv2 before a donation and report bugs or performance issues.
 Currently, when run as demo these versions don't have:
 
-	   - Full Annotations and Color Areas
+	   - Color Areas Tools (Vectorscope, Histogram, etc)
 	   - Editing
 	   - NDI support
 	   - Performance as good as the release builds

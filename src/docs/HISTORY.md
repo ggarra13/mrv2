@@ -14,13 +14,13 @@ ChangeLog
 
 - UI/Core: Switching from one 4K OpenEXR sequence to another is now faster.
 
-- Command-line: Added -timeUnits command-line flag.
+- Command-line: Added -timeUnits command-line flag.  Default is Frames.
 
 - Command-line: Added -in and -out command-line flags to work on the -timeUnits specified.
 
-- Command-line: Changed -seek command-line flag to wo rk on the -timeUnits specified.
+- Command-line: Changed -seek command-line flag to work on the -timeUnits specified.
 
-- Core: Made the OpenGL backend faster on old macOS Intel CPUs.  It is now possible to play a, memory permitting, a sequence of 4K OpenEXRs at 60 FPS.
+- Core: Made the OpenGL backend faster on old macOS Intel CPUs.  It is now possible to play a, memory permitting, a sequence of 4K OpenEXRs RGB_F16 (ie. 16-bit half with no alpha) at 60 FPS.
 
 - Core: Same optimization on the Vulkan backend on old macOS Intel CPUS leads to 40 FPS under the same conditions.
 
@@ -31,6 +31,8 @@ Fixes
 - Windows: The Native File requester could hang when changing the files filter across monitors of different DPIs as its length would go out of the screen. 
 
 - macOS: Fixed viewport disappearing once the main viewport had been made fullscreen or presentation mode and the user returned to normal view.
+
+- macOS: Fixed viewport loosing keyboard focus when going to presentation mode.
 
 - Wayland/Vulkan: Fixed a rubber banding effect on the resize bar separator between the panels and the viewport when the main window was fullscreen.
 
