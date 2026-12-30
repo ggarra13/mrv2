@@ -91,7 +91,7 @@ namespace
 {
 #ifdef __APPLE__
     // Apple macOS now creates animations which can make the viewport fail.
-    const double kFullScreenTimeout = 1.0;
+    const double kFullScreenTimeout = 0.5;
 #else
     const double kFullScreenTimeout = 0.01;
 #endif
