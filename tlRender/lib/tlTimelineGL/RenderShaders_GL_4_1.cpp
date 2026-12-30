@@ -314,17 +314,17 @@ vec4 sampleTexture(
       }
     }
 
-    if (1 == imageChannels)
+    if (1 == imageChannels) // L
     {
        c.g = c.b = c.r;
        c.a = 1.0;
     }
-    else if (2 == imageChannels)
+    else if (2 == imageChannels)  // LA
     {
         c.a = c.g;
         c.g = c.b = c.r;
     }
-    else if (3 == imageChannels)
+    else if (3 == imageChannels)  // RGB
     {
          c.a = 1.0;
     }

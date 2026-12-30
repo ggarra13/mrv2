@@ -20,6 +20,10 @@ ChangeLog
 
 - Command-line: Changed -seek command-line flag to wo rk on the -timeUnits specified.
 
+- Core: Made the OpenGL backend faster on old macOS Intel CPUs.  It is now possible to play a, memory permitting, a sequence of 4K OpenEXRs at 60 FPS.
+
+- Core: Same optimization on the Vulkan backend on old macOS Intel CPUS leads to 40 FPS under the same conditions.
+
 
 Fixes
 -----

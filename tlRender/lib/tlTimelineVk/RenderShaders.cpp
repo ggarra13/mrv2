@@ -603,6 +603,7 @@ const int PixelType_YUV_444SP_U8      = 38;
 const int PixelType_YUV_444SP_U16     = 39;
 
 const int PixelType_ARGB_4444_Premult = 40;
+const uint PixelType_RGB_F16_P        = 41;
 
 
 // enum tl::image::VideoLevels
@@ -653,10 +654,19 @@ vec4 sampleTexture(
     sampler2D s2)
 {
     vec4 c;
-    float y = 0; float cr = 0; float cb = 0;
-
-    if (pixelType >= PixelType_YUV_420P_U8 && pixelType <= PixelType_YUV_444SP_U16)
+    if (pixelType == PixelType_RGB_F16_P)
     {
+        c.r = texture(s0, textureCoord).r;
+        c.g = texture(s1, textureCoord).r;
+        c.b = texture(s2, textureCoord).r;
+        c.a = 1.0;
+    }
+    else
+    {
+      float y = 0; float cr = 0; float cb = 0;
+
+      if (pixelType >= PixelType_YUV_420P_U8 && pixelType <= PixelType_YUV_444SP_U16)
+      {
         // Check semi-Planar types first:
         if (pixelType >= PixelType_YUV_420SP_U8 &&
             pixelType <= PixelType_YUV_444SP_U16)
@@ -721,9 +731,9 @@ vec4 sampleTexture(
         c.g = y - (yuvCoefficients.y * cr) - (yuvCoefficients.z * cb);
         c.b = y + (yuvCoefficients.w * cb);
         c.a = 1.0;
-    }
-    else
-    {
+      }
+      else
+      {
         c = texture(s0, textureCoord);
 
         if (VideoLevels_LegalRange == videoLevels)
@@ -732,21 +742,22 @@ vec4 sampleTexture(
             c.g = (c.g - (16.0 / 255.0)) * (255.0 / (240.0 - 16.0));
             c.b = (c.b - (16.0 / 255.0)) * (255.0 / (240.0 - 16.0));
         }
+      }
+    }
 
-        if (1 == imageChannels)
-        {
-            c.g = c.b = c.r;
-            c.a = 1.0;
-        }
-        else if (2 == imageChannels)
-        {
-            c.a = c.g;
-            c.g = c.b = c.r;
-        }
-        else if (3 == imageChannels)
-        {
-            c.a = 1.0;
-        }
+    if (1 == imageChannels) // L
+    {
+       c.g = c.b = c.r;
+       c.a = 1.0;
+    }
+    else if (2 == imageChannels)  // LA
+    {
+        c.a = c.g;
+        c.g = c.b = c.r;
+    }
+    else if (3 == imageChannels)  // RGB
+    {
+         c.a = 1.0;
     }
     return c;
 }
