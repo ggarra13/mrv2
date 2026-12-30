@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: mrv2 v1.1.6\n"
 "Report-Msgid-Bugs-To: ggarra13@gmail.com\n"
-"POT-Creation-Date: 2026-12-20 14:19-0300\n"
+"POT-Creation-Date: 2026-12-30 20:06-0300\n"
 "PO-Revision-Date: 2024-05-09 12:13-0300\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -1206,11 +1206,20 @@ msgstr "Playback mode."
 msgid "Playback loop mode."
 msgstr "Playback loop mode."
 
-msgid "Seek to the given time, in value/fps format.  Example: 50/30."
-msgstr "Seek to the given time, in value/fps format.  Example: 50/30."
+msgid "Seek to a time, in the current time units."
+msgstr "Seek to a time, in the current time units."
 
 msgid "Set the in/out points range in start/end/fps format, like 23/120/24."
 msgstr "Set the in/out points range in start/end/fps format, like 23/120/24."
+
+msgid "Time units for the timeline, -in and -out."
+msgstr "Time units for the timeline, -in and -out."
+
+msgid "Set the in point, in the current time units."
+msgstr "Set the in point, in the current time units."
+
+msgid "Set the out point (inclusive), in the current time units."
+msgstr "Set the out point (inclusive), in the current time units."
 
 msgid "OCIO:"
 msgstr "OCIO:"
@@ -1324,6 +1333,14 @@ msgstr "Preferences Location: "
 
 msgid "Temp Location: "
 msgstr "Temp Location: "
+
+#, c++-format
+msgid "Cannot set in/out points: {0}"
+msgstr "Cannot set in/out points: {0}"
+
+#, c++-format
+msgid "Cannot seek to \"{0}\": {1}"
+msgstr "Cannot seek to \"{0}\": {1}"
 
 #, c++-format
 msgid "Could not read python script '{0}'"
@@ -1587,6 +1604,18 @@ msgstr "Type"
 
 msgid "Type of Waveform Monitor."
 msgstr "Type of Waveform Monitor."
+
+msgid "Mode"
+msgstr "Mode"
+
+msgid "Monochrome"
+msgstr "Monochrome"
+
+msgid "RGB Parade"
+msgstr "RGB Parade"
+
+msgid "Traces shown in the Waveform Monitor."
+msgstr "Traces shown in the Waveform Monitor."
 
 msgid "Max. Value"
 msgstr "Max. Value"
@@ -8074,6 +8103,12 @@ msgstr ""
 "When searching for a version, this value is the maximum version apart from "
 "each other when searching the first or last version."
 
+msgid "Show Progress Indicator"
+msgstr "Show Progress Indicator"
+
+msgid "Show the Cache Progress indicator when loading a new clip."
+msgstr "Show the Cache Progress indicator when loading a new clip."
+
 msgid "File Requester"
 msgstr "File Requester"
 
@@ -9260,9 +9295,6 @@ msgstr "host_statistics64 failed"
 msgid "task info failed"
 msgstr "task info failed"
 
-#~ msgid "Toggle Editing video and audio clips with same In and Out Points."
-#~ msgstr "Toggle Editing video and audio clips with same In and Out Points."
-
 #~ msgid "Complexity"
 #~ msgstr "Complexity"
 
@@ -9303,6 +9335,12 @@ msgstr "task info failed"
 
 #~ msgid "Invalid font for text drawing"
 #~ msgstr "Invalid font for text drawing"
+
+#~ msgid "Seek to the given time, in value/fps format.  Example: 50/30."
+#~ msgstr "Seek to the given time, in value/fps format.  Example: 50/30."
+
+#~ msgid "Toggle Editing video and audio clips with same In and Out Points."
+#~ msgstr "Toggle Editing video and audio clips with same In and Out Points."
 
 #~ msgid "Devices"
 #~ msgstr "Devices"

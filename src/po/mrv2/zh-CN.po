@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: mrv2 v1.2.5\n"
 "Report-Msgid-Bugs-To: ggarra13@gmail.com\n"
-"POT-Creation-Date: 2026-12-20 14:19-0300\n"
+"POT-Creation-Date: 2026-12-30 20:06-0300\n"
 "PO-Revision-Date: 2023-02-11 13:42-0300\n"
 "Last-Translator: Insecty <insecty_l@163.com>\n"
 "Language: zh-CN\n"
@@ -1191,11 +1191,20 @@ msgstr "播放模式"
 msgid "Playback loop mode."
 msgstr "播放循环模式"
 
-msgid "Seek to the given time, in value/fps format.  Example: 50/30."
-msgstr "寻找给定时间, 值/fps 格式表示. 例如: 50/30"
+msgid "Seek to a time, in the current time units."
+msgstr "使用当前时间单位跳转到指定时间。"
 
 msgid "Set the in/out points range in start/end/fps format, like 23/120/24."
 msgstr "设置起始范围, 以起始/结束/fps格式. 例如 23/120/24"
+
+msgid "Time units for the timeline, -in and -out."
+msgstr "时间轴以及入点和出点所使用的时间单位。"
+
+msgid "Set the in point, in the current time units."
+msgstr "使用当前时间单位设置入点。"
+
+msgid "Set the out point (inclusive), in the current time units."
+msgstr "使用当前时间单位设置出点（包含该时间点）。"
 
 msgid "OCIO:"
 msgstr "OCIO："
@@ -1307,6 +1316,14 @@ msgstr "首选项位置 :"
 
 msgid "Temp Location: "
 msgstr "临时位置："
+
+#, c++-format
+msgid "Cannot set in/out points: {0}"
+msgstr "无法设置入点/出点：{0}"
+
+#, c++-format
+msgid "Cannot seek to \"{0}\": {1}"
+msgstr "无法跳转到 \"{0}\"：{1}"
 
 #, c++-format
 msgid "Could not read python script '{0}'"
@@ -1568,6 +1585,18 @@ msgstr "类型"
 
 msgid "Type of Waveform Monitor."
 msgstr "波形监视器类型。"
+
+msgid "Mode"
+msgstr "模式"
+
+msgid "Monochrome"
+msgstr "单色"
+
+msgid "RGB Parade"
+msgstr "RGB 分量示波图"
+
+msgid "Traces shown in the Waveform Monitor."
+msgstr "波形监视器中显示的轨迹。"
 
 msgid "Max. Value"
 msgstr "最大值"
@@ -7895,6 +7924,12 @@ msgid ""
 "each other when searching the first or last version."
 msgstr "搜索版本时, 此值是搜索第一个版本或最后一个版本时彼此不同的最大版本 。"
 
+msgid "Show Progress Indicator"
+msgstr "显示进度指示器"
+
+msgid "Show the Cache Progress indicator when loading a new clip."
+msgstr "加载新片段时显示缓存进度指示器。"
+
 msgid "File Requester"
 msgstr "文件请求器"
 
@@ -9066,9 +9101,6 @@ msgstr "host_statistics64 failed"
 msgid "task info failed"
 msgstr "任务信息失败"
 
-#~ msgid "Toggle Editing video and audio clips with same In and Out Points."
-#~ msgstr "切换对具有相同入点和出点的视频及音频剪辑进行编辑。"
-
 #~ msgid "Complexity"
 #~ msgstr "复杂程度"
 
@@ -9109,6 +9141,12 @@ msgstr "任务信息失败"
 
 #~ msgid "Invalid font for text drawing"
 #~ msgstr "用于文本绘图的无效字体"
+
+#~ msgid "Seek to the given time, in value/fps format.  Example: 50/30."
+#~ msgstr "寻找给定时间, 值/fps 格式表示. 例如: 50/30"
+
+#~ msgid "Toggle Editing video and audio clips with same In and Out Points."
+#~ msgstr "切换对具有相同入点和出点的视频及音频剪辑进行编辑。"
 
 #~ msgid "Devices"
 #~ msgstr "设备"

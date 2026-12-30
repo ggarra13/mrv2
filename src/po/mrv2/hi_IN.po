@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: mrv2 v1.6.3\n"
 "Report-Msgid-Bugs-To: ggarra13@gmail.com\n"
-"POT-Creation-Date: 2026-12-20 14:19-0300\n"
+"POT-Creation-Date: 2026-12-30 20:06-0300\n"
 "PO-Revision-Date: 2024-08-30 23:49-0300\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -1185,12 +1185,21 @@ msgstr "प्लेबैक मोड."
 msgid "Playback loop mode."
 msgstr "प्लेबैक मोड."
 
-msgid "Seek to the given time, in value/fps format.  Example: 50/30."
-msgstr "दिए गए समय की खोज करें, मूल्य/fpe फॉर्मेट में. उदाहरण: 50/30."
+msgid "Seek to a time, in the current time units."
+msgstr "वर्तमान समय इकाइयों में निर्दिष्ट समय पर जाएँ।"
 
 msgid "Set the in/out points range in start/end/fps format, like 23/120/24."
 msgstr ""
 "प्रारंभ/ आउट बिन्दुओं में अनुक्रम सीमा सेट करें, जैसे कि 2/120/24 में."
+
+msgid "Time units for the timeline, -in and -out."
+msgstr "टाइमलाइन तथा -in और -out के लिए समय इकाइयाँ।"
+
+msgid "Set the in point, in the current time units."
+msgstr "वर्तमान समय इकाइयों में इन पॉइंट सेट करें।"
+
+msgid "Set the out point (inclusive), in the current time units."
+msgstr "वर्तमान समय इकाइयों में आउट पॉइंट (समावेशी) सेट करें।"
 
 msgid "OCIO:"
 msgstr "OCIO:"
@@ -1305,6 +1314,14 @@ msgstr "पसंद स्थान:"
 
 msgid "Temp Location: "
 msgstr "अस्थायी स्थान: "
+
+#, c++-format
+msgid "Cannot set in/out points: {0}"
+msgstr "इन/आउट पॉइंट सेट नहीं किए जा सकते: {0}"
+
+#, c++-format
+msgid "Cannot seek to \"{0}\": {1}"
+msgstr "\"{0}\" पर नहीं जा सकते: {1}"
 
 #, c++-format
 msgid "Could not read python script '{0}'"
@@ -1569,6 +1586,18 @@ msgstr "क़िस्म"
 
 msgid "Type of Waveform Monitor."
 msgstr "वेवफॉर्म मॉनिटर का प्रकार।"
+
+msgid "Mode"
+msgstr "मोड"
+
+msgid "Monochrome"
+msgstr "मोनोक्रोम"
+
+msgid "RGB Parade"
+msgstr "RGB परेड"
+
+msgid "Traces shown in the Waveform Monitor."
+msgstr "वेवफ़ॉर्म मॉनिटर में दिखाए जाने वाले ट्रेस।"
 
 msgid "Max. Value"
 msgstr "अधिकतम मान"
@@ -8060,6 +8089,12 @@ msgstr ""
 "संस्करण के लिए खोज रहा है, यह मान एक दूसरे से अलग है जब पहली या अंतिम "
 "संस्करण खोज रहा है."
 
+msgid "Show Progress Indicator"
+msgstr "प्रगति संकेतक दिखाएँ"
+
+msgid "Show the Cache Progress indicator when loading a new clip."
+msgstr "नई क्लिप लोड करते समय कैश प्रगति संकेतक दिखाएँ।"
+
 msgid "File Requester"
 msgstr "फ़ाइल निवेदनर"
 
@@ -9252,10 +9287,6 @@ msgstr "मेजबान स्पेस64 असफल (_s)"
 msgid "task info failed"
 msgstr "कार्य सूचना असफल"
 
-#~ msgid "Toggle Editing video and audio clips with same In and Out Points."
-#~ msgstr ""
-#~ "समान इन और आउट पॉइंट वाले वीडियो और ऑडियो क्लिप के संपादन को चालू/बंद करें।"
-
 #~ msgid "Complexity"
 #~ msgstr "जटिलता"
 
@@ -9296,6 +9327,13 @@ msgstr "कार्य सूचना असफल"
 
 #~ msgid "Invalid font for text drawing"
 #~ msgstr "पाठ चित्रण के लिए अमान्य फ़ॉन्ट"
+
+#~ msgid "Seek to the given time, in value/fps format.  Example: 50/30."
+#~ msgstr "दिए गए समय की खोज करें, मूल्य/fpe फॉर्मेट में. उदाहरण: 50/30."
+
+#~ msgid "Toggle Editing video and audio clips with same In and Out Points."
+#~ msgstr ""
+#~ "समान इन और आउट पॉइंट वाले वीडियो और ऑडियो क्लिप के संपादन को चालू/बंद करें।"
 
 #~ msgid "Devices"
 #~ msgstr "डिवाइस"

@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: mrv2 v1.2.7\n"
 "Report-Msgid-Bugs-To: ggarra13@gmail.com\n"
-"POT-Creation-Date: 2026-12-20 14:19-0300\n"
+"POT-Creation-Date: 2026-12-30 20:06-0300\n"
 "PO-Revision-Date: 2023-02-11 13:42-0300\n"
 "Last-Translator: Gonzalo Garramuño <ggarra13@gmail.com>\n"
 "Language: pt\n"
@@ -1193,13 +1193,24 @@ msgstr "Modo de reproduo."
 msgid "Playback loop mode."
 msgstr "Modo de loop de reproduo."
 
-msgid "Seek to the given time, in value/fps format.  Example: 50/30."
-msgstr "Procure o tempo dado, no formato valor/fps. Exemplo: 50/30."
+msgid "Seek to a time, in the current time units."
+msgstr "Ir para um instante usando as unidades de tempo atuais."
 
 msgid "Set the in/out points range in start/end/fps format, like 23/120/24."
 msgstr ""
 "Defina o intervalo de pontos de entrada/sada no formato start/end/fps, como "
 "23/120/24."
+
+msgid "Time units for the timeline, -in and -out."
+msgstr ""
+"Unidades de tempo para a linha do tempo e os pontos de entrada e saída."
+
+msgid "Set the in point, in the current time units."
+msgstr "Definir o ponto de entrada usando as unidades de tempo atuais."
+
+msgid "Set the out point (inclusive), in the current time units."
+msgstr ""
+"Definir o ponto de saída (inclusive) usando as unidades de tempo atuais."
 
 msgid "OCIO:"
 msgstr "OCIO:"
@@ -1313,6 +1324,14 @@ msgstr "Localização das Preferências:"
 
 msgid "Temp Location: "
 msgstr "Percorso temporaneo: "
+
+#, c++-format
+msgid "Cannot set in/out points: {0}"
+msgstr "Não foi possível definir os pontos de entrada e saída: {0}"
+
+#, c++-format
+msgid "Cannot seek to \"{0}\": {1}"
+msgstr "Não foi possível ir para \"{0}\": {1}"
 
 #, c++-format
 msgid "Could not read python script '{0}'"
@@ -1576,6 +1595,18 @@ msgstr "Tipo"
 
 msgid "Type of Waveform Monitor."
 msgstr "Tipo de monitor de forma de onda."
+
+msgid "Mode"
+msgstr "Modo"
+
+msgid "Monochrome"
+msgstr "Monocromático"
+
+msgid "RGB Parade"
+msgstr "Parada RGB"
+
+msgid "Traces shown in the Waveform Monitor."
+msgstr "Traços exibidos no monitor de forma de onda."
 
 msgid "Max. Value"
 msgstr "Valor máx."
@@ -8131,6 +8162,12 @@ msgstr ""
 "Ao procurar uma verso, este valor  a verso mxima, alm um do outro, ao "
 "procurar a primeira ou a ltima verso."
 
+msgid "Show Progress Indicator"
+msgstr "Mostrar indicador de progresso"
+
+msgid "Show the Cache Progress indicator when loading a new clip."
+msgstr "Mostrar o indicador de progresso do cache ao carregar um novo clipe."
+
 msgid "File Requester"
 msgstr "Solicitante de Ficheiro"
 
@@ -9321,11 +9358,6 @@ msgstr "falhou o host_statistics64"
 msgid "task info failed"
 msgstr "Falhou a informao da tarefa"
 
-#~ msgid "Toggle Editing video and audio clips with same In and Out Points."
-#~ msgstr ""
-#~ "Alternar a edição de clipes de vídeo e áudio com os mesmos pontos de entrada"
-#~ " e saída."
-
 #~ msgid "Complexity"
 #~ msgstr "Complexidade"
 
@@ -9368,6 +9400,14 @@ msgstr "Falhou a informao da tarefa"
 
 #~ msgid "Invalid font for text drawing"
 #~ msgstr "Fonte invlida para desenho de texto"
+
+#~ msgid "Seek to the given time, in value/fps format.  Example: 50/30."
+#~ msgstr "Procure o tempo dado, no formato valor/fps. Exemplo: 50/30."
+
+#~ msgid "Toggle Editing video and audio clips with same In and Out Points."
+#~ msgstr ""
+#~ "Alternar a edição de clipes de vídeo e áudio com os mesmos pontos de entrada"
+#~ " e saída."
 
 #~ msgid "Devices"
 #~ msgstr "Dispositivos"

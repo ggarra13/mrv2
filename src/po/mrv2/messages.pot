@@ -1,14 +1,14 @@
 # SOME DESCRIPTIVE TITLE.
-# Copyright (C) YEAR Contributors\ to\ the\ mrv2\ Project
+# Copyright (C) YEAR Contributors to the mrv2 Project
 # This file is distributed under the same license as the mrv2 package.
 # FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
 #
 #, fuzzy
 msgid ""
 msgstr ""
-"Project-Id-Version: mrv2 v1.9.0\n"
+"Project-Id-Version: mrv2 v1.9.2\n"
 "Report-Msgid-Bugs-To: ggarra13@gmail.com\n"
-"POT-Creation-Date: 2026-12-20 14:19-0300\n"
+"POT-Creation-Date: 2026-12-30 20:06-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1096,10 +1096,19 @@ msgstr ""
 msgid "Playback loop mode."
 msgstr ""
 
-msgid "Seek to the given time, in value/fps format.  Example: 50/30."
+msgid "Seek to a time, in the current time units."
 msgstr ""
 
 msgid "Set the in/out points range in start/end/fps format, like 23/120/24."
+msgstr ""
+
+msgid "Time units for the timeline, -in and -out."
+msgstr ""
+
+msgid "Set the in point, in the current time units."
+msgstr ""
+
+msgid "Set the out point (inclusive), in the current time units."
 msgstr ""
 
 msgid "OCIO:"
@@ -1209,6 +1218,14 @@ msgid "Preferences Location: "
 msgstr ""
 
 msgid "Temp Location: "
+msgstr ""
+
+#, c++-format
+msgid "Cannot set in/out points: {0}"
+msgstr ""
+
+#, c++-format
+msgid "Cannot seek to \"{0}\": {1}"
 msgstr ""
 
 #, c++-format
@@ -1462,6 +1479,18 @@ msgid "Type"
 msgstr ""
 
 msgid "Type of Waveform Monitor."
+msgstr ""
+
+msgid "Mode"
+msgstr ""
+
+msgid "Monochrome"
+msgstr ""
+
+msgid "RGB Parade"
+msgstr ""
+
+msgid "Traces shown in the Waveform Monitor."
 msgstr ""
 
 msgid "Max. Value"
@@ -7569,8 +7598,8 @@ msgid ""
 "Regular Expression used to match clip versions.  Must group three things "
 "(prefix, number and suffix). If left on its default value (_v), it will "
 "automatically be created a regular expression to match versions defined with "
-"_v in the name of the file, directory or both. For example: "
-"gizmo_v001.0001.exr"
+"_v in the name of the file, directory or both. For example: gizmo_v001.0001."
+"exr"
 msgstr ""
 
 msgid "Maximum Images Apart"
@@ -7579,6 +7608,12 @@ msgstr ""
 msgid ""
 "When searching for a version, this value is the maximum version apart from "
 "each other when searching the first or last version."
+msgstr ""
+
+msgid "Show Progress Indicator"
+msgstr ""
+
+msgid "Show the Cache Progress indicator when loading a new clip."
 msgstr ""
 
 msgid "File Requester"
