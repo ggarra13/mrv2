@@ -254,6 +254,8 @@ namespace mrv
             p.timelineWidget->setFrameView(true);
             p.timelineWidget->setEditMode(timeline::EditMode::Move);
             p.timelineWidget->setScrollBarsVisible(false);
+            bool autoScroll = settings->getValue<bool>("Timeline/ScrollToCurrentFrame");
+            p.timelineWidget->setScrollToCurrentFrame(autoScroll);
             p.timelineWidget->setMoveCallback(std::bind(
                                                   &mrv::opengl::TimelineWidget::moveCallback, this, std::placeholders::_1));
             p.timelineWidget->setTimelines(std::vector<std::shared_ptr<timeline::Timeline> >());

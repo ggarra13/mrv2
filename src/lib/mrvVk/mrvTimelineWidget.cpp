@@ -259,6 +259,8 @@ namespace mrv
             p.timelineWidget->setFrameView(true);
             p.timelineWidget->setEditMode(timeline::EditMode::Move);
             p.timelineWidget->setScrollBarsVisible(false);
+            bool autoScroll = settings->getValue<bool>("Timeline/ScrollToCurrentFrame");
+            p.timelineWidget->setScrollToCurrentFrame(autoScroll);
             p.timelineWidget->setMoveCallback(
                 std::bind(
                     &mrv::vulkan::TimelineWidget::moveCallback, this,

@@ -1374,6 +1374,7 @@ namespace mrv
             settings->getValue<bool>("Timeline/ScrollToCurrentFrame");
         if (boolValue)
             item->set();
+        ui->uiTimeline->setScrollToCurrentFrame(boolValue);
 
 
         idx = menu->add(
