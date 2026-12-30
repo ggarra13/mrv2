@@ -8,46 +8,56 @@ echo "RUNNING upload_sourceforge.sh......"
 
 . etc/build_dir.sh
 
+
 upload_file()
 {
     local src=$1
     local dest=$2
     local max_retries=5
     local attempt=1
-    local success=0
+    local rc=0
 
     echo
     echo "Uploading $src as $dest (Attempt $attempt of $max_retries)..."
     echo
 
-    while [ $attempt -le $max_retries ]; do
-        # --partial: keeps partially transferred files if interrupted
-        # --timeout: prevents rsync from hanging indefinitely
-        # ServerAliveInterval: sends a "ping" through the SSH tunnel to keep it alive
-        rsync -avz --partial --timeout=60 \
+    while (( attempt <= max_retries )); do
+
+        if rsync -avz \
+              --partial \
+              --partial-dir=.rsync-partial \
+              --timeout=120 \
+              --info=progress2 \
               -e "ssh -i $SSH_KEY -o StrictHostKeyChecking=no -o ServerAliveInterval=30 -o ServerAliveCountMax=3" \
-              "$src" "ggarra13@frs.sourceforge.net:/home/frs/project/mrv2/beta/$branch/$dest" 2> rsync_error.log
-	
-        if [[ $? -eq 0 ]]; then
-            success=1
-            break
+              "$src" \
+              "ggarra13@frs.sourceforge.net:/home/frs/project/mrv2/beta/$branch/$dest" \
+              2>&1 | tee rsync_error.log
+        then
+            echo
+            echo "Upload of $src was successful."
+            echo
+            return 0
         else
-            echo "Attempt $attempt failed. rsync error log:"
+            rc=${PIPESTATUS[0]}
+            echo
+            echo "Attempt $attempt failed (rsync exit code: $rc)."
+            echo "Rsync error log:"
             cat rsync_error.log
-            echo "Waiting before next attempt..."
+        fi
+
+        ((attempt++))
+
+        if (( attempt <= max_retries )); then
+            echo "Waiting 15 seconds before retry..."
             sleep 15
-            ((attempt++))
+            echo
+            echo "Retrying upload (Attempt $attempt of $max_retries)..."
         fi
     done
 
-    if [[ $success -eq 1 ]]; then
-        echo
-        echo "Upload of $src was successful."
-        echo
-    else
-        echo "Failed to upload $src after $max_retries attempts. Aborting."
-        exit 1
-    fi
+    echo
+    echo "Failed to upload $src after $max_retries attempts."
+    return 1
 }
 
 #
