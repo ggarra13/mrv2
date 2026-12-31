@@ -681,6 +681,10 @@ namespace tl
 
         void Path::_parse(const PathOptions& options)
         {
+            _suf = _invalid;
+            _num = _invalid;
+            _ext = _invalid;
+
             // Find the request.
             size_t size = _path.size();
             size_t requestPos = std::string::npos;

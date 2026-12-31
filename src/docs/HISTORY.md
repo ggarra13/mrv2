@@ -7,7 +7,8 @@ ChangeLog
 Fixes
 -----
 
-- Darby's original tlRender's OpenEXR layer grouping was buggy.  Fixed. 
+- Darby's original tlRender's OpenEXR layer grouping was buggy.  Fixed.
+- Fixed sequence parsing of sequences with a suffix.
 
 
 v1.9.2

@@ -382,7 +382,7 @@ namespace tl
                                         new OTIO_NS::ImageSequenceReference(
                                             "",
                                             path.getBaseName(),
-                                            path.getExtension(),
+                                            path.getSuffix() + path.getExtension(),
                                             info.videoTime->start_time().value(),
                                             1,
                                             rate,
