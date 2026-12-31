@@ -141,7 +141,7 @@ namespace mrv
 
             if (item->timeline)
             {
-                _createThumbnail(widget, item->path, item->timeline,
+                _createThumbnail(widget, item, item->path, item->timeline,
                                  time, layerId, mediaReferenceKey);
             }
             else
@@ -154,13 +154,14 @@ namespace mrv
                 item->timeline = timeline;
                 _clearCache = true;
 
-                _createThumbnail(widget, path, timeline, time, layerId,
+                _createThumbnail(widget, item, path, timeline, time, layerId,
                                  mediaReferenceKey);
             }
         }
 
         void ThumbnailPanel::_createThumbnail(
             Fl_Widget* widget,
+            const std::shared_ptr<FilesModelItem>& item,
             const file::Path& path,
             const std::shared_ptr<timeline::Timeline>& timeline,
             const OTIO_NS::RationalTime& currentTime, const int layerId,
@@ -178,7 +179,11 @@ namespace mrv
                     !file::isOTIOZ(path))
                 {
                     _ocioProcessors[widget] = timelineui::OCIOCPUProcessor();
-                    _ocioProcessors[widget].setOptions(p.ui->uiView->getOCIOOptions());
+                    auto ocio = p.ui->uiView->getOCIOOptions();
+                    ocio.input = item->ocioIcs;
+                    if (ocio.input.empty())
+                        ocio.input = OCIO::ROLE_SCENE_LINEAR;
+                    _ocioProcessors[widget].setOptions(ocio);
                 }
 #endif
 

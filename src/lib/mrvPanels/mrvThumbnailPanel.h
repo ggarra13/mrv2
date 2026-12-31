@@ -56,12 +56,15 @@ namespace mrv
         protected:
 
             void _createThumbnail(
-                Fl_Widget* widget, const std::shared_ptr<FilesModelItem>&,
+                Fl_Widget* widget,
+                const std::shared_ptr<FilesModelItem>&,
                 const OTIO_NS::RationalTime& time, const int layerId = 0,
                 const std::string& mediaReferenceKey = "");
 
             void _createThumbnail(
-                Fl_Widget* widget, const file::Path& path,
+                Fl_Widget* widget,
+                const std::shared_ptr<FilesModelItem>&,
+                const file::Path& path,
                 const std::shared_ptr<timeline::Timeline>& timeline,
                 const OTIO_NS::RationalTime& time, const int layerId = 0,
                 const std::string& mediaReferenceKey = "");

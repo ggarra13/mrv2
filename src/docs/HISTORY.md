@@ -9,6 +9,7 @@ Fixes
 
 - Darby's original tlRender's OpenEXR layer grouping was buggy.  Fixed.
 - Fixed sequence parsing of sequences with a suffix.
+- Fixed Panel thumbnails not using the item's ocioIcs and using the currently selected one instead.
 
 
 v1.9.2
