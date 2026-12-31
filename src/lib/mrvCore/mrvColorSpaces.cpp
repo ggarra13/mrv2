@@ -548,11 +548,9 @@ namespace mrv
         std::string layer(const std::string layerName)
         {
             std::string out = layerName;
-            if (layerName == "B,G,R" || layerName == "R,G,B" ||
+            if (layerName == "R,G,B" ||
                 layerName == "Default")
                 out = _("Color");
-            else if (layerName == "A,B,G,R")
-                out = "R,G,B,A";
             return out;
         }
 

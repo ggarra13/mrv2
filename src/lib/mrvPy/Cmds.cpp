@@ -419,10 +419,7 @@ namespace mrv2
             std::string name;
             for (const auto& video : videos)
             {
-                if (video.name == "A,B,G,R" || video.name == "B,G,R")
-                    name = "Color";
-                else
-                    name = video.name;
+                name = video.name;
                 out.push_back(name);
             }
             return out;

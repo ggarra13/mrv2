@@ -1,3 +1,15 @@
+v1.9.3
+======
+
+ChangeLog
+---------
+
+Fixes
+-----
+
+- Darby's original tlRender's OpenEXR layer grouping was buggy.  Fixed. 
+
+
 v1.9.2
 ======
 

@@ -19,6 +19,8 @@
 
 #include <array>
 #include <algorithm>
+#include <map>
+#include <set>
 #include <thread>
 
 namespace tl
@@ -65,33 +67,30 @@ namespace tl
 
         std::string getLayerName(const std::vector<std::string>& value)
         {
-            std::string out;
-
-            std::set<std::string> prefixes;
+            // Keep the channel order, so that names read "R,G,B,A".
+            std::vector<std::string> prefixes;
             std::vector<std::string> suffixes;
             for (const auto& i : value)
             {
-                size_t index = i.find_last_of('.');
+                const size_t index = i.find_last_of('.');
+                const std::string prefix = i.substr(0, index);
+                if (std::find(prefixes.begin(), prefixes.end(), prefix) ==
+                    prefixes.end())
+                {
+                    prefixes.push_back(prefix);
+                }
                 if (index != std::string::npos)
                 {
-                    prefixes.insert(i.substr(0, index));
                     suffixes.push_back(i.substr(index + 1));
-                }
-                else
-                {
-                    prefixes.insert(i);
                 }
             }
 
-            out = string::join(
-                std::vector<std::string>(prefixes.begin(), prefixes.end()),
-                ',');
+            std::string out = string::join(prefixes, ',');
             if (!suffixes.empty())
             {
                 out += '.';
                 out += string::join(suffixes, ',');
             }
-
             return out;
         }
 
@@ -135,191 +134,156 @@ namespace tl
 
         namespace
         {
-            bool compare(const std::vector<Imf::Channel>& in)
+            //! The accepted names for one component, in order of preference.
+            using Aliases = std::vector<std::string>;
+
+            //! Which channels of a known layer must match.
+            enum class Match
             {
-                for (size_t i = 1; i < in.size(); ++i)
+                Identical,       //!< Same pixel type, sampling, and linearity.
+                LuminanceChroma  //!< Full size Y, half size RY and BY.
+            };
+
+            bool isMatch(
+                const std::vector<const Imf::Channel*>& in, Match match)
+            {
+                for (size_t i = 0; i < in.size(); ++i)
                 {
-                    if (!(in[0] == in[i]))
+                    if (Match::Identical == match)
                     {
-                        return false;
+                        if (!(*in[0] == *in[i]))
+                        {
+                            return false;
+                        }
+                    }
+                    else
+                    {
+                        const int sampling = 0 == i ? 1 : 2;
+                        if (in[i]->xSampling != sampling ||
+                            in[i]->ySampling != sampling)
+                        {
+                            return false;
+                        }
                     }
                 }
                 return true;
             }
 
+            //! Add a layer if every component is present, unused, and
+            //! matching. The channels that are added are marked as used.
+            bool addKnownLayer(
+                const Imf::ChannelList& in,
+                const std::vector<Aliases>& components,
+                std::set<std::string>& used,
+                std::vector<Layer>& out,
+                Match match = Match::Identical)
+            {
+                std::vector<std::string> names;
+                std::vector<const Imf::Channel*> found;
+                for (const auto& aliases : components)
+                {
+                    for (const auto& alias : aliases)
+                    {
+                        std::string name = alias;
+                        if (const Imf::Channel* channel = find(in, name))
+                        {
+                            if (0 == used.count(name))
+                            {
+                                names.push_back(name);
+                                found.push_back(channel);
+                            }
+                            break;
+                        }
+                    }
+                }
+                if (found.size() != components.size() ||
+                    !isMatch(found, match))
+                {
+                    return false;
+                }
+
+                std::vector<Channel> channels;
+                for (size_t i = 0; i < found.size(); ++i)
+                {
+                    channels.push_back(fromImf(names[i], *found[i]));
+                    used.insert(names[i]);
+                }
+                out.push_back(
+                    Layer(channels, Match::LuminanceChroma == match));
+                return true;
+            }
+
+            //! Add the layers for known channel configurations.
+            void addKnownLayers(
+                const Imf::ChannelList& in,
+                std::set<std::string>& used,
+                std::vector<Layer>& out)
+            {
+                const Aliases r = { "r", "red" };
+                const Aliases g = { "g", "green" };
+                const Aliases b = { "b", "blue" };
+                const Aliases a = { "a", "alpha" };
+                const Aliases x = { "x" };
+                const Aliases y = { "y" };
+                const Aliases z = { "z" };
+
+                // RGBA, otherwise RGB.
+                addKnownLayer(in, { r, g, b, a }, used, out) ||
+                    addKnownLayer(in, { r, g, b }, used, out);
+
+                // Luminance and XYZ, only the first match is added.
+                // Luminance/chroma is tested before luminance/alpha so that
+                // an alpha channel does not split Y from RY and BY.
+                addKnownLayer(
+                    in, { y, { "ry" }, { "by" } }, used, out,
+                    Match::LuminanceChroma) ||
+                    addKnownLayer(in, { y, a }, used, out) ||
+                    addKnownLayer(in, { x, y, z }, used, out) ||
+                    addKnownLayer(in, { x, y }, used, out) ||
+                    addKnownLayer(in, { x }, used, out) ||
+                    addKnownLayer(in, { y }, used, out) ||
+                    addKnownLayer(in, { z }, used, out);
+
+                // Colored mattes.
+                addKnownLayer(
+                    in, { { "ar" }, { "ag" }, { "ab" } }, used, out);
+            }
+
+            //! Get the layers for the channels of a single EXR layer.
             std::vector<Layer> _getLayers(
                 const Imf::ChannelList& in, ChannelGrouping channelGrouping)
             {
                 std::vector<Layer> out;
-                std::vector<const Imf::Channel*> reserved;
+                std::set<std::string> used;
                 if (channelGrouping != ChannelGrouping::kNone)
                 {
-                    // Look for known channel configurations then convert the
-                    // remainder.
-
-                    // RGB / RGBA.
-                    std::string rName = "r";
-                    std::string gName = "g";
-                    std::string bName = "b";
-                    std::string aName = "a";
-                    const Imf::Channel* r = find(in, rName);
-                    const Imf::Channel* g = find(in, gName);
-                    const Imf::Channel* b = find(in, bName);
-                    const Imf::Channel* a = find(in, aName);
-                    if (!r)
-                    {
-                        rName = "red";
-                        r = find(in, rName);
-                    }
-                    if (!g)
-                    {
-                        gName = "green";
-                        g = find(in, gName);
-                    }
-                    if (!b)
-                    {
-                        bName = "blue";
-                        b = find(in, bName);
-                    }
-                    if (!a)
-                    {
-                        aName = "alpha";
-                        a = find(in, aName);
-                    }
-                    if (r && g && b && a && compare({*r, *g, *b, *a}))
-                    {
-                        out.push_back(Layer(
-                            {fromImf(rName, *r), fromImf(gName, *g),
-                             fromImf(bName, *b), fromImf(aName, *a)}));
-                        reserved.push_back(r);
-                        reserved.push_back(g);
-                        reserved.push_back(b);
-                        reserved.push_back(a);
-                    }
-                    else if (r && g && b && compare({*r, *g, *b}))
-                    {
-                        out.push_back(Layer(
-                            {fromImf(rName, *r), fromImf(gName, *g),
-                             fromImf(bName, *b)}));
-                        reserved.push_back(r);
-                        reserved.push_back(g);
-                        reserved.push_back(b);
-                    }
-
-                    // Luminance, XYZ.
-                    std::string yName = "y";
-                    std::string ryName = "ry";
-                    std::string byName = "by";
-                    std::string xName = "x";
-                    std::string zName = "z";
-                    const Imf::Channel* y = find(in, yName);
-                    const Imf::Channel* ry = find(in, ryName);
-                    const Imf::Channel* by = find(in, byName);
-                    const Imf::Channel* x = find(in, xName);
-                    const Imf::Channel* z = find(in, zName);
-                    if (y && a && compare({*y, *a}))
-                    {
-                        out.push_back(
-                            Layer({fromImf(yName, *y), fromImf(aName, *a)}));
-                        reserved.push_back(y);
-                        reserved.push_back(a);
-                    }
-                    else if (
-                        y && ry && by && 1 == y->xSampling &&
-                        1 == y->ySampling && 2 == ry->xSampling &&
-                        2 == ry->ySampling && 2 == by->xSampling &&
-                        2 == by->ySampling)
-                    {
-                        out.push_back(Layer(
-                            {fromImf(yName, *y), fromImf(ryName, *ry),
-                             fromImf(byName, *by)},
-                            true));
-                        reserved.push_back(y);
-                        reserved.push_back(ry);
-                        reserved.push_back(by);
-                    }
-                    else if (x && y && z && compare({*x, *y, *z}))
-                    {
-                        out.push_back(Layer(
-                            {fromImf(xName, *x), fromImf(yName, *y),
-                             fromImf(zName, *z)}));
-                        reserved.push_back(x);
-                        reserved.push_back(y);
-                        reserved.push_back(z);
-                    }
-                    else if (x && y && compare({*x, *y}))
-                    {
-                        out.push_back(
-                            Layer({fromImf(xName, *x), fromImf(yName, *y)}));
-                        reserved.push_back(x);
-                        reserved.push_back(y);
-                    }
-                    else if (x)
-                    {
-                        out.push_back(Layer({fromImf(xName, *x)}));
-                        reserved.push_back(x);
-                    }
-                    else if (y)
-                    {
-                        out.push_back(Layer({fromImf(yName, *y)}));
-                        reserved.push_back(y);
-                    }
-                    else if (z)
-                    {
-                        out.push_back(Layer({fromImf(zName, *z)}));
-                        reserved.push_back(z);
-                    }
-
-                    // Colored mattes.
-                    std::string arName = "ar";
-                    std::string agName = "ag";
-                    std::string abName = "ab";
-                    const Imf::Channel* ar = find(in, arName);
-                    const Imf::Channel* ag = find(in, agName);
-                    const Imf::Channel* ab = find(in, abName);
-                    if (ar && ag && ab && compare({*ar, *ag, *ab}))
-                    {
-                        out.push_back(Layer(
-                            {fromImf(arName, *ar), fromImf(agName, *ag),
-                             fromImf(abName, *ab)}));
-                        reserved.push_back(ar);
-                        reserved.push_back(ag);
-                        reserved.push_back(ab);
-                    }
+                    addKnownLayers(in, used, out);
                 }
 
                 // Convert the remainder.
                 for (auto i = in.begin(); i != in.end();)
                 {
-                    std::vector<Channel> list;
-
-                    // Add the first channel.
-                    const std::string& name = i.name();
+                    const std::string name = i.name();
                     const Imf::Channel& channel = i.channel();
                     ++i;
-                    if (std::find(reserved.begin(), reserved.end(), &channel) !=
-                        reserved.end())
+                    if (used.count(name))
                     {
                         continue;
                     }
-                    list.push_back(fromImf(name, channel));
+                    std::vector<Channel> channels = { fromImf(name, channel) };
                     if (ChannelGrouping::All == channelGrouping)
                     {
-                        // Group as many additional channels as possible.
+                        // Group the following channels that match.
                         for (; i != in.end() && i.channel() == channel; ++i)
                         {
-                            if (std::find(
-                                    reserved.begin(), reserved.end(),
-                                    &i.channel()) != reserved.end())
+                            if (0 == used.count(i.name()))
                             {
-                                continue;
+                                channels.push_back(
+                                    fromImf(i.name(), i.channel()));
                             }
-                            list.push_back(fromImf(i.name(), i.channel()));
                         }
                     }
-
-                    // Add the layer.
-                    out.push_back(Layer(list));
+                    out.push_back(Layer(channels));
                 }
                 return out;
             }
@@ -329,31 +293,24 @@ namespace tl
         std::vector<Layer>
         getLayers(const Imf::ChannelList& in, ChannelGrouping channelGrouping)
         {
-            std::vector<Layer> out;
-
-            // Get the default layer.
-            for (const auto& layer :
-                 _getLayers(getDefaultLayer(in), channelGrouping))
+            // Split the channels by layer name, the text before the last '.'.
+            // The default layer has an empty name and sorts first.
+            std::map<std::string, Imf::ChannelList> layers;
+            for (auto i = in.begin(); i != in.end(); ++i)
             {
-                out.push_back(layer);
+                const std::string name = i.name();
+                const size_t index = name.find_last_of('.');
+                const std::string layerName = index != std::string::npos
+                                                  ? name.substr(0, index)
+                                                  : std::string();
+                layers[layerName].insert(i.name(), i.channel());
             }
 
-            // Get the additional layers.
-            std::set<std::string> layers;
-            in.layers(layers);
-            for (auto i = layers.begin(); i != layers.end(); ++i)
+            std::vector<Layer> out;
+            for (const auto& i : layers)
             {
-                Imf::ChannelList list;
-                Imf::ChannelList::ConstIterator f, l;
-                in.channelsInLayer(*i, f, l);
-                for (auto j = f; j != l; ++j)
-                {
-                    list.insert(j.name(), j.channel());
-                }
-                for (const auto& layer : _getLayers(list, channelGrouping))
-                {
-                    out.push_back(layer);
-                }
+                const auto tmp = _getLayers(i.second, channelGrouping);
+                out.insert(out.end(), tmp.begin(), tmp.end());
             }
             return out;
         }
