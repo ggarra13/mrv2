@@ -169,14 +169,14 @@ int main(int argc, char** argv)
             message->box(FL_FLAT_BOX);
             message->begin();
 
-            Fl_Box*  intro = new Fl_Box(20, 0, 600, 40);
+            Fl_Box*  intro = new Fl_Box(20, 0, 600, 80);
             intro->labelfont(FL_HELVETICA);
             intro->label(_("To unlock features, please submit the machine id below with your Paypal donation of:"));
-            intro->align(FL_ALIGN_CENTER | FL_ALIGN_INSIDE);
+            intro->align(FL_ALIGN_CENTER | FL_ALIGN_INSIDE | FL_ALIGN_WRAP);
             message->fixed(intro, intro->h());
 
             { // prices
-                prices = new Fl_Flex(20, 40, 600, 380);
+                prices = new Fl_Flex(20, 80, 600, 380);
 
 
                 {

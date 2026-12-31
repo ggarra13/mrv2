@@ -8386,13 +8386,13 @@ msgid "General/Window Position"
 msgstr "Geral/Posição da janela"
 
 msgid "Interface/Appearance"
-msgstr "Interface do usuário/Aparência"
+msgstr "Interface do Usuário/Aparência"
 
 msgid "Interface/Pixel Toolbar"
-msgstr "Interface do usuário/Barra de ferramentas de pixels"
+msgstr "Interface do Usuário/Barra de ferramentas de pixels"
 
 msgid "Interface/Thumbnails"
-msgstr "Interface do usuário/Miniaturas"
+msgstr "Interface do Usuário/Miniaturas"
 
 msgid "Timeline/Edit"
 msgstr "Linha Do Tempo/Edição"
@@ -9413,10 +9413,10 @@ msgstr "Falhou a informao da tarefa"
 #~ msgstr "Dispositivos"
 
 #~ msgid "User Interface"
-#~ msgstr "Interface do usuário"
+#~ msgstr "Interface do Usuário"
 
 #~ msgid "User Interface Elements"
-#~ msgstr "Elementos da interface do usuário"
+#~ msgstr "Elementos da interface do Usuário"
 
 #~ msgid "View Window"
 #~ msgstr "Janela de Visualizao"

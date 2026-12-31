@@ -26,13 +26,15 @@ ChangeLog
 
 - Command-line: Changed -seek command-line flag to work on the -timeUnits specified.
 
-- Core: Made the OpenGL backend faster on old macOS Intel CPUs.  It is now possible to play a, memory permitting, a sequence of 4K OpenEXRs RGB_F16 (ie. 16-bit half with no alpha) at 60 FPS.
+- Core: Made the OpenGL backend faster on old macOS Intel CPUs.  It is now possible to play, memory permitting, a sequence of 4K OpenEXRs RGB_F16 (ie. 16-bit half with no alpha) at 60 FPS.
 
 - Core: Same optimization on the Vulkan backend on old macOS Intel CPUS leads to 40 FPS under the same conditions.
 
 
 Fixes
 -----
+
+- UI: Fixed some Portuguese translations in the Preferences Window.
 
 - UI: Waveform was not using the log scale nor the max values.
 
