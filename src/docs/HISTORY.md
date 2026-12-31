@@ -4,6 +4,8 @@ v1.9.2
 ChangeLog
 ---------
 
+- UI: Improved license helper for all languages.
+
 - UI: Sped up Vectorscope display.  Now it updates real time even with 4K frames.
 
 - UI: Sped up Waveform display and added different display modes.
