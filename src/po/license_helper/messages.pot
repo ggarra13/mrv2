@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: license_helper v1.9.2\n"
 "Report-Msgid-Bugs-To: ggarra13@gmail.com\n"
-"POT-Creation-Date: 2026-12-31 04:40-0300\n"
+"POT-Creation-Date: 2026-12-31 05:24-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -48,16 +48,30 @@ msgid ""
 msgstr ""
 
 msgid ""
-"Only the listed amounts unlock features; all others are regular donations."
-msgstr ""
-
-msgid ""
 "\n"
 "Color Area Tools for one year\n"
 "Solo + Full Python access for one year\n"
 "Standard + Editing for one year\n"
 "Editing + Voice and Link Annotations for one year\n"
 "All of Pro but without expiration date (you own it).\n"
+msgstr ""
+
+msgid ""
+"Only the listed amounts unlock features; all others are regular donations."
+msgstr ""
+
+msgid ""
+"Your email will be added to mrv2's Internet database.\n"
+"You need an Internet connection to use."
+msgstr ""
+
+msgid "Machine ID"
+msgstr ""
+
+msgid "Copy"
+msgstr ""
+
+msgid "Donate"
 msgstr ""
 
 msgid ""

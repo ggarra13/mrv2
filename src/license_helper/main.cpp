@@ -31,6 +31,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdlib>
+#include <cstring>
 #include <memory>
 #include <filesystem>
 namespace fs = std::filesystem;
@@ -137,157 +138,119 @@ int main(int argc, char** argv)
 
     const std::string machine_id = get_machine_id();
 
-    MainWindow win(640, 660, _("License helper"));
+    MainWindow win(640, 560, _("License helper"));
     win.begin();
 
     Fl_Tabs*    tabs = new Fl_Tabs(20, 30, 600, win.h()-30);
     tabs->labelsize(20);
     tabs->selection_color(FL_CYAN);
 
-    Fl_Flex* node_locked = nullptr; // message, plans, info
-       Fl_Flex* message = nullptr;
-          Fl_Box* intro = nullptr;
-             Fl_Flex* prices = nullptr;
-               Fl_Flex* plans = nullptr;
-               Fl_Box* listed = nullptr; // good so far
-         Fl_Box* internet = nullptr;
-      Fl_Flex* what = nullptr;
-        Fl_Box* plan_type = nullptr;
-        Fl_Box* plan_features = nullptr;
-     Fl_Flex* info = nullptr;
-         Fl_Flex* buttons = nullptr;
-         Fl_Output* machine = nullptr;
-         Fl_Button* demo = nullptr;
-         Fl_Button* donate = nullptr;
+    { // Node-locked license
+        Fl_Flex* node_locked = new Fl_Flex(20, 60, 600, tabs->h() - 40,
+                                           _("Node-Locked License"));
+        node_locked->margin(10, 15, 10, 15);
+        node_locked->gap(10);
 
-    { // node_locker
-        node_locked = new Fl_Flex(20, 60, 600, tabs->h() - 40,
-                                  _("Node-Locked License"));
+        Fl_Box* intro = new Fl_Box(0, 0, 0, 0);
+        intro->label(_("To unlock features, please submit the machine id below with your Paypal donation of:"));
+        intro->align(FL_ALIGN_CENTER | FL_ALIGN_INSIDE | FL_ALIGN_WRAP);
+        node_locked->fixed(intro, 40);
 
-        { // node_locked contents
-            message = new Fl_Flex(20, 60, 600, 440);
-            message->box(FL_FLAT_BOX);
-            message->begin();
+        // One table: price, plan and features, row by row.  All three
+        // columns have the same number of lines, so the rows line up.
+        Fl_Flex* table = new Fl_Flex(0, 0, 0, 0);
+        table->type(Fl_Flex::HORIZONTAL);
+        table->box(FL_ENGRAVED_BOX);
+        table->margin(15, 5, 10, 5);
+        table->gap(10);
 
-            Fl_Box*  intro = new Fl_Box(20, 0, 600, 80);
-            intro->labelfont(FL_HELVETICA);
-            intro->label(_("To unlock features, please submit the machine id below with your Paypal donation of:"));
-            intro->align(FL_ALIGN_CENTER | FL_ALIGN_INSIDE | FL_ALIGN_WRAP);
-            message->fixed(intro, intro->h());
-
-            { // prices
-                prices = new Fl_Flex(20, 80, 600, 380);
-
-
-                {
-                    plans = new Fl_Flex(20, prices->y(), 600, 140);
-                    plans->type(Fl_Flex::HORIZONTAL);
-                    plans->margin(190, 0, 190, 0);
-                    plans->gap(5);
-                    plans->box(FL_ENGRAVED_BOX);
-
-                    Fl_Box* usd = new Fl_Box(20, prices->y(), 300, plans->h());
-                    usd->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-                    usd->label(R"TEXT(
-USD $ 25
+        Fl_Box* usd = new Fl_Box(0, 0, 0, 0);
+        usd->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+        usd->labelfont(FL_HELVETICA_BOLD);
+        usd->label(R"TEXT(USD $ 25
 USD $ 50
 USD $ 75
 USD $150
 USD $300)TEXT");
-                    Fl_Box* type = new Fl_Box(320, prices->y(), 300, plans->h());
-                    type->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-                    type->label(R"TEXT(
-Solo
+
+        Fl_Box* plan_type = new Fl_Box(0, 0, 0, 0);
+        plan_type->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+        plan_type->labelfont(FL_HELVETICA_BOLD);
+        plan_type->label(R"TEXT(Solo
 Standard
 Edit
 Pro
-Pro+
-)TEXT");
-                    plans->end();
-                }
+Pro+)TEXT");
 
-                Fl_Box*    listed = new Fl_Box(20, 0, 600, 30);
-                listed->label(_("Only the listed amounts unlock features; all others are regular donations."));
-                listed->align(FL_ALIGN_CENTER | FL_ALIGN_INSIDE);
-
-
-                what = new Fl_Flex(20, 0, 600, 120);
-                what->box(FL_FLAT_BOX);
-                what->type(Fl_Flex::HORIZONTAL);
-                what->margin(30, 0, 190, 0);
-                what->gap(5);
-
-                plan_type = new Fl_Box(20, 20, 100, 100);
-                plan_type->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-                plan_type->label(R"TEXT(
-Solo
-Standard
-Edit
-Pro
-Pro+
-)TEXT");
-                plan_features = new Fl_Box(220, 20, 300, 100);
-                plan_features->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-                plan_features->label(_(R"TEXT(
+        Fl_Box* plan_features = new Fl_Box(0, 0, 0, 0);
+        plan_features->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+        const char* features = _(R"TEXT(
 Color Area Tools for one year
 Solo + Full Python access for one year
 Standard + Editing for one year
 Editing + Voice and Link Annotations for one year
 All of Pro but without expiration date (you own it).
-)TEXT"));
-                what->fixed(plan_type, plan_type->w());
-                what->end();
+)TEXT");
+        // Skip the leading newline here, to keep existing translations valid.
+        if (*features == '\n') ++features;
+        plan_features->label(features);
 
-                prices->fixed(plans, plans->h());
-                prices->fixed(listed, listed->h());
-                prices->fixed(what, what->h());
-            } // what
+        table->fixed(usd, 85);
+        table->fixed(plan_type, 75);
+        table->end();
+        node_locked->fixed(table, 110);
 
-            prices->end();
+        Fl_Box* listed = new Fl_Box(0, 0, 0, 0);
+        listed->label(_("Only the listed amounts unlock features; all others are regular donations."));
+        listed->labelfont(FL_HELVETICA_ITALIC);
+        listed->align(FL_ALIGN_CENTER | FL_ALIGN_INSIDE | FL_ALIGN_WRAP);
+        node_locked->fixed(listed, 35);
 
-            internet = new Fl_Box(20, 0, 600, 80);
-            internet->box(FL_FLAT_BOX);
-            internet->label(R"TEXT(Your email will be added to mrv2's Internet database.
-You need an Internet connection to use.)TEXT");
-            internet->align(FL_ALIGN_CENTER | FL_ALIGN_INSIDE);
+        Fl_Box* internet = new Fl_Box(0, 0, 0, 0);
+        internet->label(_("Your email will be added to mrv2's Internet database.\n"
+                          "You need an Internet connection to use."));
+        internet->align(FL_ALIGN_CENTER | FL_ALIGN_INSIDE | FL_ALIGN_WRAP);
+        node_locked->fixed(internet, 45);
 
-            prices->gap(5);
-            message->fixed(internet, internet->h());
-            message->end();
+        Fl_Box* machine_label = new Fl_Box(0, 0, 0, 0, _("Machine ID"));
+        machine_label->labelfont(FL_HELVETICA_BOLD);
+        machine_label->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+        node_locked->fixed(machine_label, 20);
 
+        Fl_Flex* id_row = new Fl_Flex(0, 0, 0, 0);
+        id_row->type(Fl_Flex::HORIZONTAL);
+        id_row->gap(10);
 
+        // Static, as the Copy button's callback reads it.
+        static Fl_Output* machine;
+        machine = new Fl_Output(0, 0, 0, 0);
+        machine->value(machine_id.c_str());
+
+        Fl_Button* copy = new Fl_Button(0, 0, 0, 0, _("Copy"));
+        copy->callback([](Fl_Widget*, void*)
             {
-                info = new Fl_Flex(0, message->y() +
-                                   message->h(), 0, 120);
-                info->type(Fl_Flex::VERTICAL);
-                info->gap(10);
-                info->box(FL_ENGRAVED_BOX);
+                const char* id = machine->value();
+                Fl::copy(id, static_cast<int>(strlen(id)), 1);
+            });
 
-                machine = new Fl_Output(20, 0, 600, 40, "Machine ID");
-                machine->align(FL_ALIGN_CENTER | FL_ALIGN_TOP);
-                machine->value(machine_id.c_str());
+        id_row->fixed(copy, 90);
+        id_row->end();
+        node_locked->fixed(id_row, 35);
 
-                buttons = new Fl_Flex(180, info->y() + 50, 100, 40);
-                buttons->type(Fl_Flex::HORIZONTAL);
-                buttons->gap(10);
+        Fl_Flex* buttons = new Fl_Flex(0, 0, 0, 0);
+        buttons->type(Fl_Flex::HORIZONTAL);
+        new Fl_Box(0, 0, 0, 0); // left spacer
+        Fl_Button* donate = new Fl_Button(0, 0, 0, 0, _("Donate"));
+        donate->color(FL_CYAN);
+        donate->labelfont(FL_HELVETICA_BOLD);
+        donate->callback(donate_cb, nullptr);
+        new Fl_Box(0, 0, 0, 0); // right spacer
+        buttons->fixed(donate, 220);
+        buttons->end();
+        node_locked->fixed(buttons, 40);
 
-                donate = new Fl_Button(180, buttons->y(), 200, 40, "Donate");
-                donate->callback((Fl_Callback*)donate_cb, nullptr);
-
-                buttons->end();
-                info->fixed(machine, machine->h());
-                info->end();
-            }
-
-            node_locked->margin(10, 10, 10, 10);
-            node_locked->gap(10);
-            node_locked->fixed(message, message->h());
-            node_locked->fixed(info, info->h());
-            node_locked->end();
-        } // node_locked contents
-
-        Fl::focus(demo);
-
+        new Fl_Box(0, 0, 0, 0); // takes up the leftover space
+        node_locked->end();
     }
 
     {
