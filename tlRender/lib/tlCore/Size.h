@@ -16,7 +16,7 @@ namespace tl
     {
         //! \name Sizes
         ///@{
-        
+
         //! Base class for sizes.
         template<int C, typename T>
         class Size
@@ -26,10 +26,12 @@ namespace tl
 
             constexpr T operator [] (int) const;
             constexpr T& operator [] (int);
-            
+
             constexpr const T* data() const;
             constexpr T* data();
-            
+
+            constexpr void zero();
+
             bool isValid() const;
 
             std::array<T, C> e;
@@ -46,9 +48,11 @@ namespace tl
 
             constexpr T operator [] (int) const;
             constexpr T& operator [] (int);
-            
+
             constexpr const T* data() const;
             constexpr T* data();
+
+            constexpr void zero();
 
             union
             {
@@ -59,7 +63,7 @@ namespace tl
                     T h;
                 };
             };
-            
+
             constexpr bool isValid() const;
 
             constexpr Size<2, T>& operator = (const Size<2, T>&);
@@ -76,10 +80,12 @@ namespace tl
 
             constexpr T operator [] (int) const;
             constexpr T& operator [] (int);
-            
+
             constexpr const T* data() const;
             constexpr T* data();
-            
+
+            constexpr void zero();
+
             union
             {
                 std::array<T, 3> e;
@@ -103,11 +109,11 @@ namespace tl
         //! Get the aspect ratio of the given size.
         template<typename T>
         constexpr float aspectRatio(const Size<2, T>&);
-        
+
         //! Get the area of the given size.
         template<typename T>
         constexpr float area(const Size<2, T>&);
-        
+
         //! Get the volume of the given size.
         template<typename T>
         constexpr float volume(const Size<3, T>&);
@@ -144,12 +150,12 @@ namespace tl
         constexpr Size<C, T> operator * (const Size<C, T>&, float);
         template<int C, typename T>
         constexpr Size<C, T> operator / (const Size<C, T>&, float);
-        
+
         template<int C, typename T>
         constexpr bool operator == (const Size<C, T>&, const Size<C, T>&);
         template<int C, typename T>
         constexpr bool operator != (const Size<C, T>&, const Size<C, T>&);
-        
+
         template<int C, typename T>
         std::ostream& operator << (std::ostream&, const Size<C, T>&);
 
@@ -158,4 +164,3 @@ namespace tl
 }
 
 #include <tlCore/SizeInline.h>
-

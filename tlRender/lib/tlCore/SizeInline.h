@@ -40,6 +40,15 @@ namespace tl
         }
 
         template<int C, typename T>
+        constexpr void Size<C, T>::zero()
+        {
+            for (int c = 0; c < C; ++c)
+            {
+                e[c] = static_cast<T>(0);
+            }
+        }
+
+        template<int C, typename T>
         inline bool Size<C, T>::isValid() const
         {
             bool out = true;
@@ -87,6 +96,15 @@ namespace tl
         constexpr T* Size<2, T>::data()
         {
             return e.data();
+        }
+
+        template<typename T>
+        constexpr void Size<2, T>::zero()
+        {
+            for (int c = 0; c < 2; ++c)
+            {
+                e[c] = static_cast<T>(0);
+            }
         }
 
         template<typename T>
@@ -140,11 +158,20 @@ namespace tl
         {
             return e.data();
         }
-        
+
         template<typename T>
         constexpr bool Size<3, T>::isValid() const
         {
             return e[0] > 0 && e[1] > 0 && e[2] > 0;
+        }
+
+        template<typename T>
+        constexpr void Size<3, T>::zero()
+        {
+            for (int c = 0; c < 3; ++c)
+            {
+                e[c] = static_cast<T>(0);
+            }
         }
 
         template<typename T>
@@ -201,7 +228,7 @@ namespace tl
             }
             return out;
         }
-        
+
         template<int C, typename T>
         constexpr Size<C, T> operator - (const Size<C, T>& a, T b)
         {
@@ -212,7 +239,7 @@ namespace tl
             }
             return out;
         }
-        
+
         template<int C, typename T>
         constexpr Size<C, T> operator * (const Size<C, T>& a, float b)
         {
@@ -223,7 +250,7 @@ namespace tl
             }
             return out;
         }
-        
+
         template<int C, typename T>
         constexpr Size<C, T> operator / (const Size<C, T>& a, float b)
         {
@@ -245,25 +272,25 @@ namespace tl
             }
             return out;
         }
-        
+
         template<int C, typename T>
         constexpr bool operator != (const Size<C, T>& a, const Size<C, T>& b)
         {
             return !(a == b);
         }
-        
+
         template<typename T>
         inline bool operator < (const Size<2, T>& a, const Size<2, T>& b)
         {
             return std::tie(a.w, a.h) < std::tie(b.w, b.h);
         }
-        
+
         template<typename T>
         inline bool operator > (const Size<2, T>& a, const Size<2, T>& b)
         {
             return std::tie(a.w, a.h) > std::tie(b.w, b.h);
         }
-        
+
         template<int C, typename T>
         inline std::ostream& operator << (std::ostream& os, const Size<C, T>& v)
         {
