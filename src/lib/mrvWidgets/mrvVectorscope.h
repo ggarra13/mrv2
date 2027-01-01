@@ -4,7 +4,10 @@
 
 #pragma once
 
+#include "mrvCore/mrvBackend.h"
+
 #include <FL/Fl_Box.H>
+#include <FL/Fl_Group.H>
 
 #include <tlCore/Util.h>
 #include <tlCore/Color.h>
@@ -46,7 +49,10 @@ namespace mrv
     // hued rather than washing out to white.
     enum class VectorscopeMethod { ITU601, ITU709, Rec2020 };
 
-    class Vectorscope : public Fl_Box
+#ifdef VULKAN_BACKEND
+    // The widget is a plain placeholder in the panel.  It owns a Vulkan child
+    // window which covers only the part of it that is not scrolled away.
+    class Vectorscope : public Fl_Group
     {
     public:
         Vectorscope(int X, int Y, int W, int H, const char* L = 0);
@@ -71,6 +77,34 @@ namespace mrv
         void  setReferenceWhiteNits(float nits);
         float referenceWhiteNits() const;
         
+    private:
+        static void sync_cb(void* v);
+        void sync_view();
+
+        TLRENDER_PRIVATE();
+    };
+#else
+    class Vectorscope : public Fl_Box
+    {
+    public:
+        Vectorscope(int X, int Y, int W, int H, const char* L = 0);
+        ~Vectorscope();
+
+        virtual void draw() override;
+
+        void update(const area::Info& info);
+
+        void resize(int X, int Y, int W, int H) override;
+
+        void main(ViewerUI* m);
+        ViewerUI* main();
+
+        void              setMethod(VectorscopeMethod m);
+        VectorscopeMethod method() const;
+
+        void  setReferenceWhiteNits(float nits);
+        float referenceWhiteNits() const;
+
     protected:
         void draw_grid() noexcept;
         void draw_pixel(image::Color4f& rgb) const noexcept;
@@ -78,5 +112,6 @@ namespace mrv
 
         TLRENDER_PRIVATE();
     };
+#endif
 
 } // namespace mrv
