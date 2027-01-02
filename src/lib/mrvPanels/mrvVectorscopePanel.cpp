@@ -91,7 +91,9 @@ namespace mrv
             // Create a square vectorscope
             r.vectorscope = new Vectorscope(X, Y, g->w(), g->w());
             r.vectorscope->main(p.ui);
-
+#ifdef VULKAN_BACKEND
+            r.vectorscope->setMethod(VectorscopeMethod::Rec2020);
+#endif
             g->resizable(r.vectorscope);
         }
 
