@@ -7,13 +7,16 @@
 #include "mrvCore/mrvBackend.h"
 
 #include <FL/Fl_Box.H>
-#include <FL/Fl_Group.H>
 
 #include <tlCore/Util.h>
 #include <tlCore/Color.h>
 #include <tlCore/Image.h>
 
 #include "mrvCore/mrvColorAreaInfo.h"
+
+#ifdef VULKAN_BACKEND
+#include "mrvWidgets/mrvVkScope.h"
+#endif
 
 class ViewerUI;
 
@@ -50,15 +53,11 @@ namespace mrv
     enum class VectorscopeMethod { ITU601, ITU709, Rec2020 };
 
 #ifdef VULKAN_BACKEND
-    // The widget is a plain placeholder in the panel.  It owns a Vulkan child
-    // window which covers only the part of it that is not scrolled away.
-    class Vectorscope : public Fl_Group
+    class Vectorscope : public VkScope
     {
     public:
         Vectorscope(int X, int Y, int W, int H, const char* L = 0);
         ~Vectorscope();
-
-        virtual void draw() override;
 
         void update(const area::Info& info);
 
@@ -77,9 +76,10 @@ namespace mrv
         void  setReferenceWhiteNits(float nits);
         float referenceWhiteNits() const;
         
-    private:
-        static void sync_cb(void* v);
-        void sync_view();
+    protected:
+        void createResources() override;
+        void destroyResources() override;
+        void render(VkCommandBuffer, int frame) override;
 
         TLRENDER_PRIVATE();
     };

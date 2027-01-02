@@ -131,6 +131,50 @@ namespace
 
 namespace mrv
 {
+    namespace
+    {
+        //! Scale an area selection from one image size to another.
+        math::Box2i rescaleSelection(
+            const math::Box2i& selection, const image::Size& from,
+            const image::Size& to, const math::Size2i& renderSize)
+        {
+            // The selection is always scaled from the one that was last made
+            // by hand, so that rounding does not add up over several switches.
+            static math::Box2i source, result;
+            static image::Size sourceSize, resultSize;
+            if (selection != result || from != resultSize)
+            {
+                source = selection;
+                sourceSize = from;
+            }
+
+            // The selection is in displayed pixels, so widths include the
+            // pixel aspect ratio.
+            const double sx =
+                (to.w * to.pixelAspectRatio) /
+                (sourceSize.w * sourceSize.pixelAspectRatio);
+            const double sy = static_cast<double>(to.h) / sourceSize.h;
+
+            // The box includes its max. pixel, so scale the edge past it.
+            auto scale = [](int min, int max, double s, int size, int& outMin,
+                            int& outMax)
+            {
+                const int last = std::max(size - 1, 0);
+                outMin = std::clamp(
+                    static_cast<int>(std::lround(min * s)), 0, last);
+                outMax = std::clamp(
+                    static_cast<int>(std::lround((max + 1) * s)) - 1, outMin,
+                    last);
+            };
+            scale(source.min.x, source.max.x, sx, renderSize.w, result.min.x,
+                  result.max.x);
+            scale(source.min.y, source.max.y, sy, renderSize.h, result.min.y,
+                  result.max.y);
+            resultSize = to;
+            return result;
+        }
+    } // namespace
+
     namespace BACKEND_NAMESPACE
     {
 
@@ -1506,11 +1550,16 @@ namespace mrv
                     }
                 }
 
-                if (p.videoSize != videoSize)
+                // While there is no image (ie. it is still loading), keep the
+                // selection and the size it belongs to.
+                if (videoSize.isValid() && videoSize != p.videoSize)
                 {
-                    math::Box2i area;
-                    area.min.x = -1;
-                    setSelectionArea(area);
+                    if (p.selection.min.x >= 0 && p.videoSize.isValid())
+                    {
+                        setSelectionArea(rescaleSelection(
+                            p.selection, p.videoSize, videoSize,
+                            getRenderSize()));
+                    }
                     p.videoSize = videoSize;
                 }
             }

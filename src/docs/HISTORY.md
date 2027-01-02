@@ -4,8 +4,11 @@ v1.9.3
 ChangeLog
 ---------
 
-- On the Vulkan backend, Vectorscope is now drawn on the GPU for faster updates.
+- UI/Vulkan: On the Vulkan backend, Vectorscope is now computed and drawn on the GPU for faster updates.
 
+- UI/Vulkan: On the Vulkan backend, Waveform is now computed and drawn on the GPU for faster updates.
+
+- UI: Selection area is carried over from one clip to the next, so you can easily compare them across video clips.
 
 
 Fixes
@@ -19,7 +22,7 @@ Fixes
 
 - Fixed Vectorscope display not starting on Rec.2020 on the Vulkan backend as the pull-down menu showed.
 
-- macOS: Fixed viewport loosing its decorations for large clips when going back and the returning from Presentation Mode.
+- macOS: Fixed viewport loosing its decorations for large clips when going back and then returning from Presentation Mode.
 
 
 v1.9.2

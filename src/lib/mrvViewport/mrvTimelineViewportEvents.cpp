@@ -649,7 +649,8 @@ namespace mrv
             p.playbackMode = p.player ? p.player->playback()
                                       : timeline::Playback::Stop;
         }
-// ---------------------------------------------------------------
+
+        // ---------------------------------------------------------------
         // Wayland pen pan / zoom helpers
         //
         // Barrel buttons (Fl_Wayland_Pen_Driver):
