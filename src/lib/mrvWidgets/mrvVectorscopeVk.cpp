@@ -6,6 +6,7 @@
 
 #ifdef VULKAN_BACKEND
 
+#include "mrvWidgets/mrvPack.h"
 #include "mrvWidgets/mrvVectorscope.h"
 #include "mrvWidgets/mrvVectorscopeShaders.h"
 #include "mrvWidgets/mrViewer.h"
@@ -693,6 +694,7 @@ namespace mrv
     Vectorscope::~Vectorscope()
     {
         Fl::remove_check(sync_cb, this);
+        Fl::remove_timeout(sync_cb, this);
         // The view refers to _p, so delete it while _p is still alive.
         delete _p->view;
         _p->view = nullptr;
@@ -709,6 +711,21 @@ namespace mrv
     void Vectorscope::sync_view()
     {
         TLRENDER_P();
+
+        // mrv::Pack only moves its children when it is drawn or laid out, so
+        // lay out the packs around us before reading our position.  They are
+        // done from the outermost in, as each one can move the next.
+        std::vector<Pack*> packs;
+        for (Fl_Group* g = parent(); g && !g->as_window(); g = g->parent())
+        {
+            if (auto pack = dynamic_cast<Pack*>(g))
+                packs.push_back(pack);
+        }
+        const int oldX = x(), oldY = y();
+        for (auto i = packs.rbegin(); i != packs.rend(); ++i)
+            (*i)->layout();
+        if ((x() != oldX || y() != oldY) && window())
+            window()->redraw();
 
         int X0 = x(), Y0 = y(), X1 = x() + w(), Y1 = y() + h();
         auto intersect = [&](int X, int Y, int W, int H)
@@ -793,6 +810,12 @@ namespace mrv
         Fl_Widget::resize(X, Y, W, H);
         if (p.view)
             p.view->redraw();
+
+        // mrv::Pack moves its children while it is being drawn, which is after
+        // the Fl checks have run.  Sync again right after that redraw, as no
+        // other event may arrive to trigger a check.
+        Fl::remove_timeout(sync_cb, this);
+        Fl::add_timeout(0.0, sync_cb, this);
     }
 
     void Vectorscope::setMethod(VectorscopeMethod m)
