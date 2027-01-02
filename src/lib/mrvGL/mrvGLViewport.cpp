@@ -95,6 +95,7 @@ namespace mrv
             MRV2_GL();
             gl.render.reset();
             gl.lines.reset();
+            _unmapBuffer(); // p.image may point into gl.buffer
             gl.buffer.reset();
             gl.annotation.reset();
             gl.pickBuffer.reset();

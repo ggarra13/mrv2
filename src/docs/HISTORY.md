@@ -4,10 +4,11 @@ v1.9.3
 ChangeLog
 ---------
 
-- On the Vulkan backend, Vectorscope is now drawn on the GPU for faster updates.
+- UI/Vulkan: On the Vulkan backend, Vectorscope is now drawn on the GPU for faster updates.
 
-- UI: Selection area is carried over from one clip to the next.
+- UI/Vulkan: On the Vulkan backend, Waveform is now drawn on the GPU for faster updates.
 
+- UI: Selection area is carried over from one clip to the next, so you can easily compare them across video clips.
 
 
 Fixes
