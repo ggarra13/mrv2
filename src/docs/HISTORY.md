@@ -4,12 +4,22 @@ v1.9.3
 ChangeLog
 ---------
 
+- On the Vulkan backend, Vectorscope is now drawn on the GPU for faster updates.
+
+
+
 Fixes
 -----
 
 - Darby's original tlRender's OpenEXR layer grouping was buggy.  Fixed.
+
 - Fixed sequence parsing of sequences with a suffix.
+
 - Fixed Panel thumbnails not using the item's ocioIcs and using the currently selected one instead.
+
+- Fixed Vectorscope display not starting on Rec.2020 on the Vulkan backend as the pull-down menu showed.
+
+- macOS: Fixed viewport loosing its decorations for large clips when going back and the returning from Presentation Mode.
 
 
 v1.9.2

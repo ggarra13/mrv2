@@ -18,12 +18,30 @@
 #include "mrvOS/mrvI8N.h"
 
 #include <FL/Fl.H>
+#include <FL/Fl_Window.H>
 
 #include <cassert>
 
 namespace
 {
     const char* kIcon = "@-4circle";
+
+    // Native child windows (Vulkan views) must be hidden before their group
+    // moves to another window, or they stay attached to the old one.  Their
+    // owner shows them again once they are in the new window.
+    void hide_subwindows(Fl_Widget* w)
+    {
+        if (Fl_Window* window = w->as_window())
+        {
+            if (window->shown())
+                window->hide();
+        }
+        else if (Fl_Group* group = w->as_group())
+        {
+            for (int i = 0; i < group->children(); ++i)
+                hide_subwindows(group->child(i));
+        }
+    }
 }
 
 namespace mrv
@@ -79,6 +97,7 @@ namespace mrv
             pack->size(W, pack->h());
             scroll->size(W, pack->h());
             scroll->scroll_to(0, 0);
+            hide_subwindows(this);
             dock->add(this); // move the toolgroup into the dock
             docked(true);    // toolgroup is docked...
             // so we no longer need the tool window.
@@ -163,6 +182,7 @@ namespace mrv
             tw->copy_label(label.c_str());
             tw->screen_num(N);
 
+            hide_subwindows(this);
             dock->remove(this);
             tw->add(this);  // move the tool group into the floating window
             position(kMargin, kMargin); // align group in floating window (needed)
@@ -179,6 +199,8 @@ namespace mrv
     {
         PanelGroup* gp = (PanelGroup*)v;
         DockGroup* dock = gp->get_dock();
+
+        hide_subwindows(gp);
 
         if (gp->docked())
         { // remove the group from the dock

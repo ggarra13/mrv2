@@ -21,6 +21,9 @@
 #include "mrvWidgets/mrvVectorscope.h"
 #include "mrvWidgets/mrViewer.h"
 
+// The Vulkan backend uses mrvVectorscopeVk.cpp instead.
+#ifndef VULKAN_BACKEND
+
 #include "mrvCore/mrvBackend.h"
 #include "mrvCore/mrvColorSpaces.h"
 #include "mrvCore/mrvColor.h"
@@ -675,3 +678,5 @@ namespace mrv
     }
 
 } // namespace mrv
+
+#endif // !VULKAN_BACKEND

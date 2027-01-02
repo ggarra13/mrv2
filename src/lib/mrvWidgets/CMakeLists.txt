@@ -120,6 +120,7 @@ set(HEADERS
     mrvToggleButton.h
     mrvTooltip.h
     mrvVectorscope.h
+    mrvVectorscopeShaders.h
     mrvVersion.h
     mrvVolumeSlider.h
     mrvWaveform.h
@@ -175,6 +176,7 @@ set(SOURCES
     mrvToggleButton.cpp
     mrvTooltip.cpp
     mrvVectorscope.cpp
+    mrvVectorscopeVk.cpp
     mrvVersion.cpp
     mrvVolumeSlider.cpp
     mrvWaveform.cpp
