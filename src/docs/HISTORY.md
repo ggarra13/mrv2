@@ -17,6 +17,8 @@ Fixes
 
 - Fixed Panel thumbnails not using the item's ocioIcs and using the currently selected one instead.
 
+- Fixed Vectorscope display not starting on Rec.2020 on the Vulkan backend as the pull-down menu showed.
+
 - macOS: Fixed viewport loosing its decorations for large clips when going back and the returning from Presentation Mode.
 
 
