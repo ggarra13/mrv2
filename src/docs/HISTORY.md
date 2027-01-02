@@ -6,6 +6,8 @@ ChangeLog
 
 - On the Vulkan backend, Vectorscope is now drawn on the GPU for faster updates.
 
+- UI: Selection area is carried over from one clip to the next.
+
 
 
 Fixes

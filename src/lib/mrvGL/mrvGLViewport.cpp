@@ -758,7 +758,20 @@ namespace mrv
 
                 if (p.selection.min.x >= 0)
                 {
-                    p.colorAreaInfo.box = p.selection;
+                    // The selection can be larger than the buffer, for example
+                    // while a new image is still loading.  Reading back from
+                    // outside of the buffer is invalid, so clip
+                    // the area that gets read.  p.selection itself is left as
+                    // it is.
+                    const math::Size2i bufferSize = gl.buffer->getSize();
+                    math::Box2i box = p.selection;
+                    box.min.x = std::clamp(box.min.x, 0, bufferSize.w - 1);
+                    box.min.y = std::clamp(box.min.y, 0, bufferSize.h - 1);
+                    box.max.x = std::clamp(box.max.x, box.min.x,
+                                           bufferSize.w - 1);
+                    box.max.y = std::clamp(box.max.y, box.min.y,
+                                           bufferSize.h - 1);
+                    p.colorAreaInfo.box = box;
 
                     // Hard-code the pixel type as that's what OpenGL will read
                     p.colorAreaInfo.pixelType = image::PixelType::RGBA_F32;
