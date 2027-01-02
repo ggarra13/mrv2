@@ -4,6 +4,9 @@
 
 #include "mrViewer.h"
 
+// The Vulkan backend uses mrvWaveformVk.cpp instead.
+#ifndef VULKAN_BACKEND
+
 #include "mrvWidgets/mrvWaveform.h"
 
 #include "mrvCore/mrvColor.h"
@@ -393,3 +396,5 @@ namespace mrv
     }
 
 }
+
+#endif // !VULKAN_BACKEND

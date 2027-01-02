@@ -124,6 +124,9 @@ set(HEADERS
     mrvVersion.h
     mrvVolumeSlider.h
     mrvWaveform.h
+    mrvVkScope.h
+    mrvVkScopeShaders.h
+    mrvWaveformShaders.h
 )
 
 set(SOURCES
@@ -180,6 +183,8 @@ set(SOURCES
     mrvVersion.cpp
     mrvVolumeSlider.cpp
     mrvWaveform.cpp
+    mrvVkScope.cpp
+    mrvWaveformVk.cpp
 )
 
 if (EMSCRIPTEN)

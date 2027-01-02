@@ -672,6 +672,7 @@ namespace mrv
             vk.viewport.reset();
 
             // Destroy Buffers
+            _unmapBuffer(); // p.image may point into vk.buffer
             vk.buffer.reset();
             vk.stereoBuffer.reset();
             vk.annotation.reset();
@@ -992,6 +993,7 @@ namespace mrv
                 if (vlk::doCreate(
                         vk.buffer, renderSize, offscreenBufferOptions))
                 {
+                    _unmapBuffer(); // p.image may point into vk.buffer
                     vk.buffer = vlk::OffscreenBuffer::create(
                         ctx, renderSize, offscreenBufferOptions);
                     vk.readPixels = false;
@@ -1005,6 +1007,7 @@ namespace mrv
             {
                 wait_device();
 
+                _unmapBuffer(); // p.image may point into vk.buffer
                 vk.buffer.reset();
                 vk.stereoBuffer.reset();
             }
